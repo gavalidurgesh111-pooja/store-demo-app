@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V72");
+console.log("OWNER_EDIT_COMPLETE_V73");
 
 // Balanced professional palette anchored on #FF631C with neutral surfaces and soft idle tints.
 const FIXED_EDITOR_COLOR = "#FF631C";
@@ -1229,7 +1229,7 @@ function openCustomAdEditorModal(sIdx) {
   document.body.appendChild(modal);
 }
 
-// ==================== BOX SIZE & STYLE PANEL (PER-BOX NO-BG, UNIFIED APPLY) ====================
+// ==================== BOX SIZE & STYLE PANEL (APPLY ONLY) ====================
 const FALLBACK_BOX_SIZES = {
   miniBox: { width: 92, height: 122, imgHeight: 74, fontSize: 12, bgColor: "#ffffff", priceFontSize: 11, priceColor: "#111827", textBgTransparent: false },
   productBox: { width: 150, height: 215, imgHeight: 125, fontSize: 14, bgColor: "#ffffff", priceFontSize: 13, priceColor: "#111827", textBgTransparent: false }
@@ -1611,17 +1611,8 @@ function openBoxSizePanelModal(targetRowIdx = null) {
   applyBtn.onclick = commitBoxChanges;
   bindSoftToAccentButton(applyBtn);
 
-  const applyAllRowsBtn = document.createElement("button");
-  applyAllRowsBtn.type = "button";
-  applyAllRowsBtn.textContent = "Apply All Rows";
-  applyAllRowsBtn.style.cssText =
-    "flex:1;min-height:40px;padding:8px 12px;border-radius:10px;font-size:0.82rem;font-weight:700;cursor:pointer;";
-  applyAllRowsBtn.onclick = commitBoxChanges;
-  bindSoftToAccentButton(applyAllRowsBtn);
-
   footer.appendChild(resetBtn);
   footer.appendChild(applyBtn);
-  footer.appendChild(applyAllRowsBtn);
 
   card.appendChild(header);
   card.appendChild(miniSec.secWrap);
