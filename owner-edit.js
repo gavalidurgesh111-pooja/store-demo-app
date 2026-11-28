@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V63");
+console.log("OWNER_EDIT_COMPLETE_V64");
 
 // Balanced professional palette anchored on #FF631C with neutral surfaces and soft idle tints.
 const FIXED_EDITOR_COLOR = "#FF631C";
@@ -148,14 +148,17 @@ function removeOwnerStoreEditUI() {
   document.querySelectorAll(".owner-inline-edit-btn").forEach((btn) => btn.remove());
 }
 
-// Strict rule: Name & Price never leave their position on BG removal or single-row BG changes
+// Strict rule: keep initial size & position intact without shifting when BG is added/removed or changed per row
 function keepItemAndPricePositionFixed() {
   document.querySelectorAll(".mini-box:not(.user-photo-only-box), .item-box").forEach((card) => {
     const nameEl = card.querySelector(".mini-box-name, .item-name");
     const priceEl = card.querySelector(".mini-box-price, .item-price");
 
-    const lockPosition = (el) => {
+    const preserveInitial = (el) => {
       if (!el) return;
+      if (!el.dataset.initLocked) {
+        el.dataset.initLocked = "1";
+      }
       el.style.setProperty("position", "relative", "important");
       el.style.setProperty("top", "auto", "important");
       el.style.setProperty("bottom", "auto", "important");
@@ -167,8 +170,8 @@ function keepItemAndPricePositionFixed() {
       el.style.setProperty("float", "none", "important");
     };
 
-    lockPosition(nameEl);
-    lockPosition(priceEl);
+    preserveInitial(nameEl);
+    preserveInitial(priceEl);
   });
 }
 
