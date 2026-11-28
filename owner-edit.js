@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V68");
+console.log("OWNER_EDIT_COMPLETE_V69");
 
 // Balanced professional palette anchored on #FF631C with neutral surfaces and soft idle tints.
 const FIXED_EDITOR_COLOR = "#FF631C";
@@ -1229,7 +1229,7 @@ function openCustomAdEditorModal(sIdx) {
   document.body.appendChild(modal);
 }
 
-// ==================== BOX SIZE & STYLE PANEL (SINGLE 'X' CANCEL) ====================
+// ==================== BOX SIZE & STYLE PANEL (SINGLE CONTROL PER BOX) ====================
 const FALLBACK_BOX_SIZES = {
   miniBox: { width: 92, height: 122, imgHeight: 74, fontSize: 12, bgColor: "#ffffff", priceFontSize: 11, priceColor: "#111827", textBgTransparent: false },
   productBox: { width: 150, height: 215, imgHeight: 125, fontSize: 14, bgColor: "#ffffff", priceFontSize: 13, priceColor: "#111827", textBgTransparent: false }
@@ -1333,16 +1333,13 @@ function openBoxSizePanelModal(targetRowIdx = null) {
   const data = getWorkingStoreData();
   const accentHex = getEditorFixedColor();
   const hasRowTarget = typeof targetRowIdx === "number" && data.sections && data.sections[targetRowIdx];
+  const isMiniTarget = hasRowTarget ? targetRowIdx === 0 : false;
   const sizes = getCurrentBoxSizesForEdit(hasRowTarget ? targetRowIdx : null);
   const snapshotRowSizes = hasRowTarget && data.sections[targetRowIdx].customBoxSizes
     ? JSON.parse(JSON.stringify(data.sections[targetRowIdx].customBoxSizes))
     : null;
   const snapshotGlobalSizes = JSON.parse(JSON.stringify(data.boxSizes));
   const snapshotSectionsItems = JSON.parse(JSON.stringify((data.sections || []).map((s) => s.items || [])));
-
-  const allNoBgSaved = Boolean(sizes.miniBox.textBgTransparent && sizes.productBox.textBgTransparent);
-  const allNormalBgSaved = Boolean(!sizes.miniBox.textBgTransparent && !sizes.productBox.textBgTransparent);
-  let selectedBulkMode = allNoBgSaved ? "noBg" : (allNormalBgSaved ? "normalBg" : null);
 
   const modal = document.createElement("div");
   modal.id = "ownerBoxSizePanelModal";
@@ -1359,19 +1356,9 @@ function openBoxSizePanelModal(targetRowIdx = null) {
   header.style.cssText =
     "position:sticky;top:-10px;z-index:5;background:#ffffff;display:flex;justify-content:space-between;align-items:center;padding:6px 0 8px;border-bottom:1px solid #e2e8f0;";
 
-  const titleWrap = document.createElement("div");
-  titleWrap.style.cssText = "display:flex;align-items:center;gap:8px;";
-
-  const dragHandle = document.createElement("span");
-  dragHandle.style.cssText =
-    "display:inline-block;width:28px;height:4px;border-radius:999px;background:#cbd5e1;";
-
   const title = document.createElement("span");
-  title.textContent = hasRowTarget ? `Row ${targetRowIdx + 1} Box Settings` : "All Boxes Settings";
+  title.textContent = hasRowTarget ? `Row ${targetRowIdx + 1} Box Settings` : "Box Settings";
   title.style.cssText = "font-size:0.94rem;font-weight:800;color:#111827;";
-
-  titleWrap.appendChild(dragHandle);
-  titleWrap.appendChild(title);
 
   const closeBtn = document.createElement("button");
   closeBtn.type = "button";
@@ -1399,33 +1386,10 @@ function openBoxSizePanelModal(targetRowIdx = null) {
   };
 
   closeBtn.onclick = restoreSnapshot;
-  header.appendChild(titleWrap);
+  header.appendChild(title);
   header.appendChild(closeBtn);
 
-  const quickBulkRow = document.createElement("div");
-  quickBulkRow.style.cssText = "display:flex;gap:8px;flex-shrink:0;";
-
-  const quickNoBgAllBtn = document.createElement("button");
-  quickNoBgAllBtn.type = "button";
-  quickNoBgAllBtn.textContent = "No BG All Boxes";
-  quickNoBgAllBtn.style.cssText = "flex:1;min-height:36px;padding:6px 10px;border-radius:9px;font-size:0.78rem;font-weight:800;cursor:pointer;";
-  const noBgBulkCtrl = bindSoftToAccentButton(quickNoBgAllBtn, { isSelected: selectedBulkMode === "noBg" });
-
-  const quickNormalBgAllBtn = document.createElement("button");
-  quickNormalBgAllBtn.type = "button";
-  quickNormalBgAllBtn.textContent = "Normal BG All Boxes";
-  quickNormalBgAllBtn.style.cssText = "flex:1;min-height:36px;padding:6px 10px;border-radius:9px;font-size:0.78rem;font-weight:800;cursor:pointer;";
-  const normalBgBulkCtrl = bindSoftToAccentButton(quickNormalBgAllBtn, { isSelected: selectedBulkMode === "normalBg" });
-
-  const syncBulkButtonsState = () => {
-    noBgBulkCtrl.setSelected(selectedBulkMode === "noBg");
-    normalBgBulkCtrl.setSelected(selectedBulkMode === "normalBg");
-  };
-
-  quickBulkRow.appendChild(quickNoBgAllBtn);
-  quickBulkRow.appendChild(quickNormalBgAllBtn);
-
-  function buildBoxSection(sectionLabel, targetObj, selector, limits) {
+  function buildSingleBoxSection(sectionLabel, targetObj, selector, limits) {
     const secWrap = document.createElement("div");
     secWrap.style.cssText =
       "border:1px solid #e2e8f0;background:#f8fafc;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;flex-shrink:0;";
@@ -1528,10 +1492,6 @@ function openBoxSizePanelModal(targetRowIdx = null) {
       openStandaloneColorPicker(targetObj.bgColor || "#ffffff", (hex) => {
         targetObj.bgColor = hex;
         targetObj.textBgTransparent = false;
-        const bothNoBg = Boolean(sizes.miniBox.textBgTransparent && sizes.productBox.textBgTransparent);
-        const bothNormal = Boolean(!sizes.miniBox.textBgTransparent && !sizes.productBox.textBgTransparent);
-        selectedBulkMode = bothNoBg ? "noBg" : (bothNormal ? "normalBg" : null);
-        syncBulkButtonsState();
         noBgChk.checked = false;
         syncNoBgToggleActive();
         applyBoxSizePanelToDom(sizes, hasRowTarget ? targetRowIdx : null);
@@ -1557,6 +1517,9 @@ function openBoxSizePanelModal(targetRowIdx = null) {
     noBgChk.checked = Boolean(targetObj.textBgTransparent);
     noBgChk.style.cssText = "width:18px;height:18px;cursor:pointer;";
 
+    const noBgTxt = document.createElement("span");
+    noBgTxt.textContent = "Transparent Box (No BG)";
+
     const syncNoBgToggleActive = () => {
       const active = Boolean(noBgChk.checked);
       noBgRow.style.background = active ? SOFT_POPUP_BTN_BG : "transparent";
@@ -1568,17 +1531,10 @@ function openBoxSizePanelModal(targetRowIdx = null) {
 
     noBgChk.onchange = () => {
       targetObj.textBgTransparent = noBgChk.checked;
-      const bothNoBg = Boolean(sizes.miniBox.textBgTransparent && sizes.productBox.textBgTransparent);
-      const bothNormal = Boolean(!sizes.miniBox.textBgTransparent && !sizes.productBox.textBgTransparent);
-      selectedBulkMode = bothNoBg ? "noBg" : (bothNormal ? "normalBg" : null);
-      syncBulkButtonsState();
       syncNoBgToggleActive();
       applyBoxSizePanelToDom(sizes, hasRowTarget ? targetRowIdx : null);
       highlightBoxPreview(selector, targetObj.width, targetObj.height, accentHex, hasRowTarget ? targetRowIdx : null);
     };
-
-    const noBgTxt = document.createElement("span");
-    noBgTxt.textContent = "Transparent Box (No BG)";
 
     noBgLabel.appendChild(noBgChk);
     noBgLabel.appendChild(noBgTxt);
@@ -1622,53 +1578,31 @@ function openBoxSizePanelModal(targetRowIdx = null) {
     };
   }
 
-  const miniSec = buildBoxSection("Top Mini Boxes", sizes.miniBox, ".mini-box", {
-    wMin: 64,
-    wMax: 180,
-    hMin: 90,
-    hMax: 240,
-    imgMin: 44,
-    imgMax: 160,
-    fontMin: 9,
-    fontMax: 26,
-    priceMin: 9,
-    priceMax: 26
-  });
-
-  const prodSec = buildBoxSection("Product Boxes", sizes.productBox, ".item-box", {
-    wMin: 110,
-    wMax: 320,
-    hMin: 165,
-    hMax: 420,
-    imgMin: 80,
-    imgMax: 260,
-    fontMin: 10,
-    fontMax: 30,
-    priceMin: 10,
-    priceMax: 28
-  });
-
-  syncBulkButtonsState();
-
-  quickNoBgAllBtn.onclick = () => {
-    selectedBulkMode = "noBg";
-    sizes.miniBox.textBgTransparent = true;
-    sizes.productBox.textBgTransparent = true;
-    syncBulkButtonsState();
-    miniSec.syncAll();
-    prodSec.syncAll();
-    applyBoxSizePanelToDom(sizes, null);
-  };
-
-  quickNormalBgAllBtn.onclick = () => {
-    selectedBulkMode = "normalBg";
-    sizes.miniBox.textBgTransparent = false;
-    sizes.productBox.textBgTransparent = false;
-    syncBulkButtonsState();
-    miniSec.syncAll();
-    prodSec.syncAll();
-    applyBoxSizePanelToDom(sizes, null);
-  };
+  const activeBoxSec = isMiniTarget
+    ? buildSingleBoxSection("Mini Box", sizes.miniBox, ".mini-box", {
+        wMin: 64,
+        wMax: 180,
+        hMin: 90,
+        hMax: 240,
+        imgMin: 44,
+        imgMax: 160,
+        fontMin: 9,
+        fontMax: 26,
+        priceMin: 9,
+        priceMax: 26
+      })
+    : buildSingleBoxSection("Product Box", sizes.productBox, ".item-box", {
+        wMin: 110,
+        wMax: 320,
+        hMin: 165,
+        hMax: 420,
+        imgMin: 80,
+        imgMax: 260,
+        fontMin: 10,
+        fontMax: 30,
+        priceMin: 10,
+        priceMax: 28
+      });
 
   const resetBtn = document.createElement("button");
   resetBtn.type = "button";
@@ -1676,18 +1610,23 @@ function openBoxSizePanelModal(targetRowIdx = null) {
   resetBtn.style.cssText =
     "min-height:40px;padding:8px 10px;border-radius:10px;font-size:0.8rem;font-weight:700;cursor:pointer;flex-shrink:0;";
   resetBtn.onclick = () => {
-    sizes.miniBox = { ...FALLBACK_BOX_SIZES.miniBox };
-    sizes.productBox = { ...FALLBACK_BOX_SIZES.productBox };
-    selectedBulkMode = "normalBg";
-    syncBulkButtonsState();
-    miniSec.syncAll();
-    prodSec.syncAll();
+    if (isMiniTarget) {
+      sizes.miniBox = { ...FALLBACK_BOX_SIZES.miniBox };
+    } else {
+      sizes.productBox = { ...FALLBACK_BOX_SIZES.productBox };
+    }
+    activeBoxSec.syncAll();
     resetBoxItemsNameAndPrice(data, hasRowTarget ? targetRowIdx : null);
     applyBoxSizePanelToDom(sizes, hasRowTarget ? targetRowIdx : null);
     renderSections();
     attachOwnerStoreEditHandlers();
-    highlightBoxPreview(".mini-box", sizes.miniBox.width, sizes.miniBox.height, accentHex, hasRowTarget ? targetRowIdx : null);
-    highlightBoxPreview(".item-box", sizes.productBox.width, sizes.productBox.height, accentHex, hasRowTarget ? targetRowIdx : null);
+    highlightBoxPreview(
+      isMiniTarget ? ".mini-box" : ".item-box",
+      isMiniTarget ? sizes.miniBox.width : sizes.productBox.width,
+      isMiniTarget ? sizes.miniBox.height : sizes.productBox.height,
+      accentHex,
+      hasRowTarget ? targetRowIdx : null
+    );
   };
   bindSoftToAccentButton(resetBtn);
 
@@ -1714,13 +1653,21 @@ function openBoxSizePanelModal(targetRowIdx = null) {
   applyAllRowsBtn.style.cssText =
     "flex:1;min-height:40px;padding:8px 12px;border-radius:10px;font-size:0.82rem;font-weight:700;cursor:pointer;";
   applyAllRowsBtn.onclick = () => {
-    data.boxSizes = {
-      miniBox: { ...sizes.miniBox },
-      productBox: { ...sizes.productBox }
-    };
-    (data.sections || []).forEach((s) => {
-      s.customBoxSizes = null;
-    });
+    if (isMiniTarget) {
+      data.boxSizes.miniBox = { ...sizes.miniBox };
+      (data.sections || []).forEach((s, idx) => {
+        if (idx === 0 && s && s.customBoxSizes) {
+          s.customBoxSizes.miniBox = { ...sizes.miniBox };
+        }
+      });
+    } else {
+      data.boxSizes.productBox = { ...sizes.productBox };
+      (data.sections || []).forEach((s, idx) => {
+        if (idx > 0 && s) {
+          s.customBoxSizes = null;
+        }
+      });
+    }
     if (typeof window.applyBoxSizeStyles === "function") {
       window.applyBoxSizeStyles();
     }
@@ -1736,9 +1683,7 @@ function openBoxSizePanelModal(targetRowIdx = null) {
   footer.appendChild(applyAllRowsBtn);
 
   card.appendChild(header);
-  card.appendChild(quickBulkRow);
-  card.appendChild(miniSec.secWrap);
-  card.appendChild(prodSec.secWrap);
+  card.appendChild(activeBoxSec.secWrap);
   card.appendChild(footer);
   modal.appendChild(card);
   document.body.appendChild(modal);
@@ -2212,7 +2157,7 @@ function openCustomTextStylePopup(config) {
         opt.value === st.fontFamily &&
         (opt.italic ? "italic" : "normal") === st.fontStyle &&
         Number(opt.weight) === Number(st.fontWeight) &&
-        Number(opt.letterSpacing) === Number(st.letterSpacing);
+        Number(o.letterSpacing) === Number(st.letterSpacing);
       ctrl.setSelected(active);
     });
     syncChooseFontBtnLabel();
