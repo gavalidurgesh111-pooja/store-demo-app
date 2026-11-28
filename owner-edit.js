@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V65");
+console.log("OWNER_EDIT_COMPLETE_V66");
 
 // Balanced professional palette anchored on #FF631C with neutral surfaces and soft idle tints.
 const FIXED_EDITOR_COLOR = "#FF631C";
@@ -148,27 +148,29 @@ function removeOwnerStoreEditUI() {
   document.querySelectorAll(".owner-inline-edit-btn").forEach((btn) => btn.remove());
 }
 
-// Keep mini-box & item-box text in their natural original position without left-edge drift
+// Keep Item & Price locked in one fixed position for both All and single-row changes
 function keepItemAndPricePositionFixed() {
   document.querySelectorAll(".mini-box:not(.user-photo-only-box), .item-box").forEach((card) => {
+    const isMini = card.classList.contains("mini-box");
     const nameEl = card.querySelector(".mini-box-name, .item-name");
     const priceEl = card.querySelector(".mini-box-price, .item-price");
 
-    const preserveNaturalPos = (el) => {
+    const lockOnePosition = (el) => {
       if (!el) return;
-      el.style.removeProperty("position");
-      el.style.removeProperty("top");
-      el.style.removeProperty("bottom");
-      el.style.removeProperty("left");
-      el.style.removeProperty("right");
-      el.style.removeProperty("margin-left");
-      el.style.removeProperty("margin-right");
-      el.style.removeProperty("transform");
-      el.style.removeProperty("float");
+      el.style.setProperty("position", "relative", "important");
+      el.style.setProperty("top", "auto", "important");
+      el.style.setProperty("bottom", "auto", "important");
+      el.style.setProperty("left", "0px", "important");
+      el.style.setProperty("right", "auto", "important");
+      el.style.setProperty("margin-left", "0px", "important");
+      el.style.setProperty("margin-right", "0px", "important");
+      el.style.setProperty("transform", "none", "important");
+      el.style.setProperty("float", "none", "important");
+      el.style.setProperty("text-align", isMini ? "center" : "left", "important");
     };
 
-    preserveNaturalPos(nameEl);
-    preserveNaturalPos(priceEl);
+    lockOnePosition(nameEl);
+    lockOnePosition(priceEl);
   });
 }
 
@@ -1451,6 +1453,7 @@ function openBoxSizePanelModal(targetRowIdx = null) {
     modal.remove();
     renderSections();
     attachOwnerStoreEditHandlers();
+    keepItemAndPricePositionFixed();
   };
 
   closeBtn.onclick = restoreSnapshot;
@@ -1712,7 +1715,8 @@ function openBoxSizePanelModal(targetRowIdx = null) {
     syncBulkButtonsState();
     miniSec.syncAll();
     prodSec.syncAll();
-    applyBoxSizePanelToDom(sizes, hasRowTarget ? targetRowIdx : null);
+    applyBoxSizePanelToDom(sizes, null);
+    keepItemAndPricePositionFixed();
   };
 
   quickNormalBgAllBtn.onclick = () => {
@@ -1722,7 +1726,8 @@ function openBoxSizePanelModal(targetRowIdx = null) {
     syncBulkButtonsState();
     miniSec.syncAll();
     prodSec.syncAll();
-    applyBoxSizePanelToDom(sizes, hasRowTarget ? targetRowIdx : null);
+    applyBoxSizePanelToDom(sizes, null);
+    keepItemAndPricePositionFixed();
   };
 
   const resetBtn = document.createElement("button");
@@ -1741,6 +1746,7 @@ function openBoxSizePanelModal(targetRowIdx = null) {
     applyBoxSizePanelToDom(sizes, hasRowTarget ? targetRowIdx : null);
     renderSections();
     attachOwnerStoreEditHandlers();
+    keepItemAndPricePositionFixed();
     highlightBoxPreview(".mini-box", sizes.miniBox.width, sizes.miniBox.height, accentHex, hasRowTarget ? targetRowIdx : null);
     highlightBoxPreview(".item-box", sizes.productBox.width, sizes.productBox.height, accentHex, hasRowTarget ? targetRowIdx : null);
   };
@@ -1760,6 +1766,7 @@ function openBoxSizePanelModal(targetRowIdx = null) {
     modal.remove();
     renderSections();
     attachOwnerStoreEditHandlers();
+    keepItemAndPricePositionFixed();
   };
   bindSoftToAccentButton(applyBtn);
 
@@ -1776,10 +1783,14 @@ function openBoxSizePanelModal(targetRowIdx = null) {
     (data.sections || []).forEach((s) => {
       s.customBoxSizes = null;
     });
+    if (typeof window.applyBoxSizeStyles === "function") {
+      window.applyBoxSizeStyles();
+    }
     clearBoxPreviewHighlights();
     modal.remove();
     renderSections();
     attachOwnerStoreEditHandlers();
+    keepItemAndPricePositionFixed();
   };
   bindSoftToAccentButton(applyAllRowsBtn);
 
@@ -3623,4 +3634,5 @@ if (document.body.getAttribute("data-page") === "store" && OWNER_EDIT_MODE) {
   renderHeader();
   renderSections();
   attachOwnerStoreEditHandlers();
+  keepItemAndPricePositionFixed();
 }
