@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V70");
+console.log("OWNER_EDIT_COMPLETE_V71");
 
 // Balanced professional palette anchored on #FF631C with neutral surfaces and soft idle tints.
 const FIXED_EDITOR_COLOR = "#FF631C";
@@ -1229,23 +1229,14 @@ function openCustomAdEditorModal(sIdx) {
   document.body.appendChild(modal);
 }
 
-// ==================== BOX SIZE & STYLE PANEL (SINGLE CONTROL PER BOX) ====================
+// ==================== UNIFIED BOX SIZE & STYLE PANEL (MINI + PRODUCT TOGETHER) ====================
 const FALLBACK_BOX_SIZES = {
   miniBox: { width: 92, height: 122, imgHeight: 74, fontSize: 12, bgColor: "#ffffff", priceFontSize: 11, priceColor: "#111827", textBgTransparent: false },
   productBox: { width: 150, height: 215, imgHeight: 125, fontSize: 14, bgColor: "#ffffff", priceFontSize: 13, priceColor: "#111827", textBgTransparent: false }
 };
 
-function getCurrentBoxSizesForEdit(targetRowIdx = null) {
+function getCurrentBoxSizesForEdit() {
   const data = getWorkingStoreData();
-  if (typeof targetRowIdx === "number" && data.sections && data.sections[targetRowIdx]) {
-    const eff = typeof getEffectiveBoxSizesForSection === "function"
-      ? getEffectiveBoxSizesForSection(data, targetRowIdx)
-      : normalizeBoxSizes(data.boxSizes);
-    return {
-      miniBox: { ...eff.miniBox },
-      productBox: { ...eff.productBox }
-    };
-  }
   if (typeof normalizeBoxSizes === "function") {
     data.boxSizes = normalizeBoxSizes(data.boxSizes);
     return data.boxSizes;
@@ -1258,11 +1249,8 @@ function getCurrentBoxSizesForEdit(targetRowIdx = null) {
   return data.boxSizes;
 }
 
-function highlightBoxPreview(selector, widthPx, heightPx, accentHex, rowIdx = null) {
-  const rootScope = typeof rowIdx === "number"
-    ? document.querySelector(`#sectionsContainer .row-section[data-section-index="${rowIdx}"]`) || document
-    : document;
-  rootScope.querySelectorAll(selector).forEach((box) => {
+function highlightBoxPreview(selector, widthPx, heightPx, accentHex) {
+  document.querySelectorAll(selector).forEach((box) => {
     box.style.outline = `2px dashed ${accentHex}`;
     box.style.outlineOffset = "2px";
     box.dataset.previewSize = `${widthPx}x${heightPx}px`;
@@ -1277,43 +1265,52 @@ function clearBoxPreviewHighlights() {
   });
 }
 
-function applyBoxSizePanelToDom(sizes, targetRowIdx = null) {
+function syncUnifiedSharedBoxProperties(sizes) {
   const data = getWorkingStoreData();
-  if (typeof targetRowIdx === "number" && data.sections && data.sections[targetRowIdx]) {
-    const prevSecSizes = data.sections[targetRowIdx].customBoxSizes;
-    const baseSecSizes = prevSecSizes
-      ? {
-          miniBox: { ...prevSecSizes.miniBox },
-          productBox: { ...prevSecSizes.productBox }
+  const sharedBgColor = sizes.productBox.bgColor ?? sizes.miniBox.bgColor ?? "#ffffff";
+  const sharedTransparent = Boolean(sizes.productBox.textBgTransparent || sizes.miniBox.textBgTransparent);
+  const sharedPriceColor = sizes.productBox.priceColor ?? sizes.miniBox.priceColor ?? "#111827";
+
+  sizes.miniBox.bgColor = sharedBgColor;
+  sizes.productBox.bgColor = sharedBgColor;
+  sizes.miniBox.textBgTransparent = sharedTransparent;
+  sizes.productBox.textBgTransparent = sharedTransparent;
+  sizes.miniBox.priceColor = sharedPriceColor;
+  sizes.productBox.priceColor = sharedPriceColor;
+
+  data.boxSizes = {
+    miniBox: { ...sizes.miniBox },
+    productBox: { ...sizes.productBox }
+  };
+
+  if (Array.isArray(data.sections)) {
+    data.sections.forEach((s) => {
+      if (s && s.customBoxSizes) {
+        if (s.customBoxSizes.miniBox) {
+          s.customBoxSizes.miniBox.bgColor = sharedBgColor;
+          s.customBoxSizes.miniBox.textBgTransparent = sharedTransparent;
+          s.customBoxSizes.miniBox.priceColor = sharedPriceColor;
         }
-      : {
-          miniBox: { ...data.boxSizes.miniBox },
-          productBox: { ...data.boxSizes.productBox }
-        };
-    if (targetRowIdx === 0) {
-      baseSecSizes.miniBox = { ...sizes.miniBox };
-    } else {
-      baseSecSizes.productBox = { ...sizes.productBox };
-    }
-    data.sections[targetRowIdx].customBoxSizes = baseSecSizes;
-  } else {
-    data.boxSizes = {
-      miniBox: { ...sizes.miniBox },
-      productBox: { ...sizes.productBox }
-    };
+        if (s.customBoxSizes.productBox) {
+          s.customBoxSizes.productBox.bgColor = sharedBgColor;
+          s.customBoxSizes.productBox.textBgTransparent = sharedTransparent;
+          s.customBoxSizes.productBox.priceColor = sharedPriceColor;
+        }
+      }
+    });
   }
+}
+
+function applyBoxSizePanelToDom(sizes) {
+  syncUnifiedSharedBoxProperties(sizes);
   if (typeof window.applyBoxSizeStyles === "function") {
     window.applyBoxSizeStyles();
   }
 }
 
-function resetBoxItemsNameAndPrice(dataObj, targetRowIdx = null) {
+function resetBoxItemsNameAndPrice(dataObj) {
   if (!dataObj || !Array.isArray(dataObj.sections)) return;
-  const rowsToReset = typeof targetRowIdx === "number" && dataObj.sections[targetRowIdx]
-    ? [dataObj.sections[targetRowIdx]]
-    : dataObj.sections;
-
-  rowsToReset.forEach((sec) => {
+  dataObj.sections.forEach((sec) => {
     if (!sec || !Array.isArray(sec.items)) return;
     sec.items.forEach((it) => {
       it.name = "Item";
@@ -1332,13 +1329,11 @@ function openBoxSizePanelModal(targetRowIdx = null) {
 
   const data = getWorkingStoreData();
   const accentHex = getEditorFixedColor();
-  const hasRowTarget = typeof targetRowIdx === "number" && data.sections && data.sections[targetRowIdx];
-  const isMiniTarget = hasRowTarget ? targetRowIdx === 0 : false;
-  const sizes = getCurrentBoxSizesForEdit(hasRowTarget ? targetRowIdx : null);
-  const snapshotRowSizes = hasRowTarget && data.sections[targetRowIdx].customBoxSizes
-    ? JSON.parse(JSON.stringify(data.sections[targetRowIdx].customBoxSizes))
-    : null;
+  const sizes = getCurrentBoxSizesForEdit();
   const snapshotGlobalSizes = JSON.parse(JSON.stringify(data.boxSizes));
+  const snapshotRowCustomSizes = (data.sections || []).map((s) =>
+    s && s.customBoxSizes ? JSON.parse(JSON.stringify(s.customBoxSizes)) : null
+  );
   const snapshotSectionsItems = JSON.parse(JSON.stringify((data.sections || []).map((s) => s.items || [])));
 
   const modal = document.createElement("div");
@@ -1357,7 +1352,7 @@ function openBoxSizePanelModal(targetRowIdx = null) {
     "position:sticky;top:-10px;z-index:5;background:#ffffff;display:flex;justify-content:space-between;align-items:center;padding:6px 0 8px;border-bottom:1px solid #e2e8f0;";
 
   const title = document.createElement("span");
-  title.textContent = hasRowTarget ? `Row ${targetRowIdx + 1} Box Settings` : "Box Settings";
+  title.textContent = typeof targetRowIdx === "number" ? `Row ${targetRowIdx + 1} Box Settings` : "Box Settings";
   title.style.cssText = "font-size:0.94rem;font-weight:800;color:#111827;";
 
   const closeBtn = document.createElement("button");
@@ -1369,10 +1364,10 @@ function openBoxSizePanelModal(targetRowIdx = null) {
   const restoreSnapshot = () => {
     clearBoxPreviewHighlights();
     data.boxSizes = JSON.parse(JSON.stringify(snapshotGlobalSizes));
-    if (hasRowTarget) {
-      data.sections[targetRowIdx].customBoxSizes = snapshotRowSizes ? JSON.parse(JSON.stringify(snapshotRowSizes)) : null;
-    }
     (data.sections || []).forEach((s, idx) => {
+      if (s) {
+        s.customBoxSizes = snapshotRowCustomSizes[idx] ? JSON.parse(JSON.stringify(snapshotRowCustomSizes[idx])) : null;
+      }
       if (snapshotSectionsItems[idx]) {
         s.items = JSON.parse(JSON.stringify(snapshotSectionsItems[idx]));
       }
@@ -1389,7 +1384,7 @@ function openBoxSizePanelModal(targetRowIdx = null) {
   header.appendChild(title);
   header.appendChild(closeBtn);
 
-  function buildSingleBoxSection(sectionLabel, targetObj, selector, limits) {
+  function buildUnifiedBoxSection(sectionLabel, targetObj, selector, limits) {
     const secWrap = document.createElement("div");
     secWrap.style.cssText =
       "border:1px solid #e2e8f0;background:#f8fafc;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;flex-shrink:0;";
@@ -1443,8 +1438,8 @@ function openBoxSizePanelModal(targetRowIdx = null) {
         knobSlider.setValue(clamped);
         numInput.value = String(clamped);
         updateBadge();
-        applyBoxSizePanelToDom(sizes, hasRowTarget ? targetRowIdx : null);
-        highlightBoxPreview(selector, targetObj.width, targetObj.height, accentHex, hasRowTarget ? targetRowIdx : null);
+        applyBoxSizePanelToDom(sizes);
+        highlightBoxPreview(selector, targetObj.width, targetObj.height, accentHex);
       };
 
       const knobSlider = createBlueKnobSlider(minV, maxV, stepV, targetObj[propKey], (nextVal) => {
@@ -1490,12 +1485,13 @@ function openBoxSizePanelModal(targetRowIdx = null) {
       "min-height:32px;padding:4px 10px;border-radius:8px;font-size:0.76rem;font-weight:700;cursor:pointer;";
     bgColorBtn.onclick = () => {
       openStandaloneColorPicker(targetObj.bgColor || "#ffffff", (hex) => {
-        targetObj.bgColor = hex;
-        targetObj.textBgTransparent = false;
-        noBgChk.checked = false;
-        syncNoBgToggleActive();
-        applyBoxSizePanelToDom(sizes, hasRowTarget ? targetRowIdx : null);
-        highlightBoxPreview(selector, targetObj.width, targetObj.height, accentHex, hasRowTarget ? targetRowIdx : null);
+        sizes.miniBox.bgColor = hex;
+        sizes.productBox.bgColor = hex;
+        sizes.miniBox.textBgTransparent = false;
+        sizes.productBox.textBgTransparent = false;
+        syncAllSharedNoBgToggles();
+        applyBoxSizePanelToDom(sizes);
+        highlightBoxPreview(selector, targetObj.width, targetObj.height, accentHex);
       });
     };
     bindSoftToAccentButton(bgColorBtn);
@@ -1530,10 +1526,12 @@ function openBoxSizePanelModal(targetRowIdx = null) {
     };
 
     noBgChk.onchange = () => {
-      targetObj.textBgTransparent = noBgChk.checked;
-      syncNoBgToggleActive();
-      applyBoxSizePanelToDom(sizes, hasRowTarget ? targetRowIdx : null);
-      highlightBoxPreview(selector, targetObj.width, targetObj.height, accentHex, hasRowTarget ? targetRowIdx : null);
+      const checked = Boolean(noBgChk.checked);
+      sizes.miniBox.textBgTransparent = checked;
+      sizes.productBox.textBgTransparent = checked;
+      syncAllSharedNoBgToggles();
+      applyBoxSizePanelToDom(sizes);
+      highlightBoxPreview(selector, targetObj.width, targetObj.height, accentHex);
     };
 
     noBgLabel.appendChild(noBgChk);
@@ -1557,9 +1555,10 @@ function openBoxSizePanelModal(targetRowIdx = null) {
       "min-height:32px;padding:4px 10px;border-radius:8px;font-size:0.76rem;font-weight:700;cursor:pointer;";
     priceColorBtn.onclick = () => {
       openStandaloneColorPicker(targetObj.priceColor || "#111827", (hex) => {
-        targetObj.priceColor = hex;
-        applyBoxSizePanelToDom(sizes, hasRowTarget ? targetRowIdx : null);
-        highlightBoxPreview(selector, targetObj.width, targetObj.height, accentHex, hasRowTarget ? targetRowIdx : null);
+        sizes.miniBox.priceColor = hex;
+        sizes.productBox.priceColor = hex;
+        applyBoxSizePanelToDom(sizes);
+        highlightBoxPreview(selector, targetObj.width, targetObj.height, accentHex);
       });
     };
     bindSoftToAccentButton(priceColorBtn);
@@ -1570,6 +1569,10 @@ function openBoxSizePanelModal(targetRowIdx = null) {
 
     return {
       secWrap,
+      setTransparentState: (val) => {
+        noBgChk.checked = Boolean(val);
+        syncNoBgToggleActive();
+      },
       syncAll: () => {
         rows.forEach((r) => r.sync());
         noBgChk.checked = Boolean(targetObj.textBgTransparent);
@@ -1578,31 +1581,39 @@ function openBoxSizePanelModal(targetRowIdx = null) {
     };
   }
 
-  const activeBoxSec = isMiniTarget
-    ? buildSingleBoxSection("Mini Box", sizes.miniBox, ".mini-box", {
-        wMin: 64,
-        wMax: 180,
-        hMin: 90,
-        hMax: 240,
-        imgMin: 44,
-        imgMax: 160,
-        fontMin: 9,
-        fontMax: 26,
-        priceMin: 9,
-        priceMax: 26
-      })
-    : buildSingleBoxSection("Product Box", sizes.productBox, ".item-box", {
-        wMin: 110,
-        wMax: 320,
-        hMin: 165,
-        hMax: 420,
-        imgMin: 80,
-        imgMax: 260,
-        fontMin: 10,
-        fontMax: 30,
-        priceMin: 10,
-        priceMax: 28
-      });
+  const miniSec = buildUnifiedBoxSection("Mini Box", sizes.miniBox, ".mini-box", {
+    wMin: 64,
+    wMax: 180,
+    hMin: 90,
+    hMax: 240,
+    imgMin: 44,
+    imgMax: 160,
+    fontMin: 9,
+    fontMax: 26,
+    priceMin: 9,
+    priceMax: 26
+  });
+
+  const prodSec = buildUnifiedBoxSection("Product Box", sizes.productBox, ".item-box", {
+    wMin: 110,
+    wMax: 320,
+    hMin: 165,
+    hMax: 420,
+    imgMin: 80,
+    imgMax: 260,
+    fontMin: 10,
+    fontMax: 30,
+    priceMin: 10,
+    priceMax: 28
+  });
+
+  function syncAllSharedNoBgToggles() {
+    const active = Boolean(sizes.productBox.textBgTransparent || sizes.miniBox.textBgTransparent);
+    sizes.miniBox.textBgTransparent = active;
+    sizes.productBox.textBgTransparent = active;
+    miniSec.setTransparentState(active);
+    prodSec.setTransparentState(active);
+  }
 
   const resetBtn = document.createElement("button");
   resetBtn.type = "button";
@@ -1610,41 +1621,42 @@ function openBoxSizePanelModal(targetRowIdx = null) {
   resetBtn.style.cssText =
     "min-height:40px;padding:8px 10px;border-radius:10px;font-size:0.8rem;font-weight:700;cursor:pointer;flex-shrink:0;";
   resetBtn.onclick = () => {
-    if (isMiniTarget) {
-      sizes.miniBox = { ...FALLBACK_BOX_SIZES.miniBox };
-    } else {
-      sizes.productBox = { ...FALLBACK_BOX_SIZES.productBox };
-    }
-    activeBoxSec.syncAll();
-    resetBoxItemsNameAndPrice(data, hasRowTarget ? targetRowIdx : null);
-    applyBoxSizePanelToDom(sizes, hasRowTarget ? targetRowIdx : null);
+    sizes.miniBox = { ...FALLBACK_BOX_SIZES.miniBox };
+    sizes.productBox = { ...FALLBACK_BOX_SIZES.productBox };
+    (data.sections || []).forEach((s) => {
+      if (s) s.customBoxSizes = null;
+    });
+    miniSec.syncAll();
+    prodSec.syncAll();
+    resetBoxItemsNameAndPrice(data);
+    applyBoxSizePanelToDom(sizes);
     renderSections();
     attachOwnerStoreEditHandlers();
-    highlightBoxPreview(
-      isMiniTarget ? ".mini-box" : ".item-box",
-      isMiniTarget ? sizes.miniBox.width : sizes.productBox.width,
-      isMiniTarget ? sizes.miniBox.height : sizes.productBox.height,
-      accentHex,
-      hasRowTarget ? targetRowIdx : null
-    );
+    highlightBoxPreview(".mini-box", sizes.miniBox.width, sizes.miniBox.height, accentHex);
+    highlightBoxPreview(".item-box", sizes.productBox.width, sizes.productBox.height, accentHex);
   };
   bindSoftToAccentButton(resetBtn);
+
+  const commitUnifiedBoxChanges = () => {
+    (data.sections || []).forEach((s) => {
+      if (s) s.customBoxSizes = null;
+    });
+    applyBoxSizePanelToDom(sizes);
+    clearBoxPreviewHighlights();
+    modal.remove();
+    renderSections();
+    attachOwnerStoreEditHandlers();
+  };
 
   const footer = document.createElement("div");
   footer.style.cssText = "display:flex;gap:6px;margin-top:2px;flex-shrink:0;flex-wrap:wrap;";
 
   const applyBtn = document.createElement("button");
   applyBtn.type = "button";
-  applyBtn.textContent = hasRowTarget ? `Apply Row ${targetRowIdx + 1}` : "Apply";
+  applyBtn.textContent = "Apply";
   applyBtn.style.cssText =
     "flex:1;min-height:40px;padding:8px 12px;border-radius:10px;font-size:0.82rem;font-weight:700;cursor:pointer;";
-  applyBtn.onclick = () => {
-    applyBoxSizePanelToDom(sizes, hasRowTarget ? targetRowIdx : null);
-    clearBoxPreviewHighlights();
-    modal.remove();
-    renderSections();
-    attachOwnerStoreEditHandlers();
-  };
+  applyBtn.onclick = commitUnifiedBoxChanges;
   bindSoftToAccentButton(applyBtn);
 
   const applyAllRowsBtn = document.createElement("button");
@@ -1652,30 +1664,7 @@ function openBoxSizePanelModal(targetRowIdx = null) {
   applyAllRowsBtn.textContent = "Apply All Rows";
   applyAllRowsBtn.style.cssText =
     "flex:1;min-height:40px;padding:8px 12px;border-radius:10px;font-size:0.82rem;font-weight:700;cursor:pointer;";
-  applyAllRowsBtn.onclick = () => {
-    if (isMiniTarget) {
-      data.boxSizes.miniBox = { ...sizes.miniBox };
-      (data.sections || []).forEach((s, idx) => {
-        if (idx === 0 && s && s.customBoxSizes) {
-          s.customBoxSizes.miniBox = { ...sizes.miniBox };
-        }
-      });
-    } else {
-      data.boxSizes.productBox = { ...sizes.productBox };
-      (data.sections || []).forEach((s, idx) => {
-        if (idx > 0 && s) {
-          s.customBoxSizes = null;
-        }
-      });
-    }
-    if (typeof window.applyBoxSizeStyles === "function") {
-      window.applyBoxSizeStyles();
-    }
-    clearBoxPreviewHighlights();
-    modal.remove();
-    renderSections();
-    attachOwnerStoreEditHandlers();
-  };
+  applyAllRowsBtn.onclick = commitUnifiedBoxChanges;
   bindSoftToAccentButton(applyAllRowsBtn);
 
   footer.appendChild(resetBtn);
@@ -1683,7 +1672,8 @@ function openBoxSizePanelModal(targetRowIdx = null) {
   footer.appendChild(applyAllRowsBtn);
 
   card.appendChild(header);
-  card.appendChild(activeBoxSec.secWrap);
+  card.appendChild(miniSec.secWrap);
+  card.appendChild(prodSec.secWrap);
   card.appendChild(footer);
   modal.appendChild(card);
   document.body.appendChild(modal);
