@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V74");
+console.log("OWNER_EDIT_COMPLETE_V75");
 
 // Balanced professional palette anchored on #FF631C with neutral surfaces and soft idle tints.
 const FIXED_EDITOR_COLOR = "#FF631C";
@@ -795,7 +795,7 @@ function openCoverManagerModal() {
   document.body.appendChild(modal);
 }
 
-// ==================== STRIP STYLE POP-UP (BOTTOM SHEET + SINGLE 'X') ====================
+// ==================== STRIP STYLE POP-UP (NO-BG SHAPE BUTTONS + SHAPE SIZE) ====================
 function openStripHeightEditorModal(sIdx, stripEl) {
   removeStripHeightModalIfExists();
   const data = getWorkingStoreData();
@@ -807,6 +807,9 @@ function openStripHeightEditorModal(sIdx, stripEl) {
     ? Number(sec.barHeight)
     : 36;
   const prevShape = sec.barShape || "default";
+  const prevShapeSize = Number.isFinite(Number(sec.barShapeSize)) && Number(sec.barShapeSize) > 0
+    ? Math.max(12, Math.min(36, Math.round(Number(sec.barShapeSize))))
+    : 20;
   const prevTopCol = sec.barGradTop || "";
   const prevBotCol = sec.barGradBottom || "";
   const prevSingleCol = sec.barBgColor || "";
@@ -814,6 +817,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
 
   let draftHeight = prevBarHeight;
   let draftShape = prevShape;
+  let draftShapeSize = prevShapeSize;
   let draftSingleCol = prevSingleCol || "#f1f5f9";
   let draftTopCol = prevTopCol || prevSingleCol || "#0f766e";
   let draftBotCol = prevBotCol || "#1d4ed8";
@@ -853,6 +857,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
   const syncLiveStrip = () => {
     sec.barHeight = draftHeight;
     sec.barShape = draftShape;
+    sec.barShapeSize = draftShapeSize;
     sec.barSpacing = { ...spObj };
     sec.barBgColor = draftSingleCol;
     if (useTwoColors) {
@@ -870,6 +875,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
   closeBtn.onclick = () => {
     sec.barHeight = prevBarHeight;
     sec.barShape = prevShape;
+    sec.barShapeSize = prevShapeSize;
     sec.barBgColor = prevSingleCol;
     sec.barGradTop = prevTopCol;
     sec.barGradBottom = prevBotCol;
@@ -888,7 +894,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
     "display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;";
 
   const singleColLbl = document.createElement("span");
-  singleColLbl.textContent = "Strip Color";
+  singleColLbl.textContent = "Strip Background Color";
   singleColLbl.style.cssText = "font-size:0.82rem;font-weight:700;color:#334155;";
 
   const singleColBtn = document.createElement("button");
@@ -936,30 +942,72 @@ function openStripHeightEditorModal(sIdx, stripEl) {
   shapeLabel.style.cssText = "font-size:0.82rem;font-weight:700;color:#334155;";
 
   const shapeGrid = document.createElement("div");
-  shapeGrid.style.cssText = "display:grid;grid-template-columns:repeat(2,1fr);gap:6px;";
+  shapeGrid.style.cssText =
+    "display:grid;grid-template-columns:repeat(2,1fr);gap:8px;background:none;border:none;padding:0;";
 
   const shapes = [
-    { id: "default", label: "Default" },
-    { id: "square", label: "[ Square ]" },
-    { id: "round", label: "( Round )" },
-    { id: "triangle", label: "< Triangle >" }
+    { id: "default", label: "Default", mode: "clean" },
+    { id: "square", label: "[ Square ]", mode: "innerBorder" },
+    { id: "round", label: "( Round )", mode: "thickRound" },
+    { id: "triangle", label: "< Triangle >", mode: "clean" }
   ];
 
-  const shapeControllers = [];
+  const shapeButtons = [];
+  const syncShapeButtons = () => {
+    shapeButtons.forEach(({ btn, sh }) => {
+      const selected = sh.id === draftShape;
+      const activeColor = selected ? accentHex : "#334155";
+      btn.style.background = "none";
+      btn.style.backgroundColor = "transparent";
+      btn.style.color = activeColor;
+      btn.style.boxShadow = "none";
+      btn.style.transform = "none";
+      btn.style.fontWeight = selected ? "900" : "700";
+
+      if (sh.mode === "innerBorder") {
+        const bWidth = Math.max(2, Math.min(5, Math.round(draftShapeSize / 7)));
+        const inset = Math.max(2, Math.min(6, Math.round(draftShapeSize / 6)));
+        btn.style.border = `${bWidth}px solid ${activeColor}`;
+        btn.style.borderRadius = "0px";
+        btn.style.outline = `${Math.max(1, bWidth - 1)}px solid ${activeColor}`;
+        btn.style.outlineOffset = `-${inset}px`;
+      } else if (sh.mode === "thickRound") {
+        const thickBorder = Math.max(3, Math.min(6, Math.round(draftShapeSize / 6)));
+        btn.style.border = `${thickBorder}px solid ${activeColor}`;
+        btn.style.borderRadius = "999px";
+        btn.style.outline = "none";
+        btn.style.outlineOffset = "0px";
+      } else {
+        btn.style.border = selected ? `2px solid ${activeColor}` : "1px solid transparent";
+        btn.style.borderRadius = "8px";
+        btn.style.outline = "none";
+        btn.style.outlineOffset = "0px";
+      }
+    });
+  };
+
   shapes.forEach((sh) => {
     const b = document.createElement("button");
     b.type = "button";
     b.textContent = sh.label;
-    b.style.cssText = "min-height:34px;padding:5px 8px;border-radius:8px;font-size:0.78rem;font-weight:800;cursor:pointer;";
-    const ctrl = bindSoftToAccentButton(b, { isSelected: sh.id === draftShape });
-    shapeControllers.push(ctrl);
+    b.style.cssText =
+      "min-height:36px;padding:6px 10px;font-size:0.8rem;cursor:pointer;background:none;background-color:transparent;";
     b.onclick = () => {
       draftShape = sh.id;
-      shapeControllers.forEach((c, idx) => c.setSelected(shapes[idx].id === draftShape));
+      syncShapeButtons();
       syncLiveStrip();
     };
+    shapeButtons.push({ btn: b, sh });
     shapeGrid.appendChild(b);
   });
+
+  const shapeSizeSlider = makeLabeledSlider("Shape Size", 12, 36, 1, draftShapeSize, "px", accentHex, (val) => {
+    draftShapeSize = val;
+    syncShapeButtons();
+    syncLiveStrip();
+  });
+
+  syncShapeButtons();
 
   const twoColBox = document.createElement("div");
   twoColBox.style.cssText =
@@ -1048,6 +1096,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
     (data.sections || []).forEach((s) => {
       s.barHeight = draftHeight;
       s.barShape = draftShape;
+      s.barShapeSize = draftShapeSize;
       s.barBgColor = draftSingleCol;
       s.barSpacing = { ...spObj };
       s.barGradTop = useTwoColors ? draftTopCol : "";
@@ -1071,6 +1120,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
   card.appendChild(sRight);
   card.appendChild(shapeLabel);
   card.appendChild(shapeGrid);
+  card.appendChild(shapeSizeSlider);
   card.appendChild(twoColBox);
   card.appendChild(footer);
   modal.appendChild(card);
@@ -3076,6 +3126,7 @@ function addBottomStoreRow() {
     barGradTop: "",
     barGradBottom: "",
     barShape: "default",
+    barShapeSize: 20,
     barSpacing: null,
     barHidden: false,
     barHeight: 36,
