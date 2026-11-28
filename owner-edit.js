@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V73");
+console.log("OWNER_EDIT_COMPLETE_V74");
 
 // Balanced professional palette anchored on #FF631C with neutral surfaces and soft idle tints.
 const FIXED_EDITOR_COLOR = "#FF631C";
@@ -1229,7 +1229,7 @@ function openCustomAdEditorModal(sIdx) {
   document.body.appendChild(modal);
 }
 
-// ==================== BOX SIZE & STYLE PANEL (APPLY ONLY) ====================
+// ==================== BOX SIZE & STYLE PANEL (CLEAR BOX LABEL ON EACH TICK) ====================
 const FALLBACK_BOX_SIZES = {
   miniBox: { width: 92, height: 122, imgHeight: 74, fontSize: 12, bgColor: "#ffffff", priceFontSize: 11, priceColor: "#111827", textBgTransparent: false },
   productBox: { width: 150, height: 215, imgHeight: 125, fontSize: 14, bgColor: "#ffffff", priceFontSize: 13, priceColor: "#111827", textBgTransparent: false }
@@ -1443,7 +1443,7 @@ function openBoxSizePanelModal(targetRowIdx = null) {
       "display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:4px;border-top:1px dashed #e2e8f0;";
 
     const bgLbl = document.createElement("span");
-    bgLbl.textContent = "Box Background Color";
+    bgLbl.textContent = `Box Background Color (${sectionLabel})`;
     bgLbl.style.cssText = "font-size:0.78rem;font-weight:700;color:#334155;";
 
     const bgColorBtn = document.createElement("button");
@@ -1481,7 +1481,7 @@ function openBoxSizePanelModal(targetRowIdx = null) {
     noBgChk.style.cssText = "width:18px;height:18px;cursor:pointer;";
 
     const noBgTxt = document.createElement("span");
-    noBgTxt.textContent = "Transparent Box (No BG)";
+    noBgTxt.textContent = `Transparent Box (No BG) — ${sectionLabel}`;
 
     const syncNoBgToggleActive = () => {
       const active = Boolean(noBgChk.checked);
@@ -1510,7 +1510,7 @@ function openBoxSizePanelModal(targetRowIdx = null) {
       "display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:4px;border-top:1px dashed #e2e8f0;";
 
     const priceColorLbl = document.createElement("span");
-    priceColorLbl.textContent = "Price Color";
+    priceColorLbl.textContent = `Price Color (${sectionLabel})`;
     priceColorLbl.style.cssText = "font-size:0.78rem;font-weight:700;color:#334155;";
 
     const priceColorBtn = document.createElement("button");
@@ -1615,8 +1615,13 @@ function openBoxSizePanelModal(targetRowIdx = null) {
   footer.appendChild(applyBtn);
 
   card.appendChild(header);
-  card.appendChild(miniSec.secWrap);
-  card.appendChild(prodSec.secWrap);
+  if (targetRowIdx === 0) {
+    card.appendChild(miniSec.secWrap);
+    card.appendChild(prodSec.secWrap);
+  } else {
+    card.appendChild(prodSec.secWrap);
+    card.appendChild(miniSec.secWrap);
+  }
   card.appendChild(footer);
   modal.appendChild(card);
   document.body.appendChild(modal);
