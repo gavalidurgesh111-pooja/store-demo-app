@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V67");
+console.log("OWNER_EDIT_COMPLETE_V68");
 
 // Balanced professional palette anchored on #FF631C with neutral surfaces and soft idle tints.
 const FIXED_EDITOR_COLOR = "#FF631C";
@@ -148,27 +148,6 @@ function removeOwnerStoreEditUI() {
   document.querySelectorAll(".owner-inline-edit-btn").forEach((btn) => btn.remove());
 }
 
-// Clean single-source rule: keep Item Name & Price in their exact fixed slot regardless of BG state
-function syncItemAndPriceLayout() {
-  document.querySelectorAll(".mini-box:not(.user-photo-only-box), .item-box").forEach((card) => {
-    const isMini = card.classList.contains("mini-box");
-    const nameEl = card.querySelector(".mini-box-name, .item-name");
-    const priceEl = card.querySelector(".mini-box-price, .item-price");
-
-    if (nameEl) {
-      nameEl.style.cssText += isMini
-        ? ";display:block !important;width:100% !important;box-sizing:border-box !important;padding:0 4px !important;margin:4px 0 0 0 !important;text-align:center !important;position:static !important;transform:none !important;"
-        : ";display:block !important;width:100% !important;box-sizing:border-box !important;padding:0 8px !important;margin:6px 0 0 0 !important;text-align:left !important;position:static !important;transform:none !important;";
-    }
-
-    if (priceEl) {
-      priceEl.style.cssText += isMini
-        ? ";display:block !important;width:100% !important;box-sizing:border-box !important;padding:0 4px !important;margin:2px 0 0 0 !important;text-align:center !important;position:static !important;transform:none !important;"
-        : ";display:block !important;width:100% !important;box-sizing:border-box !important;padding:0 8px !important;margin:2px 0 0 0 !important;text-align:left !important;position:static !important;transform:none !important;";
-    }
-  });
-}
-
 function syncCoverOnlyEditState() {
   if (typeof renderHeader === "function") {
     renderHeader();
@@ -267,7 +246,6 @@ function openStandaloneColorPicker(initialColor, onChooseColor, onCancelRestore,
     if (typeof onCancelRestore === "function") {
       onCancelRestore(previousColor);
     }
-    syncItemAndPriceLayout();
     modal.remove();
   };
 
@@ -411,7 +389,6 @@ function openStandaloneColorPicker(initialColor, onChooseColor, onCancelRestore,
   applyBtn.onclick = () => {
     const finalHex = syncColorUI();
     if (typeof onChooseColor === "function") onChooseColor(finalHex, true);
-    syncItemAndPriceLayout();
     modal.remove();
   };
 
@@ -419,7 +396,6 @@ function openStandaloneColorPicker(initialColor, onChooseColor, onCancelRestore,
     applyAllBtn.onclick = () => {
       const finalHex = syncColorUI();
       options.onApplyAll(finalHex);
-      syncItemAndPriceLayout();
       modal.remove();
     };
   }
@@ -901,7 +877,6 @@ function openStripHeightEditorModal(sIdx, stripEl) {
     if (stripEl && typeof applyStripBarStyle === "function") {
       applyStripBarStyle(stripEl, sec);
     }
-    syncItemAndPriceLayout();
     modal.remove();
   };
 
@@ -1330,7 +1305,6 @@ function applyBoxSizePanelToDom(sizes, targetRowIdx = null) {
   if (typeof window.applyBoxSizeStyles === "function") {
     window.applyBoxSizeStyles();
   }
-  syncItemAndPriceLayout();
 }
 
 function resetBoxItemsNameAndPrice(dataObj, targetRowIdx = null) {
@@ -1422,7 +1396,6 @@ function openBoxSizePanelModal(targetRowIdx = null) {
     modal.remove();
     renderSections();
     attachOwnerStoreEditHandlers();
-    syncItemAndPriceLayout();
   };
 
   closeBtn.onclick = restoreSnapshot;
@@ -2003,10 +1976,7 @@ function openCustomTextStylePopup(config) {
   topCloseBtn.textContent = "X";
   topCloseBtn.style.cssText =
     "border:none;background:#f8fafc;border-radius:8px;min-width:34px;min-height:34px;font-size:1rem;font-weight:700;color:#334155;cursor:pointer;";
-  topCloseBtn.onclick = () => {
-    syncItemAndPriceLayout();
-    modal.remove();
-  };
+  topCloseBtn.onclick = () => modal.remove();
 
   topBar.appendChild(heading);
   topBar.appendChild(topCloseBtn);
@@ -3590,7 +3560,6 @@ function attachOwnerStoreEditHandlers() {
   if (typeof syncStripBarCornerDesign === "function") {
     syncStripBarCornerDesign();
   }
-  syncItemAndPriceLayout();
 }
 
 if (document.body.getAttribute("data-page") === "store" && OWNER_EDIT_MODE) {
