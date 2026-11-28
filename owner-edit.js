@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V64");
+console.log("OWNER_EDIT_COMPLETE_V65");
 
 // Balanced professional palette anchored on #FF631C with neutral surfaces and soft idle tints.
 const FIXED_EDITOR_COLOR = "#FF631C";
@@ -148,30 +148,27 @@ function removeOwnerStoreEditUI() {
   document.querySelectorAll(".owner-inline-edit-btn").forEach((btn) => btn.remove());
 }
 
-// Strict rule: keep initial size & position intact without shifting when BG is added/removed or changed per row
+// Keep mini-box & item-box text in their natural original position without left-edge drift
 function keepItemAndPricePositionFixed() {
   document.querySelectorAll(".mini-box:not(.user-photo-only-box), .item-box").forEach((card) => {
     const nameEl = card.querySelector(".mini-box-name, .item-name");
     const priceEl = card.querySelector(".mini-box-price, .item-price");
 
-    const preserveInitial = (el) => {
+    const preserveNaturalPos = (el) => {
       if (!el) return;
-      if (!el.dataset.initLocked) {
-        el.dataset.initLocked = "1";
-      }
-      el.style.setProperty("position", "relative", "important");
-      el.style.setProperty("top", "auto", "important");
-      el.style.setProperty("bottom", "auto", "important");
-      el.style.setProperty("left", "0px", "important");
-      el.style.setProperty("right", "auto", "important");
-      el.style.setProperty("margin-left", "0px", "important");
-      el.style.setProperty("margin-right", "0px", "important");
-      el.style.setProperty("transform", "none", "important");
-      el.style.setProperty("float", "none", "important");
+      el.style.removeProperty("position");
+      el.style.removeProperty("top");
+      el.style.removeProperty("bottom");
+      el.style.removeProperty("left");
+      el.style.removeProperty("right");
+      el.style.removeProperty("margin-left");
+      el.style.removeProperty("margin-right");
+      el.style.removeProperty("transform");
+      el.style.removeProperty("float");
     };
 
-    preserveInitial(nameEl);
-    preserveInitial(priceEl);
+    preserveNaturalPos(nameEl);
+    preserveNaturalPos(priceEl);
   });
 }
 
@@ -1337,23 +1334,27 @@ function clearBoxPreviewHighlights() {
 function applyBoxSizePanelToDom(sizes, targetRowIdx = null) {
   const data = getWorkingStoreData();
   if (typeof targetRowIdx === "number" && data.sections && data.sections[targetRowIdx]) {
-    data.sections[targetRowIdx].customBoxSizes = {
-      miniBox: { ...sizes.miniBox },
-      productBox: { ...sizes.productBox }
-    };
+    const prevSecSizes = data.sections[targetRowIdx].customBoxSizes;
+    const baseSecSizes = prevSecSizes
+      ? {
+          miniBox: { ...prevSecSizes.miniBox },
+          productBox: { ...prevSecSizes.productBox }
+        }
+      : {
+          miniBox: { ...data.boxSizes.miniBox },
+          productBox: { ...data.boxSizes.productBox }
+        };
+    if (targetRowIdx === 0) {
+      baseSecSizes.miniBox = { ...sizes.miniBox };
+    } else {
+      baseSecSizes.productBox = { ...sizes.productBox };
+    }
+    data.sections[targetRowIdx].customBoxSizes = baseSecSizes;
   } else {
     data.boxSizes = {
       miniBox: { ...sizes.miniBox },
       productBox: { ...sizes.productBox }
     };
-    if (Array.isArray(data.sections)) {
-      data.sections.forEach((s) => {
-        if (s && s.customBoxSizes) {
-          s.customBoxSizes.miniBox.textBgTransparent = Boolean(sizes.miniBox.textBgTransparent);
-          s.customBoxSizes.productBox.textBgTransparent = Boolean(sizes.productBox.textBgTransparent);
-        }
-      });
-    }
   }
   if (typeof window.applyBoxSizeStyles === "function") {
     window.applyBoxSizeStyles();
