@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V71");
+console.log("OWNER_EDIT_COMPLETE_V72");
 
 // Balanced professional palette anchored on #FF631C with neutral surfaces and soft idle tints.
 const FIXED_EDITOR_COLOR = "#FF631C";
@@ -1229,7 +1229,7 @@ function openCustomAdEditorModal(sIdx) {
   document.body.appendChild(modal);
 }
 
-// ==================== UNIFIED BOX SIZE & STYLE PANEL (MINI + PRODUCT TOGETHER) ====================
+// ==================== BOX SIZE & STYLE PANEL (PER-BOX NO-BG, UNIFIED APPLY) ====================
 const FALLBACK_BOX_SIZES = {
   miniBox: { width: 92, height: 122, imgHeight: 74, fontSize: 12, bgColor: "#ffffff", priceFontSize: 11, priceColor: "#111827", textBgTransparent: false },
   productBox: { width: 150, height: 215, imgHeight: 125, fontSize: 14, bgColor: "#ffffff", priceFontSize: 13, priceColor: "#111827", textBgTransparent: false }
@@ -1265,44 +1265,12 @@ function clearBoxPreviewHighlights() {
   });
 }
 
-function syncUnifiedSharedBoxProperties(sizes) {
+function applyBoxSizePanelToDom(sizes) {
   const data = getWorkingStoreData();
-  const sharedBgColor = sizes.productBox.bgColor ?? sizes.miniBox.bgColor ?? "#ffffff";
-  const sharedTransparent = Boolean(sizes.productBox.textBgTransparent || sizes.miniBox.textBgTransparent);
-  const sharedPriceColor = sizes.productBox.priceColor ?? sizes.miniBox.priceColor ?? "#111827";
-
-  sizes.miniBox.bgColor = sharedBgColor;
-  sizes.productBox.bgColor = sharedBgColor;
-  sizes.miniBox.textBgTransparent = sharedTransparent;
-  sizes.productBox.textBgTransparent = sharedTransparent;
-  sizes.miniBox.priceColor = sharedPriceColor;
-  sizes.productBox.priceColor = sharedPriceColor;
-
   data.boxSizes = {
     miniBox: { ...sizes.miniBox },
     productBox: { ...sizes.productBox }
   };
-
-  if (Array.isArray(data.sections)) {
-    data.sections.forEach((s) => {
-      if (s && s.customBoxSizes) {
-        if (s.customBoxSizes.miniBox) {
-          s.customBoxSizes.miniBox.bgColor = sharedBgColor;
-          s.customBoxSizes.miniBox.textBgTransparent = sharedTransparent;
-          s.customBoxSizes.miniBox.priceColor = sharedPriceColor;
-        }
-        if (s.customBoxSizes.productBox) {
-          s.customBoxSizes.productBox.bgColor = sharedBgColor;
-          s.customBoxSizes.productBox.textBgTransparent = sharedTransparent;
-          s.customBoxSizes.productBox.priceColor = sharedPriceColor;
-        }
-      }
-    });
-  }
-}
-
-function applyBoxSizePanelToDom(sizes) {
-  syncUnifiedSharedBoxProperties(sizes);
   if (typeof window.applyBoxSizeStyles === "function") {
     window.applyBoxSizeStyles();
   }
@@ -1384,7 +1352,7 @@ function openBoxSizePanelModal(targetRowIdx = null) {
   header.appendChild(title);
   header.appendChild(closeBtn);
 
-  function buildUnifiedBoxSection(sectionLabel, targetObj, selector, limits) {
+  function buildBoxSection(sectionLabel, targetObj, selector, limits) {
     const secWrap = document.createElement("div");
     secWrap.style.cssText =
       "border:1px solid #e2e8f0;background:#f8fafc;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;flex-shrink:0;";
@@ -1485,11 +1453,10 @@ function openBoxSizePanelModal(targetRowIdx = null) {
       "min-height:32px;padding:4px 10px;border-radius:8px;font-size:0.76rem;font-weight:700;cursor:pointer;";
     bgColorBtn.onclick = () => {
       openStandaloneColorPicker(targetObj.bgColor || "#ffffff", (hex) => {
-        sizes.miniBox.bgColor = hex;
-        sizes.productBox.bgColor = hex;
-        sizes.miniBox.textBgTransparent = false;
-        sizes.productBox.textBgTransparent = false;
-        syncAllSharedNoBgToggles();
+        targetObj.bgColor = hex;
+        targetObj.textBgTransparent = false;
+        noBgChk.checked = false;
+        syncNoBgToggleActive();
         applyBoxSizePanelToDom(sizes);
         highlightBoxPreview(selector, targetObj.width, targetObj.height, accentHex);
       });
@@ -1526,10 +1493,8 @@ function openBoxSizePanelModal(targetRowIdx = null) {
     };
 
     noBgChk.onchange = () => {
-      const checked = Boolean(noBgChk.checked);
-      sizes.miniBox.textBgTransparent = checked;
-      sizes.productBox.textBgTransparent = checked;
-      syncAllSharedNoBgToggles();
+      targetObj.textBgTransparent = Boolean(noBgChk.checked);
+      syncNoBgToggleActive();
       applyBoxSizePanelToDom(sizes);
       highlightBoxPreview(selector, targetObj.width, targetObj.height, accentHex);
     };
@@ -1555,8 +1520,7 @@ function openBoxSizePanelModal(targetRowIdx = null) {
       "min-height:32px;padding:4px 10px;border-radius:8px;font-size:0.76rem;font-weight:700;cursor:pointer;";
     priceColorBtn.onclick = () => {
       openStandaloneColorPicker(targetObj.priceColor || "#111827", (hex) => {
-        sizes.miniBox.priceColor = hex;
-        sizes.productBox.priceColor = hex;
+        targetObj.priceColor = hex;
         applyBoxSizePanelToDom(sizes);
         highlightBoxPreview(selector, targetObj.width, targetObj.height, accentHex);
       });
@@ -1569,10 +1533,6 @@ function openBoxSizePanelModal(targetRowIdx = null) {
 
     return {
       secWrap,
-      setTransparentState: (val) => {
-        noBgChk.checked = Boolean(val);
-        syncNoBgToggleActive();
-      },
       syncAll: () => {
         rows.forEach((r) => r.sync());
         noBgChk.checked = Boolean(targetObj.textBgTransparent);
@@ -1581,7 +1541,7 @@ function openBoxSizePanelModal(targetRowIdx = null) {
     };
   }
 
-  const miniSec = buildUnifiedBoxSection("Mini Box", sizes.miniBox, ".mini-box", {
+  const miniSec = buildBoxSection("Mini Box", sizes.miniBox, ".mini-box", {
     wMin: 64,
     wMax: 180,
     hMin: 90,
@@ -1594,7 +1554,7 @@ function openBoxSizePanelModal(targetRowIdx = null) {
     priceMax: 26
   });
 
-  const prodSec = buildUnifiedBoxSection("Product Box", sizes.productBox, ".item-box", {
+  const prodSec = buildBoxSection("Product Box", sizes.productBox, ".item-box", {
     wMin: 110,
     wMax: 320,
     hMin: 165,
@@ -1606,14 +1566,6 @@ function openBoxSizePanelModal(targetRowIdx = null) {
     priceMin: 10,
     priceMax: 28
   });
-
-  function syncAllSharedNoBgToggles() {
-    const active = Boolean(sizes.productBox.textBgTransparent || sizes.miniBox.textBgTransparent);
-    sizes.miniBox.textBgTransparent = active;
-    sizes.productBox.textBgTransparent = active;
-    miniSec.setTransparentState(active);
-    prodSec.setTransparentState(active);
-  }
 
   const resetBtn = document.createElement("button");
   resetBtn.type = "button";
@@ -1637,7 +1589,7 @@ function openBoxSizePanelModal(targetRowIdx = null) {
   };
   bindSoftToAccentButton(resetBtn);
 
-  const commitUnifiedBoxChanges = () => {
+  const commitBoxChanges = () => {
     (data.sections || []).forEach((s) => {
       if (s) s.customBoxSizes = null;
     });
@@ -1656,7 +1608,7 @@ function openBoxSizePanelModal(targetRowIdx = null) {
   applyBtn.textContent = "Apply";
   applyBtn.style.cssText =
     "flex:1;min-height:40px;padding:8px 12px;border-radius:10px;font-size:0.82rem;font-weight:700;cursor:pointer;";
-  applyBtn.onclick = commitUnifiedBoxChanges;
+  applyBtn.onclick = commitBoxChanges;
   bindSoftToAccentButton(applyBtn);
 
   const applyAllRowsBtn = document.createElement("button");
@@ -1664,7 +1616,7 @@ function openBoxSizePanelModal(targetRowIdx = null) {
   applyAllRowsBtn.textContent = "Apply All Rows";
   applyAllRowsBtn.style.cssText =
     "flex:1;min-height:40px;padding:8px 12px;border-radius:10px;font-size:0.82rem;font-weight:700;cursor:pointer;";
-  applyAllRowsBtn.onclick = commitUnifiedBoxChanges;
+  applyAllRowsBtn.onclick = commitBoxChanges;
   bindSoftToAccentButton(applyAllRowsBtn);
 
   footer.appendChild(resetBtn);
