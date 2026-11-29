@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V99");
+console.log("OWNER_EDIT_COMPLETE_V100");
 
 const FIXED_EDITOR_COLOR = "#FF631C";
 const SOFT_POPUP_BTN_BG = "#FFEDE5";
@@ -798,7 +798,7 @@ function openCoverManagerModal() {
 // ==================== STRIP STYLE POP-UP ====================
 function getShapeSizeForSec(sec, shapeKey) {
   const map = sec && sec.barShapeSizes && typeof sec.barShapeSizes === "object" ? sec.barShapeSizes : {};
-  const defaults = { default: 16, square: 16, round: 20, triangle: 18 };
+  const defaults = { default: 16, round: 20, triangle: 18 };
   const raw = map[shapeKey] ?? (shapeKey === (sec && sec.barShape) ? sec.barShapeSize : null) ?? defaults[shapeKey] ?? 16;
   return Math.max(8, Math.min(36, Math.round(Number(raw) || 16)));
 }
@@ -810,7 +810,7 @@ function getStripSizePctForSec(sec) {
 
 function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
   if (!sec) return;
-  const shape = sec.barShape || "default";
+  const shape = sec.barShape && sec.barShape !== "square" ? sec.barShape : "default";
   const sz = getShapeSizeForSec(sec, shape);
   const stripPct = getStripSizePctForSec(sec);
   const scaleRatio = stripPct / 100;
@@ -837,29 +837,7 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
     targetStrip.style.transformOrigin = "center center";
     targetStrip.style.transform = scaleRatio === 1 ? "" : `scale(${scaleRatio})`;
 
-    if (shape === "square") {
-      const bracketArmW = Math.max(6, Math.min(26, Math.round(sz * 0.65)));
-      const strokeW = Math.max(2, Math.min(4, Math.round(sz / 9)));
-      const bracketCol = sec.barBgColor || sec.barGradTop || "var(--primary, #FF631C)";
-
-      targetStrip.style.position = "relative";
-      targetStrip.style.clipPath = "none";
-      targetStrip.style.boxShadow = "none";
-      targetStrip.style.borderRadius = "0px";
-      targetStrip.style.border = "none";
-      targetStrip.style.overflow = "visible";
-
-      const leftBracket = document.createElement("span");
-      leftBracket.className = "owner-square-side-mark";
-      leftBracket.style.cssText = `position:absolute;left:${-bracketArmW}px;top:0;bottom:0;width:${bracketArmW}px;background:transparent !important;background-color:transparent !important;background-image:none !important;box-shadow:none !important;border-left:${strokeW}px solid ${bracketCol};border-top:${strokeW}px solid ${bracketCol};border-bottom:${strokeW}px solid ${bracketCol};pointer-events:none;z-index:2;`;
-
-      const rightBracket = document.createElement("span");
-      rightBracket.className = "owner-square-side-mark";
-      rightBracket.style.cssText = `position:absolute;right:${-bracketArmW}px;top:0;bottom:0;width:${bracketArmW}px;background:transparent !important;background-color:transparent !important;background-image:none !important;box-shadow:none !important;border-right:${strokeW}px solid ${bracketCol};border-top:${strokeW}px solid ${bracketCol};border-bottom:${strokeW}px solid ${bracketCol};pointer-events:none;z-index:2;`;
-
-      targetStrip.appendChild(leftBracket);
-      targetStrip.appendChild(rightBracket);
-    } else if (shape === "round") {
+    if (shape === "round") {
       targetStrip.style.clipPath = "none";
       targetStrip.style.boxShadow = "";
       targetStrip.style.borderRadius = `${Math.max(10, Math.round(sz * 0.9))}px`;
@@ -887,10 +865,9 @@ function openStripHeightEditorModal(sIdx, stripEl) {
     ? Number(sec.barHeight)
     : 36;
   const prevStripSize = getStripSizePctForSec(sec);
-  const prevShape = sec.barShape || "default";
+  const prevShape = sec.barShape && sec.barShape !== "square" ? sec.barShape : "default";
   const prevShapeSizes = {
     default: getShapeSizeForSec(sec, "default"),
-    square: getShapeSizeForSec(sec, "square"),
     round: getShapeSizeForSec(sec, "round"),
     triangle: getShapeSizeForSec(sec, "triangle")
   };
@@ -1051,11 +1028,10 @@ function openStripHeightEditorModal(sIdx, stripEl) {
 
   const shapeGrid = document.createElement("div");
   shapeGrid.style.cssText =
-    "display:grid;grid-template-columns:repeat(2,1fr);gap:8px;background:none;border:none;padding:0;";
+    "display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:none;border:none;padding:0;";
 
   const shapes = [
     { id: "default", label: "Default", mode: "clean" },
-    { id: "square", label: "[   ]", mode: "clean" },
     { id: "round", label: "( Round )", mode: "round" },
     { id: "triangle", label: "< Triangle >", mode: "clean" }
   ];
@@ -2256,7 +2232,7 @@ function openCustomTextStylePopup(config) {
         opt.value === st.fontFamily &&
         (opt.italic ? "italic" : "normal") === st.fontStyle &&
         Number(opt.weight) === Number(st.fontWeight) &&
-        Number(o.letterSpacing) === Number(st.letterSpacing);
+        Number(opt.letterSpacing) === Number(st.letterSpacing);
       ctrl.setSelected(active);
     });
     syncChooseFontBtnLabel();
@@ -3238,7 +3214,7 @@ function addBottomStoreRow() {
     barGradBottom: "",
     barShape: "default",
     barShapeSize: 16,
-    barShapeSizes: { default: 16, square: 16, round: 20, triangle: 18 },
+    barShapeSizes: { default: 16, round: 20, triangle: 18 },
     barSize: 100,
     barSpacing: null,
     barHidden: false,
