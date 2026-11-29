@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V98");
+console.log("OWNER_EDIT_COMPLETE_V99");
 
 const FIXED_EDITOR_COLOR = "#FF631C";
 const SOFT_POPUP_BTN_BG = "#FFEDE5";
@@ -840,7 +840,7 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
     if (shape === "square") {
       const bracketArmW = Math.max(6, Math.min(26, Math.round(sz * 0.65)));
       const strokeW = Math.max(2, Math.min(4, Math.round(sz / 9)));
-      const bracketCol = getEditorFixedColor();
+      const bracketCol = sec.barBgColor || sec.barGradTop || "var(--primary, #FF631C)";
 
       targetStrip.style.position = "relative";
       targetStrip.style.clipPath = "none";
@@ -851,11 +851,11 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
 
       const leftBracket = document.createElement("span");
       leftBracket.className = "owner-square-side-mark";
-      leftBracket.style.cssText = `position:absolute;left:${-bracketArmW}px;top:0;bottom:0;width:${bracketArmW}px;background:transparent !important;background-color:transparent !important;border-left:${strokeW}px solid ${bracketCol};border-top:${strokeW}px solid ${bracketCol};border-bottom:${strokeW}px solid ${bracketCol};pointer-events:none;z-index:2;`;
+      leftBracket.style.cssText = `position:absolute;left:${-bracketArmW}px;top:0;bottom:0;width:${bracketArmW}px;background:transparent !important;background-color:transparent !important;background-image:none !important;box-shadow:none !important;border-left:${strokeW}px solid ${bracketCol};border-top:${strokeW}px solid ${bracketCol};border-bottom:${strokeW}px solid ${bracketCol};pointer-events:none;z-index:2;`;
 
       const rightBracket = document.createElement("span");
       rightBracket.className = "owner-square-side-mark";
-      rightBracket.style.cssText = `position:absolute;right:${-bracketArmW}px;top:0;bottom:0;width:${bracketArmW}px;background:transparent !important;background-color:transparent !important;border-right:${strokeW}px solid ${bracketCol};border-top:${strokeW}px solid ${bracketCol};border-bottom:${strokeW}px solid ${bracketCol};pointer-events:none;z-index:2;`;
+      rightBracket.style.cssText = `position:absolute;right:${-bracketArmW}px;top:0;bottom:0;width:${bracketArmW}px;background:transparent !important;background-color:transparent !important;background-image:none !important;box-shadow:none !important;border-right:${strokeW}px solid ${bracketCol};border-top:${strokeW}px solid ${bracketCol};border-bottom:${strokeW}px solid ${bracketCol};pointer-events:none;z-index:2;`;
 
       targetStrip.appendChild(leftBracket);
       targetStrip.appendChild(rightBracket);
@@ -1196,13 +1196,14 @@ function openStripHeightEditorModal(sIdx, stripEl) {
   applyAllBtn.style.cssText =
     "flex:1;min-height:38px;padding:7px 12px;border-radius:10px;font-weight:700;cursor:pointer;";
   applyAllBtn.onclick = () => {
-    syncLiveStrip();
+    const nextShapeSizes = { ...draftShapeSizes };
+    const nextShapeSize = nextShapeSizes[draftShape] ?? 16;
     (data.sections || []).forEach((s) => {
       s.barHeight = draftHeight;
       s.barSize = draftStripSize;
       s.barShape = draftShape;
-      s.barShapeSizes = { ...draftShapeSizes };
-      s.barShapeSize = draftShapeSizes[draftShape] ?? 16;
+      s.barShapeSizes = { ...nextShapeSizes };
+      s.barShapeSize = nextShapeSize;
       s.barBgColor = draftSingleCol;
       s.barSpacing = { ...spObj };
       s.barGradTop = useTwoColors ? draftTopCol : "";
@@ -1211,6 +1212,10 @@ function openStripHeightEditorModal(sIdx, stripEl) {
     modal.remove();
     renderSections();
     attachOwnerStoreEditHandlers();
+    (data.sections || []).forEach((s, idx) => {
+      const sEl = document.querySelector(`#sectionsContainer .row-section[data-section-index="${idx}"] .strip-bar`);
+      applyLiveStripOnlyPreview(idx, sEl, s);
+    });
   };
   bindSoftToAccentButton(applyAllBtn);
 
@@ -2251,7 +2256,7 @@ function openCustomTextStylePopup(config) {
         opt.value === st.fontFamily &&
         (opt.italic ? "italic" : "normal") === st.fontStyle &&
         Number(opt.weight) === Number(st.fontWeight) &&
-        Number(opt.letterSpacing) === Number(st.letterSpacing);
+        Number(o.letterSpacing) === Number(st.letterSpacing);
       ctrl.setSelected(active);
     });
     syncChooseFontBtnLabel();
