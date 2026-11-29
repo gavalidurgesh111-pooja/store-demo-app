@@ -5,6 +5,7 @@ const MAX_OWNER_BOXES = 50;
 const MAX_INDEX_BOXES = 50;
 const MAX_COVER_SLOTS = 10;
 const MAX_TOP_ROW_BOXES = 30;
+const USER_FIXED_MINI_BOXES = 4;
 
 const DEFAULT_BOX_SIZES = {
   miniBox: {
@@ -1593,9 +1594,13 @@ function renderSections() {
     if (sIdx === 0) {
       const fiveRow = document.createElement("div");
       fiveRow.className = "five-boxes-row";
-      const topRowLimit = Math.min(MAX_TOP_ROW_BOXES, maxBoxes);
+      const topRowLimit = OWNER_EDIT_MODE
+        ? Math.min(MAX_TOP_ROW_BOXES, maxBoxes)
+        : USER_FIXED_MINI_BOXES;
+      const visibleTopItems = sec.items.slice(0, topRowLimit);
+      const extraOwnerItems = !OWNER_EDIT_MODE ? sec.items.slice(USER_FIXED_MINI_BOXES) : [];
 
-      sec.items.slice(0, topRowLimit).forEach((item) => {
+      const buildMiniCard = (item) => {
         const cleanItemName = item.name !== undefined && item.name !== null && String(item.name).length > 0
           ? String(item.name)
           : "Item";
@@ -1623,7 +1628,11 @@ function renderSections() {
         });
         const miniPriceEl = box.querySelector(".mini-box-price");
         applyPriceVisualStyle(miniPriceEl, item, boxSizes.miniBox);
-        fiveRow.appendChild(box);
+        return box;
+      };
+
+      visibleTopItems.forEach((item) => {
+        fiveRow.appendChild(buildMiniCard(item));
       });
 
       const fifthBox = document.createElement("div");
@@ -1637,6 +1646,11 @@ function renderSections() {
         : `<div class="user-placeholder-label">Profile</div>`;
 
       fiveRow.appendChild(fifthBox);
+
+      extraOwnerItems.forEach((item) => {
+        fiveRow.appendChild(buildMiniCard(item));
+      });
+
       sectionEl.appendChild(fiveRow);
     } else {
       const scrollEl = document.createElement("div");
