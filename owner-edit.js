@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V84");
+console.log("OWNER_EDIT_COMPLETE_V85");
 
 const FIXED_EDITOR_COLOR = "#FF631C";
 const SOFT_POPUP_BTN_BG = "#FFEDE5";
@@ -818,13 +818,11 @@ function syncLeftRightSquareBlocks(targetStrip, shape, sz, accentHex) {
   const insetPx = Math.max(4, Math.min(24, Math.round(sz * 0.65)));
   const cornerSize = Math.max(8, Math.min(20, Math.round(sz * 0.55)));
 
-  // Left side inner-facing square corners
   const leftMark = document.createElement("span");
   leftMark.className = "owner-square-side-mark";
   leftMark.style.cssText =
     `position:absolute;left:${insetPx}px;top:3px;bottom:3px;width:${cornerSize}px;border-left:2px solid ${accentHex};border-top:2px solid ${accentHex};border-bottom:2px solid ${accentHex};pointer-events:none;z-index:2;box-sizing:border-box;`;
 
-  // Right side inner-facing square corners
   const rightMark = document.createElement("span");
   rightMark.className = "owner-square-side-mark";
   rightMark.style.cssText =
@@ -857,28 +855,22 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
     targetStrip.style.transformOrigin = "center center";
     targetStrip.style.transform = scaleRatio === 1 ? "" : `scale(${scaleRatio})`;
 
+    // Reset previous override styles before applying chosen shape
+    targetStrip.style.clipPath = "none";
+    targetStrip.style.boxShadow = "";
+    targetStrip.style.border = "";
+
     if (shape === "square") {
-      // Both left and right ends turned inward cleanly without cutting top/bottom
       const sideInset = Math.max(4, Math.min(24, Math.round(sz * 0.65)));
       targetStrip.style.borderRadius = "0px";
-      targetStrip.style.boxShadow = "";
-      targetStrip.style.border = "";
       targetStrip.style.clipPath = `polygon(${sideInset}px 0%, calc(100% - ${sideInset}px) 0%, 100% 50%, calc(100% - ${sideInset}px) 100%, ${sideInset}px 100%, 0% 50%)`;
     } else if (shape === "round") {
-      targetStrip.style.clipPath = "none";
-      targetStrip.style.boxShadow = "";
-      targetStrip.style.border = "";
       targetStrip.style.borderRadius = `${Math.max(10, Math.round(sz * 0.9))}px`;
     } else if (shape === "triangle") {
       const hReach = Math.max(6, Math.min(44, Math.round(sz * 1.25)));
       targetStrip.style.borderRadius = "0px";
-      targetStrip.style.boxShadow = "";
-      targetStrip.style.border = "";
       targetStrip.style.clipPath = `polygon(${hReach}px 0%, calc(100% - ${hReach}px) 0%, 100% 50%, calc(100% - ${hReach}px) 100%, ${hReach}px 100%, 0% 50%)`;
     } else {
-      targetStrip.style.clipPath = "none";
-      targetStrip.style.boxShadow = "";
-      targetStrip.style.border = "";
       targetStrip.style.borderRadius = `${Math.max(4, Math.round(sz * 0.35))}px`;
     }
 
