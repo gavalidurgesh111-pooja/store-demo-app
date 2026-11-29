@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V91");
+console.log("OWNER_EDIT_COMPLETE_V92");
 
 const FIXED_EDITOR_COLOR = "#FF631C";
 const SOFT_POPUP_BTN_BG = "#FFEDE5";
@@ -849,11 +849,11 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
 
       const leftBracket = document.createElement("span");
       leftBracket.className = "owner-square-side-mark";
-      leftBracket.style.cssText = `position:absolute;left:0;top:0;bottom:0;width:${bracketArmW}px;background:transparent;background-color:transparent;border-left:${strokeW}px solid ${bracketCol};border-top:${strokeW}px solid ${bracketCol};border-bottom:${strokeW}px solid ${bracketCol};pointer-events:none;z-index:2;`;
+      leftBracket.style.cssText = `position:absolute;left:0;top:0;bottom:0;width:${bracketArmW}px;background:transparent !important;background-color:transparent !important;border-left:${strokeW}px solid ${bracketCol};border-top:${strokeW}px solid ${bracketCol};border-bottom:${strokeW}px solid ${bracketCol};pointer-events:none;z-index:2;`;
 
       const rightBracket = document.createElement("span");
       rightBracket.className = "owner-square-side-mark";
-      rightBracket.style.cssText = `position:absolute;right:0;top:0;bottom:0;width:${bracketArmW}px;background:transparent;background-color:transparent;border-right:${strokeW}px solid ${bracketCol};border-top:${strokeW}px solid ${bracketCol};border-bottom:${strokeW}px solid ${bracketCol};pointer-events:none;z-index:2;`;
+      rightBracket.style.cssText = `position:absolute;right:0;top:0;bottom:0;width:${bracketArmW}px;background:transparent !important;background-color:transparent !important;border-right:${strokeW}px solid ${bracketCol};border-top:${strokeW}px solid ${bracketCol};border-bottom:${strokeW}px solid ${bracketCol};pointer-events:none;z-index:2;`;
 
       targetStrip.appendChild(leftBracket);
       targetStrip.appendChild(rightBracket);
@@ -1080,7 +1080,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
     b.style.cssText =
       "min-height:34px;padding:4px 8px;font-size:0.8rem;cursor:pointer;background:none;background-color:transparent;border:none;outline:none;box-shadow:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;";
     if (sh.mode === "leftRightSquare") {
-      b.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;background:transparent;"><span style="display:inline-block;width:7px;height:14px;background:transparent;border-left:2px solid currentColor;border-top:2px solid currentColor;border-bottom:2px solid currentColor;"></span><span>${sh.label}</span><span style="display:inline-block;width:7px;height:14px;background:transparent;border-right:2px solid currentColor;border-top:2px solid currentColor;border-bottom:2px solid currentColor;"></span></span>`;
+      b.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;background:transparent !important;background-color:transparent !important;"><span style="display:inline-block;width:7px;height:14px;background:transparent !important;background-color:transparent !important;border-left:2px solid currentColor;border-top:2px solid currentColor;border-bottom:2px solid currentColor;"></span><span>${sh.label}</span><span style="display:inline-block;width:7px;height:14px;background:transparent !important;background-color:transparent !important;border-right:2px solid currentColor;border-top:2px solid currentColor;border-bottom:2px solid currentColor;"></span></span>`;
     } else {
       b.textContent = sh.label;
     }
@@ -2253,7 +2253,7 @@ function openCustomTextStylePopup(config) {
         opt.value === st.fontFamily &&
         (opt.italic ? "italic" : "normal") === st.fontStyle &&
         Number(opt.weight) === Number(st.fontWeight) &&
-        Number(o.letterSpacing) === Number(st.letterSpacing);
+        Number(opt.letterSpacing) === Number(st.letterSpacing);
       ctrl.setSelected(active);
     });
     syncChooseFontBtnLabel();
