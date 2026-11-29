@@ -2223,35 +2223,9 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
     card.style.cssText =
       "width:100%;max-width:356px;background:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 20px 44px rgba(15,23,42,0.38);border:1px solid #e2e8f0;display:flex;flex-direction:column;";
 
-    const topHeader = document.createElement("div");
-    topHeader.style.cssText =
-      "padding:12px 16px;background:linear-gradient(135deg,#fff7ed 0%,#ffffff 100%);border-bottom:1px solid #fed7aa;display:flex;justify-content:space-between;align-items:center;gap:8px;";
-
-    const titleWrap = document.createElement("div");
-    titleWrap.style.cssText = "display:flex;flex-direction:column;gap:2px;";
-
-    const titleEl = document.createElement("span");
-    titleEl.textContent = "Adjust Profile Photo";
-    titleEl.style.cssText = "font-size:0.96rem;font-weight:800;color:#111827;";
-
-    const subHint = document.createElement("span");
-    subHint.textContent = "Drag to move • Pinch or scroll to zoom";
-    subHint.style.cssText = "font-size:0.72rem;font-weight:600;color:#9a3412;";
-
-    titleWrap.appendChild(titleEl);
-    titleWrap.appendChild(subHint);
-
-    const zoomPill = document.createElement("span");
-    zoomPill.textContent = "1.0x";
-    zoomPill.style.cssText =
-      "padding:4px 10px;border-radius:999px;background:#ffedd5;color:#9a3412;border:1px solid #fdba74;font-size:0.76rem;font-weight:800;";
-
-    topHeader.appendChild(titleWrap);
-    topHeader.appendChild(zoomPill);
-
     const canvasArea = document.createElement("div");
     canvasArea.style.cssText =
-      "width:100%;height:256px;position:relative;overflow:hidden;touch-action:none;background:radial-gradient(circle at center,#334155 0%,#0f172a 100%);display:flex;align-items:center;justify-content:center;";
+      "width:100%;height:264px;position:relative;overflow:hidden;touch-action:none;background:radial-gradient(circle at center,#334155 0%,#0f172a 100%);display:flex;align-items:center;justify-content:center;";
 
     const imgEl = document.createElement("img");
     imgEl.alt = "Crop Preview";
@@ -2321,7 +2295,6 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
       offY = nextTopRel - bTop;
       imgEl.style.transition = "none";
       imgEl.style.transform = `translate3d(${offX}px, ${offY}px, 0px)`;
-      zoomPill.textContent = `${(curScale / (minS || 1)).toFixed(1)}x`;
     };
 
     const applyZoomAtCenter = (targetScale) => {
@@ -2434,7 +2407,7 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
 
     const saveBtn = document.createElement("button");
     saveBtn.type = "button";
-    saveBtn.textContent = "Use Photo";
+    saveBtn.textContent = "Save";
     saveBtn.style.cssText =
       "flex:1.35;height:40px;border-radius:11px;border:1px solid #fdba74;background:#ffedd5;color:#9a3412;font-size:0.88rem;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(255,99,28,0.16);";
     saveBtn.onclick = () => {
@@ -2467,7 +2440,6 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
     bottomBar.appendChild(cancelBtn);
     bottomBar.appendChild(saveBtn);
 
-    card.appendChild(topHeader);
     card.appendChild(canvasArea);
     card.appendChild(bottomBar);
     modal.appendChild(card);
@@ -2506,7 +2478,6 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
         imgEl.style.left = `${bLeft}px`;
         imgEl.style.top = `${bTop}px`;
         imgEl.style.transform = "translate3d(0px, 0px, 0px)";
-        zoomPill.textContent = "1.0x";
       }, 25);
     };
     img.src = dataUrl;
