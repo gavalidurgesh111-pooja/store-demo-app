@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V82");
+console.log("OWNER_EDIT_COMPLETE_V83");
 
 const FIXED_EDITOR_COLOR = "#FF631C";
 const SOFT_POPUP_BTN_BG = "#FFEDE5";
@@ -145,6 +145,7 @@ function removeOwnerStoreEditUI() {
   removeCoverHeightModalIfExists();
   removeCoverManagerModalIfExists();
   document.querySelectorAll(".owner-inline-edit-btn").forEach((btn) => btn.remove());
+  document.querySelectorAll(".owner-square-side-mark").forEach((el) => el.remove());
 }
 
 function syncCoverOnlyEditState() {
@@ -807,12 +808,36 @@ function getStripSizePctForSec(sec) {
   return Math.max(75, Math.min(125, Math.round(raw)));
 }
 
+function syncLeftRightSquareBlocks(targetStrip, shape, sz, accentHex) {
+  if (!targetStrip) return;
+  targetStrip.querySelectorAll(".owner-square-side-mark").forEach((el) => el.remove());
+
+  if (shape !== "square") return;
+
+  targetStrip.style.position = "relative";
+  const sqSize = Math.max(12, Math.min(28, sz));
+
+  const leftSq = document.createElement("span");
+  leftSq.className = "owner-square-side-mark";
+  leftSq.style.cssText =
+    `position:absolute;left:6px;top:50%;transform:translateY(-50%);width:${sqSize}px;height:${sqSize}px;border:2px solid ${accentHex};border-radius:2px;pointer-events:none;z-index:2;box-sizing:border-box;`;
+
+  const rightSq = document.createElement("span");
+  rightSq.className = "owner-square-side-mark";
+  rightSq.style.cssText =
+    `position:absolute;right:6px;top:50%;transform:translateY(-50%);width:${sqSize}px;height:${sqSize}px;border:2px solid ${accentHex};border-radius:2px;pointer-events:none;z-index:2;box-sizing:border-box;`;
+
+  targetStrip.appendChild(leftSq);
+  targetStrip.appendChild(rightSq);
+}
+
 function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
   if (!sec) return;
   const shape = sec.barShape || "default";
   const sz = getShapeSizeForSec(sec, shape);
   const stripPct = getStripSizePctForSec(sec);
   const scaleRatio = stripPct / 100;
+  const accentHex = getWorkingStoreData().themeColor || getEditorFixedColor();
 
   const secEl = document.querySelector(`#sectionsContainer .row-section[data-section-index="${sIdx}"]`);
   const targetStrip = (secEl && secEl.querySelector(".strip-bar")) || stripEl;
@@ -830,28 +855,30 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
     targetStrip.style.transform = scaleRatio === 1 ? "" : `scale(${scaleRatio})`;
 
     if (shape === "square") {
-      // Left & Right inward square step/notch (top & bottom stay full-width flat)
-      const normalBorder = Math.max(2, Math.min(4, Math.round(sz / 8)));
-      const sideCut = Math.max(8, Math.min(32, Math.round(sz * 0.9)));
-      const halfCut = Math.max(4, Math.round(sideCut * 0.5));
-      targetStrip.style.borderRadius = "0px";
-      targetStrip.style.border = `${normalBorder}px solid rgba(15,23,42,0.35)`;
-      targetStrip.style.boxShadow = `inset 0 0 0 ${normalBorder}px rgba(255,255,255,0.45)`;
-      targetStrip.style.clipPath = `polygon(0% 0%, 100% 0%, 100% calc(50% - ${halfCut}px), calc(100% - ${sideCut}px) calc(50% - ${halfCut}px), calc(100% - ${sideCut}px) calc(50% + ${halfCut}px), 100% calc(50% + ${halfCut}px), 100% 100%, 0% 100%, 0% calc(50% + ${halfCut}px), ${sideCut}px calc(50% + ${halfCut}px), ${sideCut}px calc(50% - ${halfCut}px), 0% calc(50% - ${halfCut}px))`;
+      // Do NOT cut the strip or clip top/bottom; place square shapes on LEFT & RIGHT sides
+      targetStrip.style.clipPath = "none";
+      targetStrip.style.boxShadow = "";
+      targetStrip.style.border = "";
+      targetStrip.style.borderRadius = "6px";
     } else if (shape === "round") {
       targetStrip.style.clipPath = "none";
       targetStrip.style.boxShadow = "";
+      targetStrip.style.border = "";
       targetStrip.style.borderRadius = `${Math.max(10, Math.round(sz * 0.9))}px`;
     } else if (shape === "triangle") {
       const hReach = Math.max(6, Math.min(44, Math.round(sz * 1.25)));
       targetStrip.style.borderRadius = "0px";
       targetStrip.style.boxShadow = "";
+      targetStrip.style.border = "";
       targetStrip.style.clipPath = `polygon(${hReach}px 0%, calc(100% - ${hReach}px) 0%, 100% 50%, calc(100% - ${hReach}px) 100%, ${hReach}px 100%, 0% 50%)`;
     } else {
       targetStrip.style.clipPath = "none";
       targetStrip.style.boxShadow = "";
+      targetStrip.style.border = "";
       targetStrip.style.borderRadius = `${Math.max(4, Math.round(sz * 0.35))}px`;
     }
+
+    syncLeftRightSquareBlocks(targetStrip, shape, sz, accentHex);
   }
 }
 
@@ -1044,7 +1071,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
     b.style.cssText =
       "min-height:34px;padding:4px 8px;font-size:0.8rem;cursor:pointer;background:none;background-color:transparent;border:none;outline:none;box-shadow:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;";
     if (sh.mode === "leftRightSquare") {
-      b.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:7px;height:14px;border-top:2px solid currentColor;border-right:2px solid currentColor;border-bottom:2px solid currentColor;"></span><span>${sh.label}</span><span style="display:inline-block;width:7px;height:14px;border-top:2px solid currentColor;border-left:2px solid currentColor;border-bottom:2px solid currentColor;"></span></span>`;
+      b.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:9px;height:9px;border:2px solid currentColor;border-radius:1px;"></span><span>${sh.label}</span><span style="display:inline-block;width:9px;height:9px;border:2px solid currentColor;border-radius:1px;"></span></span>`;
     } else {
       b.textContent = sh.label;
     }
@@ -2217,7 +2244,7 @@ function openCustomTextStylePopup(config) {
         opt.value === st.fontFamily &&
         (opt.italic ? "italic" : "normal") === st.fontStyle &&
         Number(opt.weight) === Number(st.fontWeight) &&
-        Number(opt.letterSpacing) === Number(st.letterSpacing);
+        Number(o.letterSpacing) === Number(st.letterSpacing);
       ctrl.setSelected(active);
     });
     syncChooseFontBtnLabel();
