@@ -831,14 +831,17 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
     targetStrip.style.transform = scaleRatio === 1 ? "" : `scale(${scaleRatio})`;
 
     if (shape === "square") {
-      // Fixed position at left & right edges; shape size scales in-place without triangle points or in/out shift
-      const fixedSideInset = 10;
-      const shapeScale = Math.max(0.65, Math.min(1.5, sz / 16));
-      const cutDepth = Math.round(12 * shapeScale);
+      // Fixed outer edge position; left & right square notches scale in-place without triangle points
+      const outerEdge = 12;
+      const squareSize = Math.max(4, Math.min(18, Math.round(sz * 0.55)));
+      const innerX = outerEdge + squareSize;
+      const topY = 50 - Math.min(42, Math.round(sz * 1.1));
+      const botY = 50 + Math.min(42, Math.round(sz * 1.1));
+
       targetStrip.style.borderRadius = "0px";
       targetStrip.style.border = "";
       targetStrip.style.boxShadow = "";
-      targetStrip.style.clipPath = `polygon(${fixedSideInset}px 0%, calc(100% - ${fixedSideInset}px) 0%, calc(100% - ${fixedSideInset}px) calc(50% - ${cutDepth}px), calc(100% - ${fixedSideInset + cutDepth}px) calc(50% - ${cutDepth}px), calc(100% - ${fixedSideInset + cutDepth}px) calc(50% + ${cutDepth}px), calc(100% - ${fixedSideInset}px) calc(50% + ${cutDepth}px), calc(100% - ${fixedSideInset}px) 100%, ${fixedSideInset}px 100%, ${fixedSideInset}px calc(50% + ${cutDepth}px), ${fixedSideInset + cutDepth}px calc(50% + ${cutDepth}px), ${fixedSideInset + cutDepth}px calc(50% - ${cutDepth}px), ${fixedSideInset}px calc(50% - ${cutDepth}px))`;
+      targetStrip.style.clipPath = `polygon(${outerEdge}px 0%, calc(100% - ${outerEdge}px) 0%, calc(100% - ${outerEdge}px) ${topY}%, calc(100% - ${innerX}px) ${topY}%, calc(100% - ${innerX}px) ${botY}%, calc(100% - ${outerEdge}px) ${botY}%, calc(100% - ${outerEdge}px) 100%, ${outerEdge}px 100%, ${outerEdge}px ${botY}%, ${innerX}px ${botY}%, ${innerX}px ${topY}%, ${outerEdge}px ${topY}%)`;
     } else if (shape === "round") {
       targetStrip.style.clipPath = "none";
       targetStrip.style.boxShadow = "";
