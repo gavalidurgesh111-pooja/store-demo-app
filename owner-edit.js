@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V76");
+console.log("OWNER_EDIT_COMPLETE_V77");
 
 // Balanced professional palette anchored on #FF631C with neutral surfaces and soft idle tints.
 const FIXED_EDITOR_COLOR = "#FF631C";
@@ -795,30 +795,71 @@ function openCoverManagerModal() {
   document.body.appendChild(modal);
 }
 
-// ==================== STRIP STYLE POP-UP (LIVE SHAPE SIZE + INWARD SQUARE CORNERS) ====================
-function applyLiveStripEdgePreview(stripEl, sec) {
-  if (!stripEl || !sec) return;
+// ==================== STRIP STYLE POP-UP (PER-SHAPE SIZE + LIVE BOTTOM ITEMS) ====================
+function getShapeSizeForSec(sec, shapeKey) {
+  const map = sec && sec.barShapeSizes && typeof sec.barShapeSizes === "object" ? sec.barShapeSizes : {};
+  const raw = map[shapeKey] ?? (shapeKey === (sec && sec.barShape) ? sec.barShapeSize : null) ?? 20;
+  return Math.max(8, Math.min(36, Math.round(Number(raw) || 20)));
+}
+
+function setShapeSizeForSec(sec, shapeKey, val) {
+  if (!sec.barShapeSizes || typeof sec.barShapeSizes !== "object") {
+    sec.barShapeSizes = {};
+  }
+  const clamped = Math.max(8, Math.min(36, Math.round(Number(val) || 20)));
+  sec.barShapeSizes[shapeKey] = clamped;
+  sec.barShapeSize = clamped;
+  return clamped;
+}
+
+function applyLiveStripAndRowItemsPreview(sIdx, stripEl, sec) {
+  if (!sec) return;
   const shape = sec.barShape || "default";
-  const sz = Math.max(8, Math.min(36, Math.round(Number(sec.barShapeSize) || 20)));
+  const sz = getShapeSizeForSec(sec, shape);
   const h = Math.max(24, Number(sec.barHeight) || 36);
   const cut = Math.min(Math.round(sz * 0.75), Math.floor(h * 0.42));
 
-  stripEl.style.setProperty("--strip-shape-size", `${sz}px`);
-  stripEl.dataset.stripShape = shape;
+  const secEl = document.querySelector(`#sectionsContainer .row-section[data-section-index="${sIdx}"]`);
+  const targetStrip = (secEl && secEl.querySelector(".strip-bar")) || stripEl;
 
-  if (shape === "square") {
-    stripEl.style.borderRadius = "0px";
-    stripEl.style.clipPath = `polygon(${cut}px 0%, calc(100% - ${cut}px) 0%, calc(100% - ${cut}px) ${cut}px, 100% ${cut}px, 100% calc(100% - ${cut}px), calc(100% - ${cut}px) calc(100% - ${cut}px), calc(100% - ${cut}px) 100%, ${cut}px 100%, ${cut}px calc(100% - ${cut}px), 0% calc(100% - ${cut}px), 0% ${cut}px, ${cut}px ${cut}px)`;
-  } else if (shape === "round") {
-    stripEl.style.clipPath = "none";
-    stripEl.style.borderRadius = `${Math.max(12, sz * 1.4)}px`;
-  } else if (shape === "triangle") {
-    const tri = Math.min(sz, Math.floor(h * 0.48));
-    stripEl.style.borderRadius = "0px";
-    stripEl.style.clipPath = `polygon(${tri}px 0%, calc(100% - ${tri}px) 0%, 100% 50%, calc(100% - ${tri}px) 100%, ${tri}px 100%, 0% 50%)`;
-  } else {
-    stripEl.style.clipPath = "none";
-    stripEl.style.borderRadius = `${Math.max(4, Math.round(sz * 0.45))}px`;
+  if (targetStrip) {
+    if (typeof applyStripBarStyle === "function") {
+      applyStripBarStyle(targetStrip, sec);
+    }
+    targetStrip.style.setProperty("--strip-shape-size", `${sz}px`);
+    targetStrip.dataset.stripShape = shape;
+
+    if (shape === "square") {
+      targetStrip.style.borderRadius = "0px";
+      targetStrip.style.clipPath = `polygon(${cut}px 0%, calc(100% - ${cut}px) 0%, calc(100% - ${cut}px) ${cut}px, 100% ${cut}px, 100% calc(100% - ${cut}px), calc(100% - ${cut}px) calc(100% - ${cut}px), calc(100% - ${cut}px) 100%, ${cut}px 100%, ${cut}px calc(100% - ${cut}px), 0% calc(100% - ${cut}px), 0% ${cut}px, ${cut}px ${cut}px)`;
+    } else if (shape === "round") {
+      targetStrip.style.clipPath = "none";
+      targetStrip.style.borderRadius = `${Math.max(12, sz * 1.4)}px`;
+    } else if (shape === "triangle") {
+      const tri = Math.min(sz, Math.floor(h * 0.48));
+      targetStrip.style.borderRadius = "0px";
+      targetStrip.style.clipPath = `polygon(${tri}px 0%, calc(100% - ${tri}px) 0%, 100% 50%, calc(100% - ${tri}px) 100%, ${tri}px 100%, 0% 50%)`;
+    } else {
+      targetStrip.style.clipPath = "none";
+      targetStrip.style.borderRadius = `${Math.max(4, Math.round(sz * 0.45))}px`;
+    }
+  }
+
+  if (secEl) {
+    const scaleFactor = 0.82 + ((sz - 8) / 28) * 0.36;
+    const itemCards = secEl.querySelectorAll(".mini-box:not(.user-photo-only-box), .item-box");
+    itemCards.forEach((box) => {
+      const baseW = Number(box.dataset.baseBoxW) || Math.round(box.getBoundingClientRect().width) || (sIdx === 0 ? 92 : 150);
+      const baseH = Number(box.dataset.baseBoxH) || Math.round(box.getBoundingClientRect().height) || (sIdx === 0 ? 122 : 215);
+      box.dataset.baseBoxW = String(baseW);
+      box.dataset.baseBoxH = String(baseH);
+      const nextW = Math.round(baseW * scaleFactor);
+      const nextH = Math.round(baseH * scaleFactor);
+      box.style.setProperty("width", `${nextW}px`, "important");
+      box.style.setProperty("min-width", `${nextW}px`, "important");
+      box.style.setProperty("height", `${nextH}px`, "important");
+      box.style.setProperty("min-height", `${nextH}px`, "important");
+    });
   }
 }
 
@@ -833,9 +874,12 @@ function openStripHeightEditorModal(sIdx, stripEl) {
     ? Number(sec.barHeight)
     : 36;
   const prevShape = sec.barShape || "default";
-  const prevShapeSize = Number.isFinite(Number(sec.barShapeSize)) && Number(sec.barShapeSize) > 0
-    ? Math.max(8, Math.min(36, Math.round(Number(sec.barShapeSize))))
-    : 20;
+  const prevShapeSizes = {
+    default: getShapeSizeForSec(sec, "default"),
+    square: getShapeSizeForSec(sec, "square"),
+    round: getShapeSizeForSec(sec, "round"),
+    triangle: getShapeSizeForSec(sec, "triangle")
+  };
   const prevTopCol = sec.barGradTop || "";
   const prevBotCol = sec.barGradBottom || "";
   const prevSingleCol = sec.barBgColor || "";
@@ -843,7 +887,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
 
   let draftHeight = prevBarHeight;
   let draftShape = prevShape;
-  let draftShapeSize = prevShapeSize;
+  const draftShapeSizes = { ...prevShapeSizes };
   let draftSingleCol = prevSingleCol || "#f1f5f9";
   let draftTopCol = prevTopCol || prevSingleCol || "#0f766e";
   let draftBotCol = prevBotCol || "#1d4ed8";
@@ -880,13 +924,11 @@ function openStripHeightEditorModal(sIdx, stripEl) {
   closeBtn.style.cssText =
     "border:none;background:#f8fafc;border-radius:8px;min-width:32px;min-height:32px;font-weight:700;color:#334155;cursor:pointer;";
 
-  const getActiveStripEl = () =>
-    document.querySelector(`#sectionsContainer .row-section[data-section-index="${sIdx}"] .strip-bar`) || stripEl;
-
   const syncLiveStrip = () => {
     sec.barHeight = draftHeight;
     sec.barShape = draftShape;
-    sec.barShapeSize = draftShapeSize;
+    sec.barShapeSizes = { ...draftShapeSizes };
+    sec.barShapeSize = draftShapeSizes[draftShape] ?? 20;
     sec.barSpacing = { ...spObj };
     sec.barBgColor = draftSingleCol;
     if (useTwoColors) {
@@ -896,31 +938,21 @@ function openStripHeightEditorModal(sIdx, stripEl) {
       sec.barGradTop = "";
       sec.barGradBottom = "";
     }
-    const targetStrip = getActiveStripEl();
-    if (targetStrip) {
-      if (typeof applyStripBarStyle === "function") {
-        applyStripBarStyle(targetStrip, sec);
-      }
-      applyLiveStripEdgePreview(targetStrip, sec);
-    }
+    applyLiveStripAndRowItemsPreview(sIdx, stripEl, sec);
   };
 
   closeBtn.onclick = () => {
     sec.barHeight = prevBarHeight;
     sec.barShape = prevShape;
-    sec.barShapeSize = prevShapeSize;
+    sec.barShapeSizes = { ...prevShapeSizes };
+    sec.barShapeSize = prevShapeSizes[prevShape] ?? 20;
     sec.barBgColor = prevSingleCol;
     sec.barGradTop = prevTopCol;
     sec.barGradBottom = prevBotCol;
     sec.barSpacing = prevSpacing;
-    const targetStrip = getActiveStripEl();
-    if (targetStrip) {
-      if (typeof applyStripBarStyle === "function") {
-        applyStripBarStyle(targetStrip, sec);
-      }
-      applyLiveStripEdgePreview(targetStrip, sec);
-    }
     modal.remove();
+    renderSections();
+    attachOwnerStoreEditHandlers();
   };
 
   header.appendChild(title);
@@ -985,41 +1017,23 @@ function openStripHeightEditorModal(sIdx, stripEl) {
   const shapes = [
     { id: "default", label: "Default", mode: "clean" },
     { id: "square", label: "Square", mode: "inwardSquare" },
-    { id: "round", label: "( Round )", mode: "thickRound" },
+    { id: "round", label: "( Round )", mode: "round" },
     { id: "triangle", label: "< Triangle >", mode: "clean" }
   ];
 
   const shapeButtons = [];
+  let shapeSizeSlider = null;
+
   const syncShapeButtons = () => {
     shapeButtons.forEach(({ btn, sh }) => {
       const selected = sh.id === draftShape;
-      const activeColor = selected ? accentHex : "#334155";
       btn.style.background = "none";
       btn.style.backgroundColor = "transparent";
-      btn.style.color = activeColor;
+      btn.style.border = "none";
+      btn.style.outline = "none";
       btn.style.boxShadow = "none";
-      btn.style.transform = "none";
+      btn.style.color = selected ? accentHex : "#334155";
       btn.style.fontWeight = selected ? "900" : "700";
-
-      if (sh.mode === "inwardSquare") {
-        const bWidth = Math.max(2, Math.min(4, Math.round(draftShapeSize / 8)));
-        const inset = Math.max(4, Math.min(8, Math.round(draftShapeSize / 4)));
-        btn.style.border = `${bWidth}px solid ${activeColor}`;
-        btn.style.borderRadius = "0px";
-        btn.style.outline = `${bWidth}px solid ${activeColor}`;
-        btn.style.outlineOffset = `-${inset}px`;
-      } else if (sh.mode === "thickRound") {
-        const thickBorder = Math.max(3, Math.min(6, Math.round(draftShapeSize / 6)));
-        btn.style.border = `${thickBorder}px solid ${activeColor}`;
-        btn.style.borderRadius = "999px";
-        btn.style.outline = "none";
-        btn.style.outlineOffset = "0px";
-      } else {
-        btn.style.border = selected ? `2px solid ${activeColor}` : "1px solid transparent";
-        btn.style.borderRadius = "8px";
-        btn.style.outline = "none";
-        btn.style.outlineOffset = "0px";
-      }
     });
   };
 
@@ -1027,14 +1041,18 @@ function openStripHeightEditorModal(sIdx, stripEl) {
     const b = document.createElement("button");
     b.type = "button";
     b.style.cssText =
-      "min-height:36px;padding:6px 10px;font-size:0.8rem;cursor:pointer;background:none;background-color:transparent;display:inline-flex;align-items:center;justify-content:center;gap:6px;";
+      "min-height:34px;padding:4px 8px;font-size:0.8rem;cursor:pointer;background:none;background-color:transparent;border:none;outline:none;box-shadow:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;";
     if (sh.mode === "inwardSquare") {
-      b.innerHTML = `<span style="display:inline-block;width:9px;height:14px;border-top:2px solid currentColor;border-right:2px solid currentColor;border-bottom:2px solid currentColor;"></span><span>${sh.label}</span><span style="display:inline-block;width:9px;height:14px;border-top:2px solid currentColor;border-left:2px solid currentColor;border-bottom:2px solid currentColor;"></span>`;
+      b.innerHTML = `<span style="display:inline-flex;align-items:center;gap:4px;"><span>&#x25E5;</span><span>${sh.label}</span><span>&#x25E4;</span></span>`;
     } else {
       b.textContent = sh.label;
     }
     b.onclick = () => {
       draftShape = sh.id;
+      const curSz = draftShapeSizes[draftShape] ?? 20;
+      if (shapeSizeSlider && typeof shapeSizeSlider.setSliderValue === "function") {
+        shapeSizeSlider.setSliderValue(curSz);
+      }
       syncShapeButtons();
       syncLiveStrip();
     };
@@ -1042,11 +1060,20 @@ function openStripHeightEditorModal(sIdx, stripEl) {
     shapeGrid.appendChild(b);
   });
 
-  const shapeSizeSlider = makeLabeledSlider("Shape Size", 8, 36, 1, draftShapeSize, "px", accentHex, (val) => {
-    draftShapeSize = val;
-    syncShapeButtons();
-    syncLiveStrip();
-  });
+  shapeSizeSlider = makeLabeledSlider(
+    "Shape Size",
+    8,
+    36,
+    1,
+    draftShapeSizes[draftShape] ?? 20,
+    "px",
+    accentHex,
+    (val) => {
+      draftShapeSizes[draftShape] = val;
+      syncShapeButtons();
+      syncLiveStrip();
+    }
+  );
 
   syncShapeButtons();
   syncLiveStrip();
@@ -1138,7 +1165,8 @@ function openStripHeightEditorModal(sIdx, stripEl) {
     (data.sections || []).forEach((s) => {
       s.barHeight = draftHeight;
       s.barShape = draftShape;
-      s.barShapeSize = draftShapeSize;
+      s.barShapeSizes = { ...draftShapeSizes };
+      s.barShapeSize = draftShapeSizes[draftShape] ?? 20;
       s.barBgColor = draftSingleCol;
       s.barSpacing = { ...spObj };
       s.barGradTop = useTwoColors ? draftTopCol : "";
@@ -3169,6 +3197,7 @@ function addBottomStoreRow() {
     barGradBottom: "",
     barShape: "default",
     barShapeSize: 20,
+    barShapeSizes: { default: 20, square: 20, round: 20, triangle: 20 },
     barSpacing: null,
     barHidden: false,
     barHeight: 36,
@@ -3355,7 +3384,7 @@ function attachOwnerStoreEditHandlers() {
     const stripEl = secEl.querySelector(".strip-bar");
     const stripTitle = secEl.querySelector(".strip-title");
     if (stripEl && stripTitle) {
-      applyLiveStripEdgePreview(stripEl, sec);
+      applyLiveStripAndRowItemsPreview(sIdx, stripEl, sec);
       const stripControlsWrap = document.createElement("div");
       stripControlsWrap.className = "owner-inline-edit-btn";
       stripControlsWrap.style.cssText = "margin-left:auto;display:flex;align-items:center;gap:4px;";
