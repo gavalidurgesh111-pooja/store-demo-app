@@ -585,6 +585,7 @@ function applyBoxSizeStyles() {
       if (fiveRow) {
         fiveRow.style.setProperty("overflow-x", "auto", "important");
         fiveRow.style.setProperty("flex-wrap", "nowrap", "important");
+        fiveRow.style.setProperty("position", "relative", "important");
       }
 
       secEl.querySelectorAll(".mini-box:not(.user-photo-only-box)").forEach((box, idx) => {
@@ -657,6 +658,9 @@ function applyBoxSizeStyles() {
       if (userProfileBox) {
         const w = sizes.miniBox.width;
         const h = sizes.miniBox.height;
+        const stickyBg = sizes.miniBox.textBgTransparent
+          ? "#ffffff"
+          : normalizeHexColor(sizes.miniBox.bgColor, "#ffffff");
         userProfileBox.style.setProperty("box-sizing", "border-box", "important");
         userProfileBox.style.setProperty("flex", `0 0 ${w}px`, "important");
         userProfileBox.style.setProperty("width", `${w}px`, "important");
@@ -664,6 +668,21 @@ function applyBoxSizeStyles() {
         userProfileBox.style.setProperty("max-width", `${w}px`, "important");
         userProfileBox.style.setProperty("height", `${h}px`, "important");
         userProfileBox.style.setProperty("min-height", `${h}px`, "important");
+        userProfileBox.style.setProperty("position", "sticky", "important");
+        userProfileBox.style.setProperty("left", "0px", "important");
+        userProfileBox.style.setProperty("z-index", "4", "important");
+        userProfileBox.style.setProperty("background", stickyBg, "important");
+        userProfileBox.style.setProperty("background-color", stickyBg, "important");
+        userProfileBox.style.setProperty("overflow", "hidden", "important");
+
+        const pImg = userProfileBox.querySelector("img");
+        if (pImg) {
+          pImg.style.width = "100%";
+          pImg.style.height = "100%";
+          pImg.style.objectFit = "cover";
+          pImg.style.display = "block";
+          pImg.style.borderRadius = "0px";
+        }
       }
       return;
     }
@@ -1584,7 +1603,7 @@ function renderSections() {
         window.location.href = "profile.html";
       };
       fifthBox.innerHTML = savedPhoto
-        ? `<img src="${savedPhoto}" alt="User Photo" />`
+        ? `<img src="${savedPhoto}" alt="User Photo" style="width:100%;height:100%;object-fit:cover;display:block;" />`
         : `<div class="user-placeholder-label">Profile</div>`;
 
       fiveRow.appendChild(fifthBox);
@@ -2196,7 +2215,7 @@ function buildCartoonAvatarsGrid() {
   CARTOON_AVATARS.forEach((url) => {
     const img = document.createElement("img");
     img.src = url;
-    img.alt = "Avatar";
+    img.alt = "";
     img.className = "avatar-choice" + (tempManagerPhoto === url ? " selected" : "");
     img.onclick = () => {
       tempManagerPhoto = url;
@@ -2228,17 +2247,16 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
       "width:100%;height:264px;position:relative;overflow:hidden;touch-action:none;background:radial-gradient(circle at center,#334155 0%,#0f172a 100%);display:flex;align-items:center;justify-content:center;";
 
     const imgEl = document.createElement("img");
-    imgEl.alt = "Crop Preview";
+    imgEl.alt = "";
     imgEl.draggable = false;
     imgEl.style.cssText =
       "position:absolute;transform-origin:0 0;cursor:grab;user-select:none;-webkit-user-select:none;max-width:none;max-height:none;will-change:transform;z-index:5;display:block;";
 
-    const frameW = 196;
-    const frameH = 196;
+    const frameSize = 196;
 
     const frameBox = document.createElement("div");
     frameBox.style.cssText =
-      `width:${frameW}px;height:${frameH}px;border-radius:24px;border:2.5px solid #ffffff;box-shadow:0 0 0 9999px rgba(2,6,23,0.62),0 0 0 1px rgba(255,255,255,0.28);position:relative;pointer-events:none;z-index:10;`;
+      `width:${frameSize}px;height:${frameSize}px;border-radius:50%;border:2.5px solid #ffffff;box-shadow:0 0 0 9999px rgba(2,6,23,0.62),0 0 0 1px rgba(255,255,255,0.28);position:relative;pointer-events:none;z-index:10;`;
 
     canvasArea.appendChild(imgEl);
     canvasArea.appendChild(frameBox);
@@ -2413,9 +2431,13 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
     saveBtn.onclick = () => {
       if (!loadedImg) return cleanup(null);
       try {
+        const sizes = normalizeBoxSizes(getWorkingStoreData().boxSizes);
+        const boxW = Math.max(64, Number(sizes.miniBox.width) || 92);
+        const boxH = Math.max(90, Number(sizes.miniBox.height) || 122);
+
         const canvas = document.createElement("canvas");
-        canvas.width = outSize;
-        canvas.height = outSize;
+        canvas.width = Math.max(outSize, boxW * 4);
+        canvas.height = Math.max(outSize, boxH * 4);
         const ctx = canvas.getContext("2d");
 
         const pRect = imgEl.getBoundingClientRect();
@@ -2455,8 +2477,8 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
         const boxRect = frameBox.getBoundingClientRect();
         const natW = loadedImg.naturalWidth || loadedImg.width || 1;
         const natH = loadedImg.naturalHeight || loadedImg.height || 1;
-        const bw = boxRect.width || frameW;
-        const bh = boxRect.height || frameH;
+        const bw = boxRect.width || frameSize;
+        const bh = boxRect.height || frameSize;
 
         minS = Math.max(bw / natW, bh / natH) || 1;
         maxS = minS * 3.0;
@@ -2494,8 +2516,11 @@ async function handleUserPhotoUpload(event) {
     const adjusted = await openStylishUserPhotoCropEditor(rawData, 400);
     if (adjusted) {
       tempManagerPhoto = adjusted;
+      draftPhoto = adjusted;
       renderPhotoManagerPreview();
       buildCartoonAvatarsGrid();
+      updateMainAvatarCircleUI();
+      applyBoxSizeStyles();
     }
   }
   event.target.value = "";
@@ -2511,6 +2536,7 @@ function applyPhotoSelection() {
   draftPhoto = tempManagerPhoto;
   updateMainAvatarCircleUI();
   closePhotoManagerModal();
+  applyBoxSizeStyles();
 }
 
 function resetOtpOnPhoneChange() {
