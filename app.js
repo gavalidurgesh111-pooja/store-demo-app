@@ -140,6 +140,36 @@ function applyNoTapHighlightRule() {
 
 applyNoTapHighlightRule();
 
+function clearPhotoManagerNameLabels() {
+  const modal = document.getElementById("photoManagerModal");
+  if (!modal) return;
+
+  modal.querySelectorAll("h1, h2, h3, h4, h5, h6, label, p, span, button").forEach((el) => {
+    if (el.closest("#cartoonAvatarsGrid") || el.closest("#photoManagerPreview")) return;
+    if (el.children.length > 0) return;
+
+    const raw = (el.textContent || "").trim();
+    const norm = raw.toLowerCase().replace(/\s+/g, " ");
+    if (
+      norm === "photo & avatars" ||
+      norm === "photos & avatars" ||
+      norm === "photo and avatars" ||
+      norm === "avatars" ||
+      norm === "avatar" ||
+      norm === "change photo"
+    ) {
+      if (el.tagName === "BUTTON") {
+        el.textContent = "";
+        el.setAttribute("aria-label", "");
+        el.removeAttribute("title");
+      } else {
+        el.textContent = "";
+        el.style.display = "none";
+      }
+    }
+  });
+}
+
 function getEffectiveBoxSizesForSection(data, sIdx) {
   const globalSizes = normalizeBoxSizes(data && data.boxSizes);
   const sec = data && Array.isArray(data.sections) ? data.sections[sIdx] : null;
@@ -2124,7 +2154,7 @@ function updateMainAvatarCircleUI() {
   if (!trigger) return;
   if (draftPhoto) {
     trigger.classList.add("has-img");
-    trigger.innerHTML = `<img src="${draftPhoto}" alt="Selected Profile" />`;
+    trigger.innerHTML = `<img src="${draftPhoto}" alt="" />`;
   } else {
     trigger.classList.remove("has-img");
     trigger.innerHTML = `<span class="plus-sign-icon">+</span>`;
@@ -2191,6 +2221,7 @@ function openPhotoManagerModal() {
   tempManagerPhoto = draftPhoto;
   renderPhotoManagerPreview();
   buildCartoonAvatarsGrid();
+  clearPhotoManagerNameLabels();
   document.getElementById("photoManagerModal").classList.add("active");
 }
 
@@ -2200,17 +2231,20 @@ function closePhotoManagerModal() {
 
 function renderPhotoManagerPreview() {
   const preview = document.getElementById("photoManagerPreview");
+  if (!preview) return;
   if (tempManagerPhoto) {
     preview.classList.add("has-img");
-    preview.innerHTML = `<img src="${tempManagerPhoto}" alt="Preview" />`;
+    preview.innerHTML = `<img src="${tempManagerPhoto}" alt="" />`;
   } else {
     preview.classList.remove("has-img");
     preview.innerHTML = `<span class="plus-sign-icon">+</span>`;
   }
+  clearPhotoManagerNameLabels();
 }
 
 function buildCartoonAvatarsGrid() {
   const grid = document.getElementById("cartoonAvatarsGrid");
+  if (!grid) return;
   grid.innerHTML = "";
   CARTOON_AVATARS.forEach((url) => {
     const img = document.createElement("img");
@@ -2224,6 +2258,7 @@ function buildCartoonAvatarsGrid() {
     };
     grid.appendChild(img);
   });
+  clearPhotoManagerNameLabels();
 }
 
 function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
