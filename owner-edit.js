@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V80");
+console.log("OWNER_EDIT_COMPLETE_V81");
 
 const FIXED_EDITOR_COLOR = "#FF631C";
 const SOFT_POPUP_BTN_BG = "#FFEDE5";
@@ -797,7 +797,7 @@ function openCoverManagerModal() {
 // ==================== STRIP STYLE POP-UP ====================
 function getShapeSizeForSec(sec, shapeKey) {
   const map = sec && sec.barShapeSizes && typeof sec.barShapeSizes === "object" ? sec.barShapeSizes : {};
-  const defaults = { default: 16, square: 14, round: 20, triangle: 18 };
+  const defaults = { default: 16, square: 16, round: 20, triangle: 18 };
   const raw = map[shapeKey] ?? (shapeKey === (sec && sec.barShape) ? sec.barShapeSize : null) ?? defaults[shapeKey] ?? 16;
   return Math.max(8, Math.min(36, Math.round(Number(raw) || 16)));
 }
@@ -826,18 +826,17 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
     targetStrip.style.setProperty("--strip-size-pct", `${stripPct}%`);
     targetStrip.dataset.stripShape = shape;
 
-    // Strip size slider scales the strip itself cleanly while keeping vertical center aligned
     targetStrip.style.transformOrigin = "center center";
     targetStrip.style.transform = scaleRatio === 1 ? "" : `scale(${scaleRatio})`;
 
     if (shape === "square") {
-      // Thin inner border + inward notches at the corners
-      const thinBorder = Math.max(1, Math.min(2, Math.round(sz / 12)));
-      const notch = Math.max(4, Math.min(12, Math.round(sz * 0.45)));
+      // Normal border + inward notches on LEFT & RIGHT sides (not top/bottom)
+      const normalBorder = Math.max(2, Math.min(4, Math.round(sz / 8)));
+      const sideNotch = Math.max(6, Math.min(28, Math.round(sz * 0.85)));
       targetStrip.style.borderRadius = "0px";
-      targetStrip.style.border = `${thinBorder}px solid rgba(15,23,42,0.28)`;
-      targetStrip.style.boxShadow = `inset 0 0 0 ${thinBorder + 1}px rgba(255,255,255,0.45)`;
-      targetStrip.style.clipPath = `polygon(0% 0%, 100% 0%, 100% ${notch}px, calc(100% - ${notch}px) ${notch}px, calc(100% - ${notch}px) calc(100% - ${notch}px), 100% calc(100% - ${notch}px), 100% 100%, 0% 100%, 0% calc(100% - ${notch}px), ${notch}px calc(100% - ${notch}px), ${notch}px ${notch}px, 0% ${notch}px)`;
+      targetStrip.style.border = `${normalBorder}px solid rgba(15,23,42,0.35)`;
+      targetStrip.style.boxShadow = `inset 0 0 0 ${normalBorder}px rgba(255,255,255,0.45)`;
+      targetStrip.style.clipPath = `polygon(0% 0%, 100% 0%, 100% 18%, calc(100% - ${sideNotch}px) 18%, calc(100% - ${sideNotch}px) 82%, 100% 82%, 100% 100%, 0% 100%, 0% 82%, ${sideNotch}px 82%, ${sideNotch}px 18%, 0% 18%)`;
     } else if (shape === "round") {
       targetStrip.style.clipPath = "none";
       targetStrip.style.boxShadow = "";
@@ -1018,7 +1017,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
 
   const shapes = [
     { id: "default", label: "Default", mode: "clean" },
-    { id: "square", label: "Square", mode: "inwardSquare" },
+    { id: "square", label: "Square", mode: "leftRightSquare" },
     { id: "round", label: "( Round )", mode: "round" },
     { id: "triangle", label: "< Triangle >", mode: "clean" }
   ];
@@ -1044,8 +1043,8 @@ function openStripHeightEditorModal(sIdx, stripEl) {
     b.type = "button";
     b.style.cssText =
       "min-height:34px;padding:4px 8px;font-size:0.8rem;cursor:pointer;background:none;background-color:transparent;border:none;outline:none;box-shadow:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;";
-    if (sh.mode === "inwardSquare") {
-      b.innerHTML = `<span style="display:inline-flex;align-items:center;gap:4px;"><span>&#x25E5;</span><span>${sh.label}</span><span>&#x25E4;</span></span>`;
+    if (sh.mode === "leftRightSquare") {
+      b.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:7px;height:14px;border-top:2px solid currentColor;border-right:2px solid currentColor;border-bottom:2px solid currentColor;"></span><span>${sh.label}</span><span style="display:inline-block;width:7px;height:14px;border-top:2px solid currentColor;border-left:2px solid currentColor;border-bottom:2px solid currentColor;"></span></span>`;
     } else {
       b.textContent = sh.label;
     }
@@ -3200,7 +3199,7 @@ function addBottomStoreRow() {
     barGradBottom: "",
     barShape: "default",
     barShapeSize: 16,
-    barShapeSizes: { default: 16, square: 14, round: 20, triangle: 18 },
+    barShapeSizes: { default: 16, square: 16, round: 20, triangle: 18 },
     barSize: 100,
     barSpacing: null,
     barHidden: false,
