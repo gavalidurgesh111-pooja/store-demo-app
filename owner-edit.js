@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V83");
+console.log("OWNER_EDIT_COMPLETE_V84");
 
 const FIXED_EDITOR_COLOR = "#FF631C";
 const SOFT_POPUP_BTN_BG = "#FFEDE5";
@@ -815,20 +815,23 @@ function syncLeftRightSquareBlocks(targetStrip, shape, sz, accentHex) {
   if (shape !== "square") return;
 
   targetStrip.style.position = "relative";
-  const sqSize = Math.max(12, Math.min(28, sz));
+  const insetPx = Math.max(4, Math.min(24, Math.round(sz * 0.65)));
+  const cornerSize = Math.max(8, Math.min(20, Math.round(sz * 0.55)));
 
-  const leftSq = document.createElement("span");
-  leftSq.className = "owner-square-side-mark";
-  leftSq.style.cssText =
-    `position:absolute;left:6px;top:50%;transform:translateY(-50%);width:${sqSize}px;height:${sqSize}px;border:2px solid ${accentHex};border-radius:2px;pointer-events:none;z-index:2;box-sizing:border-box;`;
+  // Left side inner-facing square corners
+  const leftMark = document.createElement("span");
+  leftMark.className = "owner-square-side-mark";
+  leftMark.style.cssText =
+    `position:absolute;left:${insetPx}px;top:3px;bottom:3px;width:${cornerSize}px;border-left:2px solid ${accentHex};border-top:2px solid ${accentHex};border-bottom:2px solid ${accentHex};pointer-events:none;z-index:2;box-sizing:border-box;`;
 
-  const rightSq = document.createElement("span");
-  rightSq.className = "owner-square-side-mark";
-  rightSq.style.cssText =
-    `position:absolute;right:6px;top:50%;transform:translateY(-50%);width:${sqSize}px;height:${sqSize}px;border:2px solid ${accentHex};border-radius:2px;pointer-events:none;z-index:2;box-sizing:border-box;`;
+  // Right side inner-facing square corners
+  const rightMark = document.createElement("span");
+  rightMark.className = "owner-square-side-mark";
+  rightMark.style.cssText =
+    `position:absolute;right:${insetPx}px;top:3px;bottom:3px;width:${cornerSize}px;border-right:2px solid ${accentHex};border-top:2px solid ${accentHex};border-bottom:2px solid ${accentHex};pointer-events:none;z-index:2;box-sizing:border-box;`;
 
-  targetStrip.appendChild(leftSq);
-  targetStrip.appendChild(rightSq);
+  targetStrip.appendChild(leftMark);
+  targetStrip.appendChild(rightMark);
 }
 
 function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
@@ -855,11 +858,12 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
     targetStrip.style.transform = scaleRatio === 1 ? "" : `scale(${scaleRatio})`;
 
     if (shape === "square") {
-      // Do NOT cut the strip or clip top/bottom; place square shapes on LEFT & RIGHT sides
-      targetStrip.style.clipPath = "none";
+      // Both left and right ends turned inward cleanly without cutting top/bottom
+      const sideInset = Math.max(4, Math.min(24, Math.round(sz * 0.65)));
+      targetStrip.style.borderRadius = "0px";
       targetStrip.style.boxShadow = "";
       targetStrip.style.border = "";
-      targetStrip.style.borderRadius = "6px";
+      targetStrip.style.clipPath = `polygon(${sideInset}px 0%, calc(100% - ${sideInset}px) 0%, 100% 50%, calc(100% - ${sideInset}px) 100%, ${sideInset}px 100%, 0% 50%)`;
     } else if (shape === "round") {
       targetStrip.style.clipPath = "none";
       targetStrip.style.boxShadow = "";
@@ -1071,7 +1075,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
     b.style.cssText =
       "min-height:34px;padding:4px 8px;font-size:0.8rem;cursor:pointer;background:none;background-color:transparent;border:none;outline:none;box-shadow:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;";
     if (sh.mode === "leftRightSquare") {
-      b.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:9px;height:9px;border:2px solid currentColor;border-radius:1px;"></span><span>${sh.label}</span><span style="display:inline-block;width:9px;height:9px;border:2px solid currentColor;border-radius:1px;"></span></span>`;
+      b.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:7px;height:14px;border-left:2px solid currentColor;border-top:2px solid currentColor;border-bottom:2px solid currentColor;"></span><span>${sh.label}</span><span style="display:inline-block;width:7px;height:14px;border-right:2px solid currentColor;border-top:2px solid currentColor;border-bottom:2px solid currentColor;"></span></span>`;
     } else {
       b.textContent = sh.label;
     }
@@ -2244,7 +2248,7 @@ function openCustomTextStylePopup(config) {
         opt.value === st.fontFamily &&
         (opt.italic ? "italic" : "normal") === st.fontStyle &&
         Number(opt.weight) === Number(st.fontWeight) &&
-        Number(o.letterSpacing) === Number(st.letterSpacing);
+        Number(opt.letterSpacing) === Number(st.letterSpacing);
       ctrl.setSelected(active);
     });
     syncChooseFontBtnLabel();
