@@ -2207,14 +2207,320 @@ function buildCartoonAvatarsGrid() {
   });
 }
 
+function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
+  return new Promise((resolve) => {
+    if (!dataUrl) return resolve(null);
+
+    const existing = document.getElementById("userStylishPhotoEditorModal");
+    if (existing) existing.remove();
+
+    const modal = document.createElement("div");
+    modal.id = "userStylishPhotoEditorModal";
+    modal.style.cssText =
+      "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:14px;";
+
+    const card = document.createElement("div");
+    card.style.cssText =
+      "width:100%;max-width:356px;background:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 20px 44px rgba(15,23,42,0.38);border:1px solid #e2e8f0;display:flex;flex-direction:column;";
+
+    const topHeader = document.createElement("div");
+    topHeader.style.cssText =
+      "padding:12px 16px;background:linear-gradient(135deg,#fff7ed 0%,#ffffff 100%);border-bottom:1px solid #fed7aa;display:flex;justify-content:space-between;align-items:center;gap:8px;";
+
+    const titleWrap = document.createElement("div");
+    titleWrap.style.cssText = "display:flex;flex-direction:column;gap:2px;";
+
+    const titleEl = document.createElement("span");
+    titleEl.textContent = "Adjust Profile Photo";
+    titleEl.style.cssText = "font-size:0.96rem;font-weight:800;color:#111827;";
+
+    const subHint = document.createElement("span");
+    subHint.textContent = "Drag to move • Pinch or scroll to zoom";
+    subHint.style.cssText = "font-size:0.72rem;font-weight:600;color:#9a3412;";
+
+    titleWrap.appendChild(titleEl);
+    titleWrap.appendChild(subHint);
+
+    const zoomPill = document.createElement("span");
+    zoomPill.textContent = "1.0x";
+    zoomPill.style.cssText =
+      "padding:4px 10px;border-radius:999px;background:#ffedd5;color:#9a3412;border:1px solid #fdba74;font-size:0.76rem;font-weight:800;";
+
+    topHeader.appendChild(titleWrap);
+    topHeader.appendChild(zoomPill);
+
+    const canvasArea = document.createElement("div");
+    canvasArea.style.cssText =
+      "width:100%;height:256px;position:relative;overflow:hidden;touch-action:none;background:radial-gradient(circle at center,#334155 0%,#0f172a 100%);display:flex;align-items:center;justify-content:center;";
+
+    const imgEl = document.createElement("img");
+    imgEl.alt = "Crop Preview";
+    imgEl.draggable = false;
+    imgEl.style.cssText =
+      "position:absolute;transform-origin:0 0;cursor:grab;user-select:none;-webkit-user-select:none;max-width:none;max-height:none;will-change:transform;z-index:5;display:block;";
+
+    const frameW = 196;
+    const frameH = 196;
+
+    const frameBox = document.createElement("div");
+    frameBox.style.cssText =
+      `width:${frameW}px;height:${frameH}px;border-radius:24px;border:2.5px solid #ffffff;box-shadow:0 0 0 9999px rgba(2,6,23,0.62),0 0 0 1px rgba(255,255,255,0.28);position:relative;pointer-events:none;z-index:10;`;
+
+    canvasArea.appendChild(imgEl);
+    canvasArea.appendChild(frameBox);
+
+    const bottomBar = document.createElement("div");
+    bottomBar.style.cssText =
+      "padding:12px 16px;background:#ffffff;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;gap:10px;";
+
+    let loadedImg = null;
+    let curScale = 1;
+    let minS = 1;
+    let maxS = 3;
+    let offX = 0;
+    let offY = 0;
+    let bLeft = 0;
+    let bTop = 0;
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+    let pinchDist = 0;
+    let pinchScale = 1;
+
+    const cleanup = (resultVal) => {
+      modal.remove();
+      resolve(resultVal);
+    };
+
+    const clampImagePosition = () => {
+      if (!loadedImg) return;
+      const areaRect = canvasArea.getBoundingClientRect();
+      const boxRect = frameBox.getBoundingClientRect();
+
+      const boxLeftRel = boxRect.left - areaRect.left;
+      const boxTopRel = boxRect.top - areaRect.top;
+      const boxRightRel = boxRect.right - areaRect.left;
+      const boxBottomRel = boxRect.bottom - areaRect.top;
+
+      const natW = loadedImg.naturalWidth || loadedImg.width || 1;
+      const natH = loadedImg.naturalHeight || loadedImg.height || 1;
+      const rw = natW * curScale;
+      const rh = natH * curScale;
+
+      let nextLeftRel = bLeft + offX;
+      let nextTopRel = bTop + offY;
+
+      if (rw >= boxRect.width) {
+        nextLeftRel = Math.max(boxRightRel - rw, Math.min(boxLeftRel, nextLeftRel));
+      }
+      if (rh >= boxRect.height) {
+        nextTopRel = Math.max(boxBottomRel - rh, Math.min(boxTopRel, nextTopRel));
+      }
+
+      offX = nextLeftRel - bLeft;
+      offY = nextTopRel - bTop;
+      imgEl.style.transition = "none";
+      imgEl.style.transform = `translate3d(${offX}px, ${offY}px, 0px)`;
+      zoomPill.textContent = `${(curScale / (minS || 1)).toFixed(1)}x`;
+    };
+
+    const applyZoomAtCenter = (targetScale) => {
+      if (!loadedImg) return;
+      const clamped = Math.max(minS, Math.min(maxS, targetScale));
+      if (clamped === curScale) return;
+
+      const areaRect = canvasArea.getBoundingClientRect();
+      const boxRect = frameBox.getBoundingClientRect();
+      const cx = (boxRect.left + boxRect.right) / 2 - areaRect.left;
+      const cy = (boxRect.top + boxRect.bottom) / 2 - areaRect.top;
+
+      const natW = loadedImg.naturalWidth || loadedImg.width || 1;
+      const natH = loadedImg.naturalHeight || loadedImg.height || 1;
+      const oldW = natW * curScale;
+      const oldH = natH * curScale;
+      const oldL = bLeft + offX;
+      const oldT = bTop + offY;
+
+      const rx = oldW ? (cx - oldL) / oldW : 0.5;
+      const ry = oldH ? (cy - oldT) / oldH : 0.5;
+
+      curScale = clamped;
+      const newW = natW * curScale;
+      const newH = natH * curScale;
+
+      imgEl.style.width = `${newW}px`;
+      imgEl.style.height = `${newH}px`;
+
+      offX = cx - rx * newW - bLeft;
+      offY = cy - ry * newH - bTop;
+      clampImagePosition();
+    };
+
+    const getDist = (t1, t2) => Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
+
+    canvasArea.addEventListener("pointerdown", (e) => {
+      if (!loadedImg) return;
+      dragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      imgEl.style.cursor = "grabbing";
+      imgEl.style.transition = "none";
+      try {
+        canvasArea.setPointerCapture(e.pointerId);
+      } catch (err) {}
+      e.preventDefault();
+    });
+
+    canvasArea.addEventListener("pointermove", (e) => {
+      if (!dragging || !loadedImg) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      offX += dx;
+      offY += dy;
+      imgEl.style.transform = `translate3d(${offX}px, ${offY}px, 0px)`;
+      e.preventDefault();
+    });
+
+    const endDrag = (e) => {
+      if (!dragging) return;
+      dragging = false;
+      imgEl.style.cursor = "grab";
+      if (e && typeof e.pointerId === "number") {
+        try {
+          canvasArea.releasePointerCapture(e.pointerId);
+        } catch (err) {}
+      }
+      clampImagePosition();
+    };
+
+    canvasArea.addEventListener("pointerup", endDrag);
+    canvasArea.addEventListener("pointercancel", endDrag);
+
+    canvasArea.addEventListener("touchstart", (e) => {
+      if (!loadedImg) return;
+      if (e.touches.length === 2) {
+        dragging = false;
+        pinchDist = getDist(e.touches[0], e.touches[1]);
+        pinchScale = curScale;
+      }
+    }, { passive: false });
+
+    canvasArea.addEventListener("touchmove", (e) => {
+      if (!loadedImg) return;
+      if (e.touches.length === 2 && pinchDist > 0) {
+        e.preventDefault();
+        applyZoomAtCenter(pinchScale * (getDist(e.touches[0], e.touches[1]) / pinchDist));
+      }
+    }, { passive: false });
+
+    canvasArea.addEventListener("touchend", (e) => {
+      if (e.touches.length < 2) pinchDist = 0;
+    });
+
+    canvasArea.addEventListener("wheel", (e) => {
+      if (!loadedImg) return;
+      e.preventDefault();
+      applyZoomAtCenter(curScale * (e.deltaY < 0 ? 1.08 : 0.92));
+    }, { passive: false });
+
+    const cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.textContent = "Cancel";
+    cancelBtn.style.cssText =
+      "flex:1;height:40px;border-radius:11px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:0.86rem;font-weight:700;cursor:pointer;";
+    cancelBtn.onclick = () => cleanup(null);
+
+    const saveBtn = document.createElement("button");
+    saveBtn.type = "button";
+    saveBtn.textContent = "Use Photo";
+    saveBtn.style.cssText =
+      "flex:1.35;height:40px;border-radius:11px;border:1px solid #fdba74;background:#ffedd5;color:#9a3412;font-size:0.88rem;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(255,99,28,0.16);";
+    saveBtn.onclick = () => {
+      if (!loadedImg) return cleanup(null);
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = outSize;
+        canvas.height = outSize;
+        const ctx = canvas.getContext("2d");
+
+        const pRect = imgEl.getBoundingClientRect();
+        const bRect = frameBox.getBoundingClientRect();
+        const natW = loadedImg.naturalWidth || loadedImg.width || 1;
+        const natH = loadedImg.naturalHeight || loadedImg.height || 1;
+        const rw = pRect.width || (natW * curScale) || 1;
+        const rh = pRect.height || (natH * curScale) || 1;
+
+        const sx = Math.max(0, ((bRect.left - pRect.left) / rw) * natW);
+        const sy = Math.max(0, ((bRect.top - pRect.top) / rh) * natH);
+        const sw = Math.min(natW - sx, (bRect.width / rw) * natW);
+        const sh = Math.min(natH - sy, (bRect.height / rh) * natH);
+
+        ctx.drawImage(loadedImg, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+        cleanup(canvas.toDataURL("image/jpeg", 0.85));
+      } catch (err) {
+        cleanup(dataUrl);
+      }
+    };
+
+    bottomBar.appendChild(cancelBtn);
+    bottomBar.appendChild(saveBtn);
+
+    card.appendChild(topHeader);
+    card.appendChild(canvasArea);
+    card.appendChild(bottomBar);
+    modal.appendChild(card);
+    document.body.appendChild(modal);
+
+    const img = new Image();
+    img.onerror = () => cleanup(null);
+    img.onload = () => {
+      loadedImg = img;
+      imgEl.src = dataUrl;
+      setTimeout(() => {
+        const areaRect = canvasArea.getBoundingClientRect();
+        const boxRect = frameBox.getBoundingClientRect();
+        const natW = loadedImg.naturalWidth || loadedImg.width || 1;
+        const natH = loadedImg.naturalHeight || loadedImg.height || 1;
+        const bw = boxRect.width || frameW;
+        const bh = boxRect.height || frameH;
+
+        minS = Math.max(bw / natW, bh / natH) || 1;
+        maxS = minS * 3.0;
+        curScale = minS;
+
+        const rw = natW * curScale;
+        const rh = natH * curScale;
+        imgEl.style.width = `${rw}px`;
+        imgEl.style.height = `${rh}px`;
+
+        const cx = ((boxRect.left + boxRect.right) / 2 || areaRect.width / 2) - (areaRect.left || 0);
+        const cy = ((boxRect.top + boxRect.bottom) / 2 || areaRect.height / 2) - (areaRect.top || 0);
+
+        bLeft = cx - rw / 2;
+        bTop = cy - rh / 2;
+        offX = 0;
+        offY = 0;
+
+        imgEl.style.left = `${bLeft}px`;
+        imgEl.style.top = `${bTop}px`;
+        imgEl.style.transform = "translate3d(0px, 0px, 0px)";
+        zoomPill.textContent = "1.0x";
+      }, 25);
+    };
+    img.src = dataUrl;
+  });
+}
+
+window.openStylishUserPhotoCropEditor = openStylishUserPhotoCropEditor;
+
 async function handleUserPhotoUpload(event) {
   const file = event.target.files[0];
   if (!file) return;
-  const rawData = await readImageAsDataURL(file, 600);
+  const rawData = await readImageAsDataURL(file, 900);
   if (rawData) {
-    const adjusted = typeof openPhotoPositionEditor === "function"
-      ? await openPhotoPositionEditor(rawData, 1, 400)
-      : rawData;
+    const adjusted = await openStylishUserPhotoCropEditor(rawData, 400);
     if (adjusted) {
       tempManagerPhoto = adjusted;
       renderPhotoManagerPreview();
