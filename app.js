@@ -384,21 +384,48 @@ function applyStripBarStyle(stripEl, sec) {
   if (padTop !== null) stripEl.style.setProperty("padding-top", `${padTop}px`, "important");
   if (padBot !== null) stripEl.style.setProperty("padding-bottom", `${padBot}px`, "important");
 
-  stripEl.querySelectorAll(".strip-side-edge-cap").forEach((el) => el.remove());
+  stripEl.querySelectorAll(".strip-side-edge-cap, .owner-square-side-mark").forEach((el) => el.remove());
   stripEl.style.removeProperty("clip-path");
 
   const shapeMode = (sec && sec.barShape) || "default";
   const edgeColor = shapeMode === "default" ? (topCol || customBg || themeCol) : themeCol;
 
   if (shapeMode === "square") {
+    const sz = clampNum(
+      (sec && sec.barShapeSizes && sec.barShapeSizes.square) ?? (sec && sec.barShapeSize) ?? 16,
+      8,
+      36,
+      16
+    );
+    const bracketArmW = Math.max(8, Math.min(26, Math.round(sz * 0.7)));
+    const strokeW = Math.max(2, Math.min(4, Math.round(sz / 8)));
+    const bracketCol = topCol || customBg || themeCol;
+
     stripEl.style.setProperty("border-radius", "0px", "important");
     stripEl.style.setProperty("border", "none", "important");
-    if (padLeft !== null) {
-      stripEl.style.setProperty("padding-left", `${padLeft}px`, "important");
-    }
-    if (padRight !== null) {
-      stripEl.style.setProperty("padding-right", `${padRight}px`, "important");
-    }
+    stripEl.style.setProperty("box-shadow", "none", "important");
+    stripEl.style.setProperty("overflow", "visible", "important");
+    stripEl.style.setProperty(
+      "padding-left",
+      `${Math.max(padLeft !== null ? padLeft : 12, bracketArmW + 4)}px`,
+      "important"
+    );
+    stripEl.style.setProperty(
+      "padding-right",
+      `${Math.max(padRight !== null ? padRight : 12, bracketArmW + 4)}px`,
+      "important"
+    );
+
+    const leftBracket = document.createElement("span");
+    leftBracket.className = "owner-square-side-mark";
+    leftBracket.style.cssText = `position:absolute;left:0px;top:0;bottom:0;width:${bracketArmW}px;background:transparent !important;background-color:transparent !important;background-image:none !important;box-shadow:none !important;border-left:${strokeW}px solid ${bracketCol};border-top:${strokeW}px solid ${bracketCol};border-bottom:${strokeW}px solid ${bracketCol};pointer-events:none;z-index:5;`;
+
+    const rightBracket = document.createElement("span");
+    rightBracket.className = "owner-square-side-mark";
+    rightBracket.style.cssText = `position:absolute;right:0px;top:0;bottom:0;width:${bracketArmW}px;background:transparent !important;background-color:transparent !important;background-image:none !important;box-shadow:none !important;border-right:${strokeW}px solid ${bracketCol};border-top:${strokeW}px solid ${bracketCol};border-bottom:${strokeW}px solid ${bracketCol};pointer-events:none;z-index:5;`;
+
+    stripEl.appendChild(leftBracket);
+    stripEl.appendChild(rightBracket);
   } else if (shapeMode === "round") {
     stripEl.style.setProperty("border-radius", "999px", "important");
     stripEl.style.setProperty("border-top", "none", "important");
