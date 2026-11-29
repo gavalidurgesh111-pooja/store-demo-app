@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V86");
+console.log("OWNER_EDIT_COMPLETE_V87");
 
 const FIXED_EDITOR_COLOR = "#FF631C";
 const SOFT_POPUP_BTN_BG = "#FFEDE5";
@@ -836,16 +836,12 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
     targetStrip.style.transform = scaleRatio === 1 ? "" : `scale(${scaleRatio})`;
 
     if (shape === "square") {
-      // Keep left & right square notches upright & centered in-place without inverting or hiding the strip
-      const edgePx = 8;
-      const notchW = Math.max(4, Math.min(20, Math.round(sz * 0.5)));
-      const topCutPct = Math.max(10, Math.min(36, Math.round(sz * 0.85)));
-      const botCutPct = 100 - topCutPct;
-
-      targetStrip.style.borderRadius = "0px";
-      targetStrip.style.border = "";
+      // Clean square corners without clip-path so nothing gets inverted or clipped
+      const sqBorder = Math.max(1, Math.min(6, Math.round(sz / 6)));
+      targetStrip.style.clipPath = "none";
       targetStrip.style.boxShadow = "";
-      targetStrip.style.clipPath = `polygon(${edgePx}px 0%, calc(100% - ${edgePx}px) 0%, calc(100% - ${edgePx}px) ${topCutPct}%, calc(100% - ${edgePx + notchW}px) ${topCutPct}%, calc(100% - ${edgePx + notchW}px) ${botCutPct}%, calc(100% - ${edgePx}px) ${botCutPct}%, calc(100% - ${edgePx}px) 100%, ${edgePx}px 100%, ${edgePx}px ${botCutPct}%, ${edgePx + notchW}px ${botCutPct}%, ${edgePx + notchW}px ${topCutPct}%, ${edgePx}px ${topCutPct}%)`;
+      targetStrip.style.borderRadius = "0px";
+      targetStrip.style.borderWidth = `${sqBorder}px`;
     } else if (shape === "round") {
       targetStrip.style.clipPath = "none";
       targetStrip.style.boxShadow = "";
