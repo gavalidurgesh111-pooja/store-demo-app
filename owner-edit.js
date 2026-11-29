@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V87");
+console.log("OWNER_EDIT_COMPLETE_V88");
 
 const FIXED_EDITOR_COLOR = "#FF631C";
 const SOFT_POPUP_BTN_BG = "#FFEDE5";
@@ -836,7 +836,6 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
     targetStrip.style.transform = scaleRatio === 1 ? "" : `scale(${scaleRatio})`;
 
     if (shape === "square") {
-      // Clean square corners without clip-path so nothing gets inverted or clipped
       const sqBorder = Math.max(1, Math.min(6, Math.round(sz / 6)));
       targetStrip.style.clipPath = "none";
       targetStrip.style.boxShadow = "";
@@ -1065,7 +1064,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
     b.style.cssText =
       "min-height:34px;padding:4px 8px;font-size:0.8rem;cursor:pointer;background:none;background-color:transparent;border:none;outline:none;box-shadow:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;";
     if (sh.mode === "leftRightSquare") {
-      b.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:7px;height:14px;border-top:2px solid currentColor;border-right:2px solid currentColor;border-bottom:2px solid currentColor;"></span><span>${sh.label}</span><span style="display:inline-block;width:7px;height:14px;border-top:2px solid currentColor;border-left:2px solid currentColor;border-bottom:2px solid currentColor;"></span></span>`;
+      b.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:7px;height:14px;border-left:2px solid currentColor;border-top:2px solid currentColor;border-bottom:2px solid currentColor;"></span><span>${sh.label}</span><span style="display:inline-block;width:7px;height:14px;border-right:2px solid currentColor;border-top:2px solid currentColor;border-bottom:2px solid currentColor;"></span></span>`;
     } else {
       b.textContent = sh.label;
     }
