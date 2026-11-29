@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V81");
+console.log("OWNER_EDIT_COMPLETE_V84");
 
 const FIXED_EDITOR_COLOR = "#FF631C";
 const SOFT_POPUP_BTN_BG = "#FFEDE5";
@@ -831,17 +831,16 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
     targetStrip.style.transform = scaleRatio === 1 ? "" : `scale(${scaleRatio})`;
 
     if (shape === "square") {
-      // Fixed outer edge position; left & right square notches scale in-place without triangle points
-      const outerEdge = 12;
-      const squareSize = Math.max(4, Math.min(18, Math.round(sz * 0.55)));
-      const innerX = outerEdge + squareSize;
-      const topY = 50 - Math.min(42, Math.round(sz * 1.1));
-      const botY = 50 + Math.min(42, Math.round(sz * 1.1));
+      // Fixed position at left & right edges; shape size adjusts inward depth in-place without triangle points
+      const fixedEdgeInset = 10;
+      const depthPx = Math.max(4, Math.min(28, Math.round(sz * 0.65)));
+      const stepTopPct = 18;
+      const stepBotPct = 82;
 
       targetStrip.style.borderRadius = "0px";
       targetStrip.style.border = "";
       targetStrip.style.boxShadow = "";
-      targetStrip.style.clipPath = `polygon(${outerEdge}px 0%, calc(100% - ${outerEdge}px) 0%, calc(100% - ${outerEdge}px) ${topY}%, calc(100% - ${innerX}px) ${topY}%, calc(100% - ${innerX}px) ${botY}%, calc(100% - ${outerEdge}px) ${botY}%, calc(100% - ${outerEdge}px) 100%, ${outerEdge}px 100%, ${outerEdge}px ${botY}%, ${innerX}px ${botY}%, ${innerX}px ${topY}%, ${outerEdge}px ${topY}%)`;
+      targetStrip.style.clipPath = `polygon(${fixedEdgeInset}px 0%, calc(100% - ${fixedEdgeInset}px) 0%, calc(100% - ${fixedEdgeInset}px) ${stepTopPct}%, calc(100% - ${fixedEdgeInset + depthPx}px) ${stepTopPct}%, calc(100% - ${fixedEdgeInset + depthPx}px) ${stepBotPct}%, calc(100% - ${fixedEdgeInset}px) ${stepBotPct}%, calc(100% - ${fixedEdgeInset}px) 100%, ${fixedEdgeInset}px 100%, ${fixedEdgeInset}px ${stepBotPct}%, ${fixedEdgeInset + depthPx}px ${stepBotPct}%, ${fixedEdgeInset + depthPx}px ${stepTopPct}%, ${fixedEdgeInset}px ${stepTopPct}%)`;
     } else if (shape === "round") {
       targetStrip.style.clipPath = "none";
       targetStrip.style.boxShadow = "";
