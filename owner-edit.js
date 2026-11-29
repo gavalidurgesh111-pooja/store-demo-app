@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V78");
+console.log("OWNER_EDIT_COMPLETE_V79");
 
 const FIXED_EDITOR_COLOR = "#FF631C";
 const SOFT_POPUP_BTN_BG = "#FFEDE5";
@@ -794,11 +794,12 @@ function openCoverManagerModal() {
   document.body.appendChild(modal);
 }
 
-// ==================== STRIP STYLE POP-UP ====================
+// ==================== STRIP STYLE POP-UP (WELL-PROPORTIONED INWARD SQUARE & TRIANGLE) ====================
 function getShapeSizeForSec(sec, shapeKey) {
   const map = sec && sec.barShapeSizes && typeof sec.barShapeSizes === "object" ? sec.barShapeSizes : {};
-  const raw = map[shapeKey] ?? (shapeKey === (sec && sec.barShape) ? sec.barShapeSize : null) ?? 20;
-  return Math.max(8, Math.min(36, Math.round(Number(raw) || 20)));
+  const defaults = { default: 16, square: 18, round: 22, triangle: 18 };
+  const raw = map[shapeKey] ?? (shapeKey === (sec && sec.barShape) ? sec.barShapeSize : null) ?? defaults[shapeKey] ?? 18;
+  return Math.max(8, Math.min(36, Math.round(Number(raw) || 18)));
 }
 
 function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
@@ -806,7 +807,6 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
   const shape = sec.barShape || "default";
   const sz = getShapeSizeForSec(sec, shape);
   const h = Math.max(24, Number(sec.barHeight) || 36);
-  const cut = Math.min(Math.round(sz * 0.75), Math.floor(h * 0.42));
 
   const secEl = document.querySelector(`#sectionsContainer .row-section[data-section-index="${sIdx}"]`);
   const targetStrip = (secEl && secEl.querySelector(".strip-bar")) || stripEl;
@@ -819,18 +819,21 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
     targetStrip.dataset.stripShape = shape;
 
     if (shape === "square") {
+      // Clean, well-proportioned inward notches on left & right edges so corners curve/step inward cleanly
+      const notch = Math.min(Math.max(4, Math.round(sz * 0.42)), Math.floor(h * 0.28));
       targetStrip.style.borderRadius = "0px";
-      targetStrip.style.clipPath = `polygon(${cut}px 0%, calc(100% - ${cut}px) 0%, calc(100% - ${cut}px) ${cut}px, 100% ${cut}px, 100% calc(100% - ${cut}px), calc(100% - ${cut}px) calc(100% - ${cut}px), calc(100% - ${cut}px) 100%, ${cut}px 100%, ${cut}px calc(100% - ${cut}px), 0% calc(100% - ${cut}px), 0% ${cut}px, ${cut}px ${cut}px)`;
+      targetStrip.style.clipPath = `polygon(0% 0%, 100% 0%, 100% ${notch}px, calc(100% - ${notch}px) ${notch}px, calc(100% - ${notch}px) calc(100% - ${notch}px), 100% calc(100% - ${notch}px), 100% 100%, 0% 100%, 0% calc(100% - ${notch}px), ${notch}px calc(100% - ${notch}px), ${notch}px ${notch}px, 0% ${notch}px)`;
     } else if (shape === "round") {
       targetStrip.style.clipPath = "none";
-      targetStrip.style.borderRadius = `${Math.max(12, sz * 1.4)}px`;
+      targetStrip.style.borderRadius = `${Math.max(10, Math.round(sz * 0.9))}px`;
     } else if (shape === "triangle") {
-      const tri = Math.min(sz, Math.floor(h * 0.48));
+      // Well-proportioned chevron/triangle ends that preserve center readability
+      const tri = Math.min(Math.max(6, Math.round(sz * 0.55)), Math.floor(h * 0.36));
       targetStrip.style.borderRadius = "0px";
       targetStrip.style.clipPath = `polygon(${tri}px 0%, calc(100% - ${tri}px) 0%, 100% 50%, calc(100% - ${tri}px) 100%, ${tri}px 100%, 0% 50%)`;
     } else {
       targetStrip.style.clipPath = "none";
-      targetStrip.style.borderRadius = `${Math.max(4, Math.round(sz * 0.45))}px`;
+      targetStrip.style.borderRadius = `${Math.max(4, Math.round(sz * 0.35))}px`;
     }
   }
 }
@@ -900,7 +903,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
     sec.barHeight = draftHeight;
     sec.barShape = draftShape;
     sec.barShapeSizes = { ...draftShapeSizes };
-    sec.barShapeSize = draftShapeSizes[draftShape] ?? 20;
+    sec.barShapeSize = draftShapeSizes[draftShape] ?? 18;
     sec.barSpacing = { ...spObj };
     sec.barBgColor = draftSingleCol;
     if (useTwoColors) {
@@ -917,7 +920,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
     sec.barHeight = prevBarHeight;
     sec.barShape = prevShape;
     sec.barShapeSizes = { ...prevShapeSizes };
-    sec.barShapeSize = prevShapeSizes[prevShape] ?? 20;
+    sec.barShapeSize = prevShapeSizes[prevShape] ?? 18;
     sec.barBgColor = prevSingleCol;
     sec.barGradTop = prevTopCol;
     sec.barGradBottom = prevBotCol;
@@ -1021,7 +1024,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
     }
     b.onclick = () => {
       draftShape = sh.id;
-      const curSz = draftShapeSizes[draftShape] ?? 20;
+      const curSz = draftShapeSizes[draftShape] ?? 18;
       if (shapeSizeSlider && typeof shapeSizeSlider.setSliderValue === "function") {
         shapeSizeSlider.setSliderValue(curSz);
       }
@@ -1037,7 +1040,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
     8,
     36,
     1,
-    draftShapeSizes[draftShape] ?? 20,
+    draftShapeSizes[draftShape] ?? 18,
     "px",
     accentHex,
     (val) => {
@@ -1138,7 +1141,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
       s.barHeight = draftHeight;
       s.barShape = draftShape;
       s.barShapeSizes = { ...draftShapeSizes };
-      s.barShapeSize = draftShapeSizes[draftShape] ?? 20;
+      s.barShapeSize = draftShapeSizes[draftShape] ?? 18;
       s.barBgColor = draftSingleCol;
       s.barSpacing = { ...spObj };
       s.barGradTop = useTwoColors ? draftTopCol : "";
@@ -3167,8 +3170,8 @@ function addBottomStoreRow() {
     barGradTop: "",
     barGradBottom: "",
     barShape: "default",
-    barShapeSize: 20,
-    barShapeSizes: { default: 20, square: 20, round: 20, triangle: 20 },
+    barShapeSize: 18,
+    barShapeSizes: { default: 16, square: 18, round: 22, triangle: 18 },
     barSpacing: null,
     barHidden: false,
     barHeight: 36,
