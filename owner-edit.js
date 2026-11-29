@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V92");
+console.log("OWNER_EDIT_COMPLETE_V93");
 
 const FIXED_EDITOR_COLOR = "#FF631C";
 const SOFT_POPUP_BTN_BG = "#FFEDE5";
@@ -844,16 +844,17 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
 
       targetStrip.style.position = "relative";
       targetStrip.style.clipPath = "none";
-      targetStrip.style.boxShadow = "";
+      targetStrip.style.boxShadow = "none";
       targetStrip.style.borderRadius = "0px";
+      targetStrip.style.border = "none";
 
       const leftBracket = document.createElement("span");
       leftBracket.className = "owner-square-side-mark";
-      leftBracket.style.cssText = `position:absolute;left:0;top:0;bottom:0;width:${bracketArmW}px;background:transparent !important;background-color:transparent !important;border-left:${strokeW}px solid ${bracketCol};border-top:${strokeW}px solid ${bracketCol};border-bottom:${strokeW}px solid ${bracketCol};pointer-events:none;z-index:2;`;
+      leftBracket.style.cssText = `position:absolute;left:0;top:0;bottom:0;width:${bracketArmW}px;background:none !important;background-color:transparent !important;border-left:${strokeW}px solid ${bracketCol};border-top:${strokeW}px solid ${bracketCol};border-bottom:${strokeW}px solid ${bracketCol};pointer-events:none;z-index:2;`;
 
       const rightBracket = document.createElement("span");
       rightBracket.className = "owner-square-side-mark";
-      rightBracket.style.cssText = `position:absolute;right:0;top:0;bottom:0;width:${bracketArmW}px;background:transparent !important;background-color:transparent !important;border-right:${strokeW}px solid ${bracketCol};border-top:${strokeW}px solid ${bracketCol};border-bottom:${strokeW}px solid ${bracketCol};pointer-events:none;z-index:2;`;
+      rightBracket.style.cssText = `position:absolute;right:0;top:0;bottom:0;width:${bracketArmW}px;background:none !important;background-color:transparent !important;border-right:${strokeW}px solid ${bracketCol};border-top:${strokeW}px solid ${bracketCol};border-bottom:${strokeW}px solid ${bracketCol};pointer-events:none;z-index:2;`;
 
       targetStrip.appendChild(leftBracket);
       targetStrip.appendChild(rightBracket);
