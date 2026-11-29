@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V84");
+console.log("OWNER_EDIT_COMPLETE_V86");
 
 const FIXED_EDITOR_COLOR = "#FF631C";
 const SOFT_POPUP_BTN_BG = "#FFEDE5";
@@ -823,6 +823,11 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
       applyStripBarStyle(targetStrip, sec);
     }
 
+    if (sec.barBgColor === "" && !sec.barGradTop && !sec.barGradBottom) {
+      targetStrip.style.background = "transparent";
+      targetStrip.style.backgroundColor = "transparent";
+    }
+
     targetStrip.style.setProperty("--strip-shape-size", `${sz}px`);
     targetStrip.style.setProperty("--strip-size-pct", `${stripPct}%`);
     targetStrip.dataset.stripShape = shape;
@@ -831,16 +836,16 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
     targetStrip.style.transform = scaleRatio === 1 ? "" : `scale(${scaleRatio})`;
 
     if (shape === "square") {
-      // Fixed position at left & right edges; shape size adjusts inward depth in-place without triangle points
-      const fixedEdgeInset = 10;
-      const depthPx = Math.max(4, Math.min(28, Math.round(sz * 0.65)));
-      const stepTopPct = 18;
-      const stepBotPct = 82;
+      // Keep left & right square notches upright & centered in-place without inverting or hiding the strip
+      const edgePx = 8;
+      const notchW = Math.max(4, Math.min(20, Math.round(sz * 0.5)));
+      const topCutPct = Math.max(10, Math.min(36, Math.round(sz * 0.85)));
+      const botCutPct = 100 - topCutPct;
 
       targetStrip.style.borderRadius = "0px";
       targetStrip.style.border = "";
       targetStrip.style.boxShadow = "";
-      targetStrip.style.clipPath = `polygon(${fixedEdgeInset}px 0%, calc(100% - ${fixedEdgeInset}px) 0%, calc(100% - ${fixedEdgeInset}px) ${stepTopPct}%, calc(100% - ${fixedEdgeInset + depthPx}px) ${stepTopPct}%, calc(100% - ${fixedEdgeInset + depthPx}px) ${stepBotPct}%, calc(100% - ${fixedEdgeInset}px) ${stepBotPct}%, calc(100% - ${fixedEdgeInset}px) 100%, ${fixedEdgeInset}px 100%, ${fixedEdgeInset}px ${stepBotPct}%, ${fixedEdgeInset + depthPx}px ${stepBotPct}%, ${fixedEdgeInset + depthPx}px ${stepTopPct}%, ${fixedEdgeInset}px ${stepTopPct}%)`;
+      targetStrip.style.clipPath = `polygon(${edgePx}px 0%, calc(100% - ${edgePx}px) 0%, calc(100% - ${edgePx}px) ${topCutPct}%, calc(100% - ${edgePx + notchW}px) ${topCutPct}%, calc(100% - ${edgePx + notchW}px) ${botCutPct}%, calc(100% - ${edgePx}px) ${botCutPct}%, calc(100% - ${edgePx}px) 100%, ${edgePx}px 100%, ${edgePx}px ${botCutPct}%, ${edgePx + notchW}px ${botCutPct}%, ${edgePx + notchW}px ${topCutPct}%, ${edgePx}px ${topCutPct}%)`;
     } else if (shape === "round") {
       targetStrip.style.clipPath = "none";
       targetStrip.style.boxShadow = "";
@@ -885,7 +890,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
   let draftStripSize = prevStripSize;
   let draftShape = prevShape;
   const draftShapeSizes = { ...prevShapeSizes };
-  let draftSingleCol = prevSingleCol || "#f1f5f9";
+  let draftSingleCol = prevSingleCol || "";
   let draftTopCol = prevTopCol || prevSingleCol || "#0f766e";
   let draftBotCol = prevBotCol || "#1d4ed8";
   let useTwoColors = Boolean(prevTopCol && prevBotCol);
@@ -959,11 +964,14 @@ function openStripHeightEditorModal(sIdx, stripEl) {
 
   const singleColRow = document.createElement("div");
   singleColRow.style.cssText =
-    "display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;";
+    "display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;gap:8px;";
 
   const singleColLbl = document.createElement("span");
   singleColLbl.textContent = "Strip Background Color";
-  singleColLbl.style.cssText = "font-size:0.82rem;font-weight:700;color:#334155;";
+  singleColLbl.style.cssText = "font-size:0.82rem;font-weight:700;color:#334155;flex:1;";
+
+  const singleColBtns = document.createElement("div");
+  singleColBtns.style.cssText = "display:flex;gap:6px;";
 
   const singleColBtn = document.createElement("button");
   singleColBtn.type = "button";
@@ -971,7 +979,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
   singleColBtn.style.cssText =
     "min-height:32px;padding:4px 10px;border-radius:8px;font-size:0.76rem;font-weight:700;cursor:pointer;";
   singleColBtn.onclick = () => {
-    openStandaloneColorPicker(draftSingleCol, (hex) => {
+    openStandaloneColorPicker(draftSingleCol || "#f1f5f9", (hex) => {
       draftSingleCol = hex;
       useTwoColors = false;
       twoColChk.checked = false;
@@ -980,8 +988,22 @@ function openStripHeightEditorModal(sIdx, stripEl) {
   };
   bindSoftToAccentButton(singleColBtn);
 
+  const clearBgBtn = document.createElement("button");
+  clearBgBtn.type = "button";
+  clearBgBtn.textContent = "No BG";
+  clearBgBtn.style.cssText =
+    "min-height:32px;padding:4px 9px;border:1px solid #fecaca;border-radius:8px;background:#fff5f5;color:#b91c1c;font-size:0.76rem;font-weight:700;cursor:pointer;";
+  clearBgBtn.onclick = () => {
+    draftSingleCol = "";
+    useTwoColors = false;
+    twoColChk.checked = false;
+    syncLiveStrip();
+  };
+
+  singleColBtns.appendChild(singleColBtn);
+  singleColBtns.appendChild(clearBgBtn);
   singleColRow.appendChild(singleColLbl);
-  singleColRow.appendChild(singleColBtn);
+  singleColRow.appendChild(singleColBtns);
 
   const stripSizeSlider = makeLabeledSlider("Strip Size", 75, 125, 1, draftStripSize, "%", accentHex, (val) => {
     draftStripSize = val;
