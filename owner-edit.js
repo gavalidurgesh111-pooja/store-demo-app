@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V93");
+console.log("OWNER_EDIT_COMPLETE_V94");
 
 const FIXED_EDITOR_COLOR = "#FF631C";
 const SOFT_POPUP_BTN_BG = "#FFEDE5";
@@ -838,9 +838,9 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
     targetStrip.style.transform = scaleRatio === 1 ? "" : `scale(${scaleRatio})`;
 
     if (shape === "square") {
-      const bracketArmW = Math.max(6, Math.min(28, Math.round(sz * 0.65)));
-      const strokeW = Math.max(2, Math.min(5, Math.round(sz / 8)));
-      const bracketCol = sec.barBgColor || sec.barGradTop || getEditorFixedColor();
+      const bracketArmW = Math.max(6, Math.min(24, Math.round(sz * 0.6)));
+      const strokeW = Math.max(2, Math.min(4, Math.round(sz / 9)));
+      const bracketCol = getEditorFixedColor();
 
       targetStrip.style.position = "relative";
       targetStrip.style.clipPath = "none";
@@ -850,11 +850,11 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
 
       const leftBracket = document.createElement("span");
       leftBracket.className = "owner-square-side-mark";
-      leftBracket.style.cssText = `position:absolute;left:0;top:0;bottom:0;width:${bracketArmW}px;background:none !important;background-color:transparent !important;border-left:${strokeW}px solid ${bracketCol};border-top:${strokeW}px solid ${bracketCol};border-bottom:${strokeW}px solid ${bracketCol};pointer-events:none;z-index:2;`;
+      leftBracket.style.cssText = `position:absolute;left:0;top:2px;bottom:2px;width:${bracketArmW}px;background:transparent !important;background-color:transparent !important;background-image:none !important;box-shadow:none !important;border-left:${strokeW}px solid ${bracketCol};border-top:${strokeW}px solid ${bracketCol};border-bottom:${strokeW}px solid ${bracketCol};pointer-events:none;z-index:2;`;
 
       const rightBracket = document.createElement("span");
       rightBracket.className = "owner-square-side-mark";
-      rightBracket.style.cssText = `position:absolute;right:0;top:0;bottom:0;width:${bracketArmW}px;background:none !important;background-color:transparent !important;border-right:${strokeW}px solid ${bracketCol};border-top:${strokeW}px solid ${bracketCol};border-bottom:${strokeW}px solid ${bracketCol};pointer-events:none;z-index:2;`;
+      rightBracket.style.cssText = `position:absolute;right:0;top:2px;bottom:2px;width:${bracketArmW}px;background:transparent !important;background-color:transparent !important;background-image:none !important;box-shadow:none !important;border-right:${strokeW}px solid ${bracketCol};border-top:${strokeW}px solid ${bracketCol};border-bottom:${strokeW}px solid ${bracketCol};pointer-events:none;z-index:2;`;
 
       targetStrip.appendChild(leftBracket);
       targetStrip.appendChild(rightBracket);
