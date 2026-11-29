@@ -808,37 +808,12 @@ function getStripSizePctForSec(sec) {
   return Math.max(75, Math.min(125, Math.round(raw)));
 }
 
-function syncLeftRightSquareBlocks(targetStrip, shape, sz, accentHex) {
-  if (!targetStrip) return;
-  targetStrip.querySelectorAll(".owner-square-side-mark").forEach((el) => el.remove());
-
-  if (shape !== "square") return;
-
-  targetStrip.style.position = "relative";
-  const insetPx = Math.max(4, Math.min(24, Math.round(sz * 0.65)));
-  const cornerSize = Math.max(8, Math.min(20, Math.round(sz * 0.55)));
-
-  const leftMark = document.createElement("span");
-  leftMark.className = "owner-square-side-mark";
-  leftMark.style.cssText =
-    `position:absolute;left:${insetPx}px;top:3px;bottom:3px;width:${cornerSize}px;border-left:2px solid ${accentHex};border-top:2px solid ${accentHex};border-bottom:2px solid ${accentHex};pointer-events:none;z-index:2;box-sizing:border-box;`;
-
-  const rightMark = document.createElement("span");
-  rightMark.className = "owner-square-side-mark";
-  rightMark.style.cssText =
-    `position:absolute;right:${insetPx}px;top:3px;bottom:3px;width:${cornerSize}px;border-right:2px solid ${accentHex};border-top:2px solid ${accentHex};border-bottom:2px solid ${accentHex};pointer-events:none;z-index:2;box-sizing:border-box;`;
-
-  targetStrip.appendChild(leftMark);
-  targetStrip.appendChild(rightMark);
-}
-
 function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
   if (!sec) return;
   const shape = sec.barShape || "default";
   const sz = getShapeSizeForSec(sec, shape);
   const stripPct = getStripSizePctForSec(sec);
   const scaleRatio = stripPct / 100;
-  const accentHex = getWorkingStoreData().themeColor || getEditorFixedColor();
 
   const secEl = document.querySelector(`#sectionsContainer .row-section[data-section-index="${sIdx}"]`);
   const targetStrip = (secEl && secEl.querySelector(".strip-bar")) || stripEl;
@@ -856,11 +831,14 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
     targetStrip.style.transform = scaleRatio === 1 ? "" : `scale(${scaleRatio})`;
 
     if (shape === "square") {
-      const sideInset = Math.max(4, Math.min(24, Math.round(sz * 0.65)));
+      // Fixed position at left & right edges; shape size scales in-place without triangle points or in/out shift
+      const fixedSideInset = 10;
+      const shapeScale = Math.max(0.65, Math.min(1.5, sz / 16));
+      const cutDepth = Math.round(12 * shapeScale);
       targetStrip.style.borderRadius = "0px";
-      targetStrip.style.boxShadow = "";
       targetStrip.style.border = "";
-      targetStrip.style.clipPath = `polygon(${sideInset}px 0%, calc(100% - ${sideInset}px) 0%, 100% 50%, calc(100% - ${sideInset}px) 100%, ${sideInset}px 100%, 0% 50%)`;
+      targetStrip.style.boxShadow = "";
+      targetStrip.style.clipPath = `polygon(${fixedSideInset}px 0%, calc(100% - ${fixedSideInset}px) 0%, calc(100% - ${fixedSideInset}px) calc(50% - ${cutDepth}px), calc(100% - ${fixedSideInset + cutDepth}px) calc(50% - ${cutDepth}px), calc(100% - ${fixedSideInset + cutDepth}px) calc(50% + ${cutDepth}px), calc(100% - ${fixedSideInset}px) calc(50% + ${cutDepth}px), calc(100% - ${fixedSideInset}px) 100%, ${fixedSideInset}px 100%, ${fixedSideInset}px calc(50% + ${cutDepth}px), ${fixedSideInset + cutDepth}px calc(50% + ${cutDepth}px), ${fixedSideInset + cutDepth}px calc(50% - ${cutDepth}px), ${fixedSideInset}px calc(50% - ${cutDepth}px))`;
     } else if (shape === "round") {
       targetStrip.style.clipPath = "none";
       targetStrip.style.boxShadow = "";
@@ -875,8 +853,6 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
       targetStrip.style.boxShadow = "";
       targetStrip.style.borderRadius = `${Math.max(4, Math.round(sz * 0.35))}px`;
     }
-
-    syncLeftRightSquareBlocks(targetStrip, shape, sz, accentHex);
   }
 }
 
@@ -1069,7 +1045,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
     b.style.cssText =
       "min-height:34px;padding:4px 8px;font-size:0.8rem;cursor:pointer;background:none;background-color:transparent;border:none;outline:none;box-shadow:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;";
     if (sh.mode === "leftRightSquare") {
-      b.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:7px;height:14px;border-left:2px solid currentColor;border-top:2px solid currentColor;border-bottom:2px solid currentColor;"></span><span>${sh.label}</span><span style="display:inline-block;width:7px;height:14px;border-right:2px solid currentColor;border-top:2px solid currentColor;border-bottom:2px solid currentColor;"></span></span>`;
+      b.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:7px;height:14px;border-top:2px solid currentColor;border-right:2px solid currentColor;border-bottom:2px solid currentColor;"></span><span>${sh.label}</span><span style="display:inline-block;width:7px;height:14px;border-top:2px solid currentColor;border-left:2px solid currentColor;border-bottom:2px solid currentColor;"></span></span>`;
     } else {
       b.textContent = sh.label;
     }
