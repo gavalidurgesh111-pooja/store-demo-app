@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V79");
+console.log("OWNER_EDIT_COMPLETE_V80");
 
 const FIXED_EDITOR_COLOR = "#FF631C";
 const SOFT_POPUP_BTN_BG = "#FFEDE5";
@@ -794,19 +794,25 @@ function openCoverManagerModal() {
   document.body.appendChild(modal);
 }
 
-// ==================== STRIP STYLE POP-UP (WELL-PROPORTIONED INWARD SQUARE & TRIANGLE) ====================
+// ==================== STRIP STYLE POP-UP ====================
 function getShapeSizeForSec(sec, shapeKey) {
   const map = sec && sec.barShapeSizes && typeof sec.barShapeSizes === "object" ? sec.barShapeSizes : {};
-  const defaults = { default: 16, square: 18, round: 22, triangle: 18 };
-  const raw = map[shapeKey] ?? (shapeKey === (sec && sec.barShape) ? sec.barShapeSize : null) ?? defaults[shapeKey] ?? 18;
-  return Math.max(8, Math.min(36, Math.round(Number(raw) || 18)));
+  const defaults = { default: 16, square: 14, round: 20, triangle: 18 };
+  const raw = map[shapeKey] ?? (shapeKey === (sec && sec.barShape) ? sec.barShapeSize : null) ?? defaults[shapeKey] ?? 16;
+  return Math.max(8, Math.min(36, Math.round(Number(raw) || 16)));
+}
+
+function getStripSizePctForSec(sec) {
+  const raw = sec && Number.isFinite(Number(sec.barSize)) ? Number(sec.barSize) : 100;
+  return Math.max(75, Math.min(125, Math.round(raw)));
 }
 
 function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
   if (!sec) return;
   const shape = sec.barShape || "default";
   const sz = getShapeSizeForSec(sec, shape);
-  const h = Math.max(24, Number(sec.barHeight) || 36);
+  const stripPct = getStripSizePctForSec(sec);
+  const scaleRatio = stripPct / 100;
 
   const secEl = document.querySelector(`#sectionsContainer .row-section[data-section-index="${sIdx}"]`);
   const targetStrip = (secEl && secEl.querySelector(".strip-bar")) || stripEl;
@@ -815,24 +821,36 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
     if (typeof applyStripBarStyle === "function") {
       applyStripBarStyle(targetStrip, sec);
     }
+
     targetStrip.style.setProperty("--strip-shape-size", `${sz}px`);
+    targetStrip.style.setProperty("--strip-size-pct", `${stripPct}%`);
     targetStrip.dataset.stripShape = shape;
 
+    // Strip size slider scales the strip itself cleanly while keeping vertical center aligned
+    targetStrip.style.transformOrigin = "center center";
+    targetStrip.style.transform = scaleRatio === 1 ? "" : `scale(${scaleRatio})`;
+
     if (shape === "square") {
-      // Clean, well-proportioned inward notches on left & right edges so corners curve/step inward cleanly
-      const notch = Math.min(Math.max(4, Math.round(sz * 0.42)), Math.floor(h * 0.28));
+      // Thin inner border + inward notches at the corners
+      const thinBorder = Math.max(1, Math.min(2, Math.round(sz / 12)));
+      const notch = Math.max(4, Math.min(12, Math.round(sz * 0.45)));
       targetStrip.style.borderRadius = "0px";
+      targetStrip.style.border = `${thinBorder}px solid rgba(15,23,42,0.28)`;
+      targetStrip.style.boxShadow = `inset 0 0 0 ${thinBorder + 1}px rgba(255,255,255,0.45)`;
       targetStrip.style.clipPath = `polygon(0% 0%, 100% 0%, 100% ${notch}px, calc(100% - ${notch}px) ${notch}px, calc(100% - ${notch}px) calc(100% - ${notch}px), 100% calc(100% - ${notch}px), 100% 100%, 0% 100%, 0% calc(100% - ${notch}px), ${notch}px calc(100% - ${notch}px), ${notch}px ${notch}px, 0% ${notch}px)`;
     } else if (shape === "round") {
       targetStrip.style.clipPath = "none";
+      targetStrip.style.boxShadow = "";
       targetStrip.style.borderRadius = `${Math.max(10, Math.round(sz * 0.9))}px`;
     } else if (shape === "triangle") {
-      // Well-proportioned chevron/triangle ends that preserve center readability
-      const tri = Math.min(Math.max(6, Math.round(sz * 0.55)), Math.floor(h * 0.36));
+      // Keep top/bottom vertical extent settled; vary horizontal (left/right) reach with shape size
+      const hReach = Math.max(6, Math.min(44, Math.round(sz * 1.25)));
       targetStrip.style.borderRadius = "0px";
-      targetStrip.style.clipPath = `polygon(${tri}px 0%, calc(100% - ${tri}px) 0%, 100% 50%, calc(100% - ${tri}px) 100%, ${tri}px 100%, 0% 50%)`;
+      targetStrip.style.boxShadow = "";
+      targetStrip.style.clipPath = `polygon(${hReach}px 0%, calc(100% - ${hReach}px) 0%, 100% 50%, calc(100% - ${hReach}px) 100%, ${hReach}px 100%, 0% 50%)`;
     } else {
       targetStrip.style.clipPath = "none";
+      targetStrip.style.boxShadow = "";
       targetStrip.style.borderRadius = `${Math.max(4, Math.round(sz * 0.35))}px`;
     }
   }
@@ -848,6 +866,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
   const prevBarHeight = Number.isFinite(Number(sec.barHeight)) && Number(sec.barHeight) > 0
     ? Number(sec.barHeight)
     : 36;
+  const prevStripSize = getStripSizePctForSec(sec);
   const prevShape = sec.barShape || "default";
   const prevShapeSizes = {
     default: getShapeSizeForSec(sec, "default"),
@@ -861,6 +880,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
   const prevSpacing = sec.barSpacing ? { ...sec.barSpacing } : null;
 
   let draftHeight = prevBarHeight;
+  let draftStripSize = prevStripSize;
   let draftShape = prevShape;
   const draftShapeSizes = { ...prevShapeSizes };
   let draftSingleCol = prevSingleCol || "#f1f5f9";
@@ -901,9 +921,10 @@ function openStripHeightEditorModal(sIdx, stripEl) {
 
   const syncLiveStrip = () => {
     sec.barHeight = draftHeight;
+    sec.barSize = draftStripSize;
     sec.barShape = draftShape;
     sec.barShapeSizes = { ...draftShapeSizes };
-    sec.barShapeSize = draftShapeSizes[draftShape] ?? 18;
+    sec.barShapeSize = draftShapeSizes[draftShape] ?? 16;
     sec.barSpacing = { ...spObj };
     sec.barBgColor = draftSingleCol;
     if (useTwoColors) {
@@ -918,9 +939,10 @@ function openStripHeightEditorModal(sIdx, stripEl) {
 
   closeBtn.onclick = () => {
     sec.barHeight = prevBarHeight;
+    sec.barSize = prevStripSize;
     sec.barShape = prevShape;
     sec.barShapeSizes = { ...prevShapeSizes };
-    sec.barShapeSize = prevShapeSizes[prevShape] ?? 18;
+    sec.barShapeSize = prevShapeSizes[prevShape] ?? 16;
     sec.barBgColor = prevSingleCol;
     sec.barGradTop = prevTopCol;
     sec.barGradBottom = prevBotCol;
@@ -958,6 +980,11 @@ function openStripHeightEditorModal(sIdx, stripEl) {
 
   singleColRow.appendChild(singleColLbl);
   singleColRow.appendChild(singleColBtn);
+
+  const stripSizeSlider = makeLabeledSlider("Strip Size", 75, 125, 1, draftStripSize, "%", accentHex, (val) => {
+    draftStripSize = val;
+    syncLiveStrip();
+  });
 
   const heightSlider = makeLabeledSlider("Strip Height", 24, 76, 1, draftHeight, "px", accentHex, (val) => {
     draftHeight = val;
@@ -1024,7 +1051,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
     }
     b.onclick = () => {
       draftShape = sh.id;
-      const curSz = draftShapeSizes[draftShape] ?? 18;
+      const curSz = draftShapeSizes[draftShape] ?? 16;
       if (shapeSizeSlider && typeof shapeSizeSlider.setSliderValue === "function") {
         shapeSizeSlider.setSliderValue(curSz);
       }
@@ -1040,7 +1067,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
     8,
     36,
     1,
-    draftShapeSizes[draftShape] ?? 18,
+    draftShapeSizes[draftShape] ?? 16,
     "px",
     accentHex,
     (val) => {
@@ -1139,9 +1166,10 @@ function openStripHeightEditorModal(sIdx, stripEl) {
     syncLiveStrip();
     (data.sections || []).forEach((s) => {
       s.barHeight = draftHeight;
+      s.barSize = draftStripSize;
       s.barShape = draftShape;
       s.barShapeSizes = { ...draftShapeSizes };
-      s.barShapeSize = draftShapeSizes[draftShape] ?? 18;
+      s.barShapeSize = draftShapeSizes[draftShape] ?? 16;
       s.barBgColor = draftSingleCol;
       s.barSpacing = { ...spObj };
       s.barGradTop = useTwoColors ? draftTopCol : "";
@@ -1158,6 +1186,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
 
   card.appendChild(header);
   card.appendChild(singleColRow);
+  card.appendChild(stripSizeSlider);
   card.appendChild(heightSlider);
   card.appendChild(sTop);
   card.appendChild(sBot);
@@ -2189,7 +2218,7 @@ function openCustomTextStylePopup(config) {
         opt.value === st.fontFamily &&
         (opt.italic ? "italic" : "normal") === st.fontStyle &&
         Number(opt.weight) === Number(st.fontWeight) &&
-        Number(o.letterSpacing) === Number(st.letterSpacing);
+        Number(opt.letterSpacing) === Number(st.letterSpacing);
       ctrl.setSelected(active);
     });
     syncChooseFontBtnLabel();
@@ -3170,8 +3199,9 @@ function addBottomStoreRow() {
     barGradTop: "",
     barGradBottom: "",
     barShape: "default",
-    barShapeSize: 18,
-    barShapeSizes: { default: 16, square: 18, round: 22, triangle: 18 },
+    barShapeSize: 16,
+    barShapeSizes: { default: 16, square: 14, round: 20, triangle: 18 },
+    barSize: 100,
     barSpacing: null,
     barHidden: false,
     barHeight: 36,
