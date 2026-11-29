@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V89");
+console.log("OWNER_EDIT_COMPLETE_V90");
 
 const FIXED_EDITOR_COLOR = "#FF631C";
 const SOFT_POPUP_BTN_BG = "#FFEDE5";
@@ -819,6 +819,8 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
   const targetStrip = (secEl && secEl.querySelector(".strip-bar")) || stripEl;
 
   if (targetStrip) {
+    targetStrip.querySelectorAll(".owner-square-side-mark").forEach((el) => el.remove());
+
     if (typeof applyStripBarStyle === "function") {
       applyStripBarStyle(targetStrip, sec);
     }
@@ -836,12 +838,25 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
     targetStrip.style.transform = scaleRatio === 1 ? "" : `scale(${scaleRatio})`;
 
     if (shape === "square") {
-      // Square brackets on left & right edges: top/bottom stay full (0%..100%), depth scales in-place
-      const depthPx = Math.max(4, Math.min(28, Math.round(sz * 0.65)));
-      targetStrip.style.borderRadius = "0px";
-      targetStrip.style.border = "";
+      const bracketArmW = Math.max(6, Math.min(28, Math.round(sz * 0.65)));
+      const strokeW = Math.max(2, Math.min(5, Math.round(sz / 8)));
+      const bracketCol = sec.barBgColor || sec.barGradTop || getEditorFixedColor();
+
+      targetStrip.style.position = "relative";
+      targetStrip.style.clipPath = "none";
       targetStrip.style.boxShadow = "";
-      targetStrip.style.clipPath = `polygon(0px 0%, 100% 0%, 100% 30%, calc(100% - ${depthPx}px) 30%, calc(100% - ${depthPx}px) 70%, 100% 70%, 100% 100%, 0px 100%, 0px 70%, ${depthPx}px 70%, ${depthPx}px 30%, 0px 30%)`;
+      targetStrip.style.borderRadius = "0px";
+
+      const leftBracket = document.createElement("span");
+      leftBracket.className = "owner-square-side-mark";
+      leftBracket.style.cssText = `position:absolute;left:0;top:0;bottom:0;width:${bracketArmW}px;border-left:${strokeW}px solid ${bracketCol};border-top:${strokeW}px solid ${bracketCol};border-bottom:${strokeW}px solid ${bracketCol};pointer-events:none;z-index:2;`;
+
+      const rightBracket = document.createElement("span");
+      rightBracket.className = "owner-square-side-mark";
+      rightBracket.style.cssText = `position:absolute;right:0;top:0;bottom:0;width:${bracketArmW}px;border-right:${strokeW}px solid ${bracketCol};border-top:${strokeW}px solid ${bracketCol};border-bottom:${strokeW}px solid ${bracketCol};pointer-events:none;z-index:2;`;
+
+      targetStrip.appendChild(leftBracket);
+      targetStrip.appendChild(rightBracket);
     } else if (shape === "round") {
       targetStrip.style.clipPath = "none";
       targetStrip.style.boxShadow = "";
