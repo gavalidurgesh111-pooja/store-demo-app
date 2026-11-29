@@ -1,6 +1,5 @@
-console.log("OWNER_EDIT_COMPLETE_V77");
+console.log("OWNER_EDIT_COMPLETE_V78");
 
-// Balanced professional palette anchored on #FF631C with neutral surfaces and soft idle tints.
 const FIXED_EDITOR_COLOR = "#FF631C";
 const SOFT_POPUP_BTN_BG = "#FFEDE5";
 const SOFT_POPUP_BTN_TEXT = "#9A3412";
@@ -795,24 +794,14 @@ function openCoverManagerModal() {
   document.body.appendChild(modal);
 }
 
-// ==================== STRIP STYLE POP-UP (PER-SHAPE SIZE + LIVE BOTTOM ITEMS) ====================
+// ==================== STRIP STYLE POP-UP ====================
 function getShapeSizeForSec(sec, shapeKey) {
   const map = sec && sec.barShapeSizes && typeof sec.barShapeSizes === "object" ? sec.barShapeSizes : {};
   const raw = map[shapeKey] ?? (shapeKey === (sec && sec.barShape) ? sec.barShapeSize : null) ?? 20;
   return Math.max(8, Math.min(36, Math.round(Number(raw) || 20)));
 }
 
-function setShapeSizeForSec(sec, shapeKey, val) {
-  if (!sec.barShapeSizes || typeof sec.barShapeSizes !== "object") {
-    sec.barShapeSizes = {};
-  }
-  const clamped = Math.max(8, Math.min(36, Math.round(Number(val) || 20)));
-  sec.barShapeSizes[shapeKey] = clamped;
-  sec.barShapeSize = clamped;
-  return clamped;
-}
-
-function applyLiveStripAndRowItemsPreview(sIdx, stripEl, sec) {
+function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
   if (!sec) return;
   const shape = sec.barShape || "default";
   const sz = getShapeSizeForSec(sec, shape);
@@ -843,23 +832,6 @@ function applyLiveStripAndRowItemsPreview(sIdx, stripEl, sec) {
       targetStrip.style.clipPath = "none";
       targetStrip.style.borderRadius = `${Math.max(4, Math.round(sz * 0.45))}px`;
     }
-  }
-
-  if (secEl) {
-    const scaleFactor = 0.82 + ((sz - 8) / 28) * 0.36;
-    const itemCards = secEl.querySelectorAll(".mini-box:not(.user-photo-only-box), .item-box");
-    itemCards.forEach((box) => {
-      const baseW = Number(box.dataset.baseBoxW) || Math.round(box.getBoundingClientRect().width) || (sIdx === 0 ? 92 : 150);
-      const baseH = Number(box.dataset.baseBoxH) || Math.round(box.getBoundingClientRect().height) || (sIdx === 0 ? 122 : 215);
-      box.dataset.baseBoxW = String(baseW);
-      box.dataset.baseBoxH = String(baseH);
-      const nextW = Math.round(baseW * scaleFactor);
-      const nextH = Math.round(baseH * scaleFactor);
-      box.style.setProperty("width", `${nextW}px`, "important");
-      box.style.setProperty("min-width", `${nextW}px`, "important");
-      box.style.setProperty("height", `${nextH}px`, "important");
-      box.style.setProperty("min-height", `${nextH}px`, "important");
-    });
   }
 }
 
@@ -938,7 +910,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
       sec.barGradTop = "";
       sec.barGradBottom = "";
     }
-    applyLiveStripAndRowItemsPreview(sIdx, stripEl, sec);
+    applyLiveStripOnlyPreview(sIdx, stripEl, sec);
   };
 
   closeBtn.onclick = () => {
@@ -1349,7 +1321,7 @@ function openCustomAdEditorModal(sIdx) {
   document.body.appendChild(modal);
 }
 
-// ==================== BOX SIZE & STYLE PANEL (CLEAR BOX LABEL ON EACH TICK) ====================
+// ==================== BOX SIZE & STYLE PANEL ====================
 const FALLBACK_BOX_SIZES = {
   miniBox: { width: 92, height: 122, imgHeight: 74, fontSize: 12, bgColor: "#ffffff", priceFontSize: 11, priceColor: "#111827", textBgTransparent: false },
   productBox: { width: 150, height: 215, imgHeight: 125, fontSize: 14, bgColor: "#ffffff", priceFontSize: 13, priceColor: "#111827", textBgTransparent: false }
@@ -1868,7 +1840,6 @@ function syncTargetBoxPhotoOnScreen(sIdx, itemId, imgUrl) {
   }
 }
 
-// ==================== UNIFIED BOTTOM-SHEET EDITOR (#ownerStoreNameModal) ====================
 function openCustomTextStylePopup(config) {
   const existing = document.getElementById("ownerStoreNameModal");
   if (existing) existing.remove();
@@ -2215,7 +2186,7 @@ function openCustomTextStylePopup(config) {
         opt.value === st.fontFamily &&
         (opt.italic ? "italic" : "normal") === st.fontStyle &&
         Number(opt.weight) === Number(st.fontWeight) &&
-        Number(opt.letterSpacing) === Number(st.letterSpacing);
+        Number(o.letterSpacing) === Number(st.letterSpacing);
       ctrl.setSelected(active);
     });
     syncChooseFontBtnLabel();
@@ -3384,7 +3355,7 @@ function attachOwnerStoreEditHandlers() {
     const stripEl = secEl.querySelector(".strip-bar");
     const stripTitle = secEl.querySelector(".strip-title");
     if (stripEl && stripTitle) {
-      applyLiveStripAndRowItemsPreview(sIdx, stripEl, sec);
+      applyLiveStripOnlyPreview(sIdx, stripEl, sec);
       const stripControlsWrap = document.createElement("div");
       stripControlsWrap.className = "owner-inline-edit-btn";
       stripControlsWrap.style.cssText = "margin-left:auto;display:flex;align-items:center;gap:4px;";
