@@ -816,6 +816,9 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
   const scaleRatio = stripPct / 100;
 
   const secEl = document.querySelector(`#sectionsContainer .row-section[data-section-index="${sIdx}"]`);
+  if (secEl) {
+    secEl.style.overflow = "visible";
+  }
   const targetStrip = (secEl && secEl.querySelector(".strip-bar")) || stripEl;
 
   if (targetStrip) {
@@ -852,11 +855,11 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
 
       const leftBracket = document.createElement("span");
       leftBracket.className = "owner-square-side-mark";
-      leftBracket.style.cssText = `position:absolute;left:${-bracketArmW}px;top:0;bottom:0;width:${bracketArmW}px;background:transparent !important;background-color:transparent !important;background-image:none !important;box-shadow:none !important;border-left:${strokeW}px solid ${leftCol};border-top:${strokeW}px solid ${leftCol};border-bottom:${strokeW}px solid ${leftCol};pointer-events:none;z-index:2;`;
+      leftBracket.style.cssText = `position:absolute;left:${-bracketArmW}px;top:0;bottom:0;width:${bracketArmW}px;background:transparent !important;background-color:transparent !important;background-image:none !important;box-shadow:none !important;border-left:${strokeW}px solid ${leftCol};border-top:${strokeW}px solid ${leftCol};border-bottom:${strokeW}px solid ${leftCol};pointer-events:none;z-index:5;`;
 
       const rightBracket = document.createElement("span");
       rightBracket.className = "owner-square-side-mark";
-      rightBracket.style.cssText = `position:absolute;right:${-bracketArmW}px;top:0;bottom:0;width:${bracketArmW}px;background:transparent !important;background-color:transparent !important;background-image:none !important;box-shadow:none !important;border-right:${strokeW}px solid ${rightCol};border-top:${strokeW}px solid ${rightCol};border-bottom:${strokeW}px solid ${rightCol};pointer-events:none;z-index:2;`;
+      rightBracket.style.cssText = `position:absolute;right:${-bracketArmW}px;top:0;bottom:0;width:${bracketArmW}px;background:transparent !important;background-color:transparent !important;background-image:none !important;box-shadow:none !important;border-right:${strokeW}px solid ${rightCol};border-top:${strokeW}px solid ${rightCol};border-bottom:${strokeW}px solid ${rightCol};pointer-events:none;z-index:5;`;
 
       targetStrip.appendChild(leftBracket);
       targetStrip.appendChild(rightBracket);
@@ -3423,6 +3426,7 @@ function attachOwnerStoreEditHandlers() {
   sectionEls.forEach((secEl, sIdx) => {
     const sec = data.sections[sIdx];
     if (!sec) return;
+    secEl.style.overflow = "visible";
 
     const stripEl = secEl.querySelector(".strip-bar");
     const stripTitle = secEl.querySelector(".strip-title");
