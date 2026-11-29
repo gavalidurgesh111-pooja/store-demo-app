@@ -1,3579 +1,2475 @@
-console.log("OWNER_EDIT_COMPLETE_V82");
+const STORAGE_KEY = "storeOwnerModularV3";
+const OWNER_PIN = "1234";
 
-const FIXED_EDITOR_COLOR = "#FF631C";
-const SOFT_POPUP_BTN_BG = "#FFEDE5";
-const SOFT_POPUP_BTN_TEXT = "#9A3412";
-const SOFT_POPUP_BTN_BORDER = "#FDBA74";
+const MAX_OWNER_BOXES = 50;
+const MAX_INDEX_BOXES = 50;
+const MAX_COVER_SLOTS = 10;
+const MAX_TOP_ROW_BOXES = 30;
 
-function getEditorFixedColor() {
-  return FIXED_EDITOR_COLOR;
-}
-
-function setButtonSoftIdleStyle(btn) {
-  if (!btn) return;
-  btn.style.background = SOFT_POPUP_BTN_BG;
-  btn.style.backgroundColor = SOFT_POPUP_BTN_BG;
-  btn.style.color = SOFT_POPUP_BTN_TEXT;
-  btn.style.border = `1px solid ${SOFT_POPUP_BTN_BORDER}`;
-}
-
-function setButtonActiveAccentStyle(btn, hexColor = getEditorFixedColor()) {
-  if (!btn) return;
-  const activeHex = hexColor || getEditorFixedColor();
-  btn.style.background = activeHex;
-  btn.style.backgroundColor = activeHex;
-  btn.style.color = "#ffffff";
-  btn.style.border = `1px solid ${activeHex}`;
-}
-
-function bindSoftToAccentButton(btn, { isSelected = false, onBeforeClick = null, onAfterClick = null } = {}) {
-  if (!btn) return;
-
-  const syncVisualState = () => {
-    if (isSelected) {
-      setButtonActiveAccentStyle(btn);
-    } else {
-      setButtonSoftIdleStyle(btn);
-    }
-  };
-
-  syncVisualState();
-
-  btn.addEventListener("pointerdown", () => {
-    setButtonActiveAccentStyle(btn);
-  });
-
-  const releasePress = () => {
-    syncVisualState();
-  };
-
-  btn.addEventListener("pointerup", releasePress);
-  btn.addEventListener("pointerleave", releasePress);
-  btn.addEventListener("pointercancel", releasePress);
-
-  const originalOnClick = btn.onclick;
-  btn.onclick = (e) => {
-    if (typeof onBeforeClick === "function") onBeforeClick(e);
-    setButtonActiveAccentStyle(btn);
-    if (typeof originalOnClick === "function") originalOnClick(e);
-    if (typeof onAfterClick === "function") onAfterClick(e);
-  };
-
-  return {
-    setSelected: (val) => {
-      isSelected = Boolean(val);
-      syncVisualState();
-    },
-    refresh: syncVisualState
-  };
-}
-
-function openOwnerStoreEditView() {
-  window.location.href = "index.html?ownerEdit=1";
-}
-
-function removeCustomPickerIfExists() {
-  const existing = document.getElementById("ownerCustomColorPickerModal");
-  if (existing) existing.remove();
-}
-
-function removeBoxSizePanelIfExists() {
-  clearBoxPreviewHighlights();
-  const existing = document.getElementById("ownerBoxSizePanelModal");
-  if (existing) existing.remove();
-}
-
-function removePriceEditorModalIfExists() {
-  const existing = document.getElementById("ownerItemPriceEditorModal");
-  if (existing) existing.remove();
-}
-
-function removeStripHeightModalIfExists() {
-  const existing = document.getElementById("ownerStripHeightEditorModal");
-  if (existing) existing.remove();
-}
-
-function removeCustomAdModalIfExists() {
-  const existing = document.getElementById("ownerCustomAdEditorModal");
-  if (existing) existing.remove();
-}
-
-function removeCoverHeightModalIfExists() {
-  const existing = document.getElementById("ownerCoverHeightEditorModal");
-  if (existing) existing.remove();
-}
-
-function removeCoverManagerModalIfExists() {
-  const existing = document.getElementById("ownerCoverManagerModal");
-  if (existing) existing.remove();
-}
-
-function showBottomSavedPopup(message = "Saved Successfully") {
-  const existing = document.getElementById("ownerBottomSavedToast");
-  if (existing) existing.remove();
-
-  const toast = document.createElement("div");
-  toast.id = "ownerBottomSavedToast";
-  toast.textContent = message;
-  toast.style.cssText =
-    `position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:99999;background:#ffffff;color:#111827;border:1px solid ${SOFT_POPUP_BTN_BORDER};padding:9px 18px;border-radius:999px;font-size:0.84rem;font-weight:700;box-shadow:0 8px 24px rgba(15,23,42,0.16);pointer-events:none;`;
-
-  document.body.appendChild(toast);
-  setTimeout(() => {
-    const el = document.getElementById("ownerBottomSavedToast");
-    if (el) el.remove();
-  }, 1800);
-}
-
-function removeOwnerStoreEditUI() {
-  const bar = document.getElementById("ownerLiveSaveBar");
-  if (bar) bar.remove();
-  const bottomBar = document.getElementById("ownerBottomRowControls");
-  if (bottomBar) bottomBar.remove();
-  const nameModal = document.getElementById("ownerStoreNameModal");
-  if (nameModal) nameModal.remove();
-  const editorScreen = document.getElementById("screenPhotoEditor");
-  if (editorScreen) {
-    editorScreen.remove();
-    coverEditorEventsBound = false;
+const DEFAULT_BOX_SIZES = {
+  miniBox: {
+    width: 92,
+    height: 122,
+    imgHeight: 74,
+    fontSize: 12,
+    bgColor: "#ffffff",
+    priceFontSize: 11,
+    priceColor: "#111827",
+    textBgTransparent: false
+  },
+  productBox: {
+    width: 150,
+    height: 215,
+    imgHeight: 125,
+    fontSize: 14,
+    bgColor: "#ffffff",
+    priceFontSize: 13,
+    priceColor: "#111827",
+    textBgTransparent: false
   }
-  removeCustomPickerIfExists();
-  removeBoxSizePanelIfExists();
-  removePriceEditorModalIfExists();
-  removeStripHeightModalIfExists();
-  removeCustomAdModalIfExists();
-  removeCoverHeightModalIfExists();
-  removeCoverManagerModalIfExists();
-  document.querySelectorAll(".owner-inline-edit-btn").forEach((btn) => btn.remove());
-}
-
-function syncCoverOnlyEditState() {
-  if (typeof renderHeader === "function") {
-    renderHeader();
-  }
-  const coverWrap = document.querySelector(".cover-wrapper");
-  if (coverWrap) {
-    coverWrap.style.position = "relative";
-    coverWrap.style.overflow = "hidden";
-    const overlayEl = typeof ensureCoverStoreTitleElements === "function"
-      ? ensureCoverStoreTitleElements(coverWrap).overlayEl
-      : coverWrap.querySelector(".cover-overlay");
-    const titleEl = document.getElementById("storeTitle");
-    if (overlayEl && titleEl) {
-      overlayEl.style.setProperty("z-index", "22", "important");
-      overlayEl.style.setProperty("display", "inline-flex", "important");
-      enableStoreNameDragOnCover(coverWrap, overlayEl);
-    }
-  }
-}
-
-function applyDraftThemeColor(hexColor) {
-  const data = getWorkingStoreData();
-  if (!hexColor) return;
-  data.themeColor = hexColor;
-  document.documentElement.style.setProperty("--primary", hexColor);
-  if (typeof syncStripBarCornerDesign === "function") {
-    syncStripBarCornerDesign();
-  }
-}
-
-function hsvToHex(h, s, v) {
-  const f = (n, k = (n + h / 60) % 6) =>
-    v - v * s * Math.max(Math.min(k, 4 - k, 1), 0);
-  const toHex = (x) =>
-    Math.round(x * 255)
-      .toString(16)
-      .padStart(2, "0");
-  return `#${toHex(f(5))}${toHex(f(3))}${toHex(f(1))}`;
-}
-
-function getColorNameFromHsv(h, s, v) {
-  if (v < 0.14) return "Black";
-  if (s < 0.12 && v > 0.88) return "White";
-  if (s < 0.14) return v > 0.55 ? "Light Gray" : "Gray";
-
-  let base = "Red";
-  if (h >= 15 && h < 42) base = "Orange";
-  else if (h >= 42 && h < 70) base = "Yellow";
-  else if (h >= 70 && h < 160) base = "Green";
-  else if (h >= 160 && h < 200) base = "Teal";
-  else if (h >= 200 && h < 255) base = "Blue";
-  else if (h >= 255 && h < 295) base = "Purple";
-  else if (h >= 295 && h < 340) base = "Pink";
-
-  if (v < 0.45) return `Dark ${base}`;
-  if (s < 0.45 && v > 0.82) return `Light ${base}`;
-  return base;
-}
-
-function openStandaloneColorPicker(initialColor, onChooseColor, onCancelRestore, options = {}) {
-  removeCustomPickerIfExists();
-  const previousColor = initialColor || getEditorFixedColor();
-  let hue = 0;
-  let sat = 0.85;
-  let val = 0.85;
-
-  const modal = document.createElement("div");
-  modal.id = "ownerCustomColorPickerModal";
-  modal.style.cssText =
-    "position:fixed;inset:0;z-index:160;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;padding:12px;";
-
-  const card = document.createElement("div");
-  card.style.cssText =
-    "width:100%;max-width:440px;background:#ffffff;border-radius:14px;overflow:hidden;box-shadow:0 12px 32px rgba(15,23,42,0.28);";
-
-  const header = document.createElement("div");
-  header.style.cssText =
-    "display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #e2e8f0;gap:10px;";
-
-  const leftHead = document.createElement("div");
-  leftHead.style.cssText = "display:flex;align-items:center;gap:10px;flex-wrap:wrap;";
-
-  const title = document.createElement("span");
-  title.textContent = "Color Picker";
-  title.style.cssText = "font-size:1.05rem;font-weight:700;color:#111827;";
-
-  const colorNameBadge = document.createElement("span");
-  colorNameBadge.textContent = "Red";
-  colorNameBadge.style.cssText =
-    "font-size:0.82rem;font-weight:700;padding:3px 10px;border-radius:999px;background:#f8fafc;border:1px solid #e2e8f0;color:#111827;";
-
-  leftHead.appendChild(title);
-  leftHead.appendChild(colorNameBadge);
-
-  const closeModalAndRestore = () => {
-    if (typeof onCancelRestore === "function") {
-      onCancelRestore(previousColor);
-    }
-    modal.remove();
-  };
-
-  const closeBtn = document.createElement("button");
-  closeBtn.type = "button";
-  closeBtn.textContent = "X";
-  closeBtn.style.cssText =
-    "border:none;background:transparent;font-size:1.05rem;font-weight:700;color:#475569;cursor:pointer;padding:6px 10px;min-width:36px;min-height:36px;";
-  closeBtn.onclick = closeModalAndRestore;
-
-  header.appendChild(leftHead);
-  header.appendChild(closeBtn);
-
-  const body = document.createElement("div");
-  body.style.cssText = "display:flex;height:190px;width:100%;";
-
-  const leftSwatch = document.createElement("div");
-  leftSwatch.style.cssText = `flex:0 0 36%;background:${previousColor};`;
-
-  const shadeArea = document.createElement("div");
-  shadeArea.style.cssText =
-    "position:relative;flex:1;touch-action:none;cursor:crosshair;overflow:hidden;";
-
-  const satOverlay = document.createElement("div");
-  satOverlay.style.cssText =
-    "position:absolute;inset:0;background:linear-gradient(to right,#ffffff,rgba(255,255,255,0));";
-
-  const valOverlay = document.createElement("div");
-  valOverlay.style.cssText =
-    "position:absolute;inset:0;background:linear-gradient(to top,#000000,rgba(0,0,0,0));";
-
-  const thumbRing = document.createElement("div");
-  thumbRing.style.cssText =
-    "position:absolute;width:26px;height:26px;border:3px solid #ffffff;border-radius:50%;box-shadow:0 0 4px rgba(0,0,0,0.65);transform:translate(-50%,-50%);pointer-events:none;left:85%;top:15%;";
-
-  shadeArea.appendChild(satOverlay);
-  shadeArea.appendChild(valOverlay);
-  shadeArea.appendChild(thumbRing);
-
-  body.appendChild(leftSwatch);
-  body.appendChild(shadeArea);
-
-  const sliderWrap = document.createElement("div");
-  sliderWrap.style.cssText = "padding:16px;background:#ffffff;";
-
-  const hueTrackWrap = document.createElement("div");
-  hueTrackWrap.style.cssText =
-    "position:relative;height:16px;border-radius:999px;background:linear-gradient(to right,#ff0000,#ffff00,#00ff00,#00ffff,#0000ff,#ff00ff,#ff0000);touch-action:none;cursor:pointer;";
-
-  const hueKnob = document.createElement("div");
-  hueKnob.style.cssText =
-    "position:absolute;top:50%;left:0%;width:26px;height:26px;border-radius:50%;background:#ff0000;border:2px solid #ffffff;box-shadow:0 1px 5px rgba(0,0,0,0.45);transform:translate(-50%,-50%);pointer-events:none;";
-
-  hueTrackWrap.appendChild(hueKnob);
-
-  const footer = document.createElement("div");
-  footer.style.cssText =
-    "display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap;";
-
-  const selectedNameText = document.createElement("span");
-  selectedNameText.style.cssText = "font-size:0.9rem;font-weight:700;color:#111827;";
-
-  const btnGroup = document.createElement("div");
-  btnGroup.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;";
-
-  const applyBtn = document.createElement("button");
-  applyBtn.type = "button";
-  applyBtn.textContent = options.applyLabel || "Apply";
-  applyBtn.style.cssText =
-    "padding:9px 16px;min-height:40px;border-radius:8px;font-weight:700;cursor:pointer;";
-
-  let applyAllBtn = null;
-  if (typeof options.onApplyAll === "function") {
-    applyAllBtn = document.createElement("button");
-    applyAllBtn.type = "button";
-    applyAllBtn.textContent = options.applyAllLabel || "Apply to All";
-    applyAllBtn.style.cssText =
-      "padding:9px 14px;min-height:40px;border-radius:8px;font-weight:700;cursor:pointer;";
-  }
-
-  function syncColorUI() {
-    const pureHueHex = hsvToHex(hue, 1, 1);
-    shadeArea.style.background = pureHueHex;
-    hueKnob.style.left = `${(hue / 360) * 100}%`;
-    hueKnob.style.background = pureHueHex;
-
-    const chosenHex = hsvToHex(hue, sat, val);
-    const cname = getColorNameFromHsv(hue, sat, val);
-    leftSwatch.style.background = chosenHex;
-    thumbRing.style.left = `${sat * 100}%`;
-    thumbRing.style.top = `${(1 - val) * 100}%`;
-    colorNameBadge.textContent = cname;
-    selectedNameText.textContent = cname;
-    return chosenHex;
-  }
-
-  function updateShadeFromPointer(clientX, clientY) {
-    const rect = shadeArea.getBoundingClientRect();
-    const x = Math.min(Math.max(0, clientX - rect.left), rect.width || 1);
-    const y = Math.min(Math.max(0, clientY - rect.top), rect.height || 1);
-    sat = rect.width ? x / rect.width : 0.85;
-    val = rect.height ? 1 - y / rect.height : 0.85;
-    const hex = syncColorUI();
-    if (typeof onChooseColor === "function") onChooseColor(hex, false);
-  }
-
-  function updateHueFromPointer(clientX) {
-    const rect = hueTrackWrap.getBoundingClientRect();
-    const x = Math.min(Math.max(0, clientX - rect.left), rect.width || 1);
-    hue = rect.width ? (x / rect.width) * 360 : 0;
-    const hex = syncColorUI();
-    if (typeof onChooseColor === "function") onChooseColor(hex, false);
-  }
-
-  let draggingShade = false;
-  shadeArea.addEventListener("pointerdown", (e) => {
-    draggingShade = true;
-    shadeArea.setPointerCapture(e.pointerId);
-    updateShadeFromPointer(e.clientX, e.clientY);
-  });
-  shadeArea.addEventListener("pointermove", (e) => {
-    if (draggingShade) updateShadeFromPointer(e.clientX, e.clientY);
-  });
-  shadeArea.addEventListener("pointerup", () => {
-    draggingShade = false;
-  });
-
-  let draggingHue = false;
-  hueTrackWrap.addEventListener("pointerdown", (e) => {
-    draggingHue = true;
-    hueTrackWrap.setPointerCapture(e.pointerId);
-    updateHueFromPointer(e.clientX);
-  });
-  hueTrackWrap.addEventListener("pointermove", (e) => {
-    if (draggingHue) updateHueFromPointer(e.clientX);
-  });
-  hueTrackWrap.addEventListener("pointerup", () => {
-    draggingHue = false;
-  });
-
-  applyBtn.onclick = () => {
-    const finalHex = syncColorUI();
-    if (typeof onChooseColor === "function") onChooseColor(finalHex, true);
-    modal.remove();
-  };
-
-  if (applyAllBtn) {
-    applyAllBtn.onclick = () => {
-      const finalHex = syncColorUI();
-      options.onApplyAll(finalHex);
-      modal.remove();
-    };
-  }
-
-  bindSoftToAccentButton(applyBtn);
-  if (applyAllBtn) bindSoftToAccentButton(applyAllBtn);
-
-  sliderWrap.appendChild(hueTrackWrap);
-  btnGroup.appendChild(applyBtn);
-  if (applyAllBtn) btnGroup.appendChild(applyAllBtn);
-  footer.appendChild(selectedNameText);
-  footer.appendChild(btnGroup);
-  sliderWrap.appendChild(footer);
-
-  card.appendChild(header);
-  card.appendChild(body);
-  card.appendChild(sliderWrap);
-  modal.appendChild(card);
-  document.body.appendChild(modal);
-
-  syncColorUI();
-}
-
-function openCustomColourPickerModal() {
-  const data = getWorkingStoreData();
-  const previousColor = data.themeColor || getEditorFixedColor();
-  openStandaloneColorPicker(
-    previousColor,
-    (hex, isFinal) => {
-      applyDraftThemeColor(hex);
-      if (isFinal) attachOwnerStoreEditHandlers();
-    },
-    (restoreHex) => {
-      applyDraftThemeColor(restoreHex);
-    }
-  );
-}
-
-// ==================== KNOB-ONLY SLIDER ====================
-function createBlueKnobSlider(min, max, step, initialVal, onValueChange) {
-  const minNum = Number(min);
-  const maxNum = Number(max);
-  const stepNum = Number(step) || 1;
-  const knobColor = getEditorFixedColor();
-  const knobSize = 26;
-
-  const container = document.createElement("div");
-  container.style.cssText =
-    `position:relative;width:100%;height:${knobSize + 8}px;display:flex;align-items:center;user-select:none;-webkit-user-select:none;`;
-
-  const trackLine = document.createElement("div");
-  trackLine.style.cssText =
-    "position:relative;width:100%;height:7px;border-radius:999px;background:#e2e8f0;overflow:hidden;pointer-events:none;";
-
-  const activeFill = document.createElement("div");
-  activeFill.style.cssText =
-    `position:absolute;left:0;top:0;bottom:0;width:0%;background:${knobColor};border-radius:999px;`;
-  trackLine.appendChild(activeFill);
-
-  const knob = document.createElement("button");
-  knob.type = "button";
-  knob.setAttribute("aria-label", "Adjust slider");
-  knob.style.cssText =
-    `position:absolute;top:50%;left:0%;width:${knobSize}px;height:${knobSize}px;border-radius:50%;background:${knobColor};border:3px solid #ffffff;box-shadow:0 2px 7px rgba(15,23,42,0.28);transform:translate(-50%,-50%);cursor:grab;touch-action:none;padding:0;z-index:2;`;
-
-  let currentVal = Number(initialVal);
-
-  function snapAndClamp(val) {
-    const raw = Number(val);
-    if (!Number.isFinite(raw)) return minNum;
-    const steps = Math.round((raw - minNum) / stepNum);
-    const snapped = minNum + steps * stepNum;
-    const clamped = Math.max(minNum, Math.min(maxNum, snapped));
-    return stepNum < 1 ? Number(clamped.toFixed(2)) : Math.round(clamped);
-  }
-
-  function renderKnobPosition(val) {
-    currentVal = snapAndClamp(val);
-    const span = maxNum - minNum;
-    const pct = span > 0 ? ((currentVal - minNum) / span) * 100 : 0;
-    const safePct = Math.max(0, Math.min(100, pct));
-    activeFill.style.width = `${safePct}%`;
-    knob.style.left = `${safePct}%`;
-  }
-
-  let isDraggingKnob = false;
-
-  const updateFromClientX = (clientX) => {
-    const rect = container.getBoundingClientRect();
-    const usableWidth = Math.max(1, rect.width - knobSize);
-    const relX = clientX - rect.left - knobSize / 2;
-    const ratio = Math.max(0, Math.min(1, relX / usableWidth));
-    const nextVal = snapAndClamp(minNum + ratio * (maxNum - minNum));
-    if (nextVal !== currentVal) {
-      renderKnobPosition(nextVal);
-      if (typeof onValueChange === "function") {
-        onValueChange(currentVal);
-      }
-    }
-  };
-
-  knob.addEventListener("pointerdown", (e) => {
-    e.stopPropagation();
-    isDraggingKnob = true;
-    knob.style.cursor = "grabbing";
-    try {
-      knob.setPointerCapture(e.pointerId);
-    } catch (err) {}
-    updateFromClientX(e.clientX);
-    e.preventDefault();
-  });
-
-  knob.addEventListener("pointermove", (e) => {
-    if (!isDraggingKnob) return;
-    e.stopPropagation();
-    updateFromClientX(e.clientX);
-    e.preventDefault();
-  });
-
-  const stopKnobDrag = (e) => {
-    if (!isDraggingKnob) return;
-    isDraggingKnob = false;
-    knob.style.cursor = "grab";
-    if (e && typeof e.pointerId === "number") {
-      try {
-        knob.releasePointerCapture(e.pointerId);
-      } catch (err) {}
-    }
-  };
-
-  knob.addEventListener("pointerup", stopKnobDrag);
-  knob.addEventListener("pointercancel", stopKnobDrag);
-
-  container.appendChild(trackLine);
-  container.appendChild(knob);
-  renderKnobPosition(initialVal);
-
-  return {
-    element: container,
-    setValue: (v) => renderKnobPosition(v),
-    getValue: () => currentVal
-  };
-}
-
-function makeLabeledSlider(labelText, min, max, step, initialVal, unitSuffix, accentHex, onChange) {
-  const wrap = document.createElement("div");
-  wrap.style.cssText = "display:flex;flex-direction:column;gap:6px;";
-
-  const top = document.createElement("div");
-  top.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
-
-  const lbl = document.createElement("span");
-  lbl.textContent = labelText;
-  lbl.style.cssText = "font-size:0.84rem;font-weight:700;color:#334155;";
-
-  const valBadge = document.createElement("span");
-  valBadge.textContent = `${initialVal}${unitSuffix}`;
-  valBadge.style.cssText = `font-size:0.84rem;font-weight:700;color:${SOFT_POPUP_BTN_TEXT};`;
-
-  const knobSlider = createBlueKnobSlider(min, max, step, initialVal, (num) => {
-    valBadge.textContent = `${num}${unitSuffix}`;
-    onChange(num);
-  });
-
-  top.appendChild(lbl);
-  top.appendChild(valBadge);
-  wrap.appendChild(top);
-  wrap.appendChild(knobSlider.element);
-
-  wrap.setSliderValue = (num) => {
-    knobSlider.setValue(num);
-    valBadge.textContent = `${knobSlider.getValue()}${unitSuffix}`;
-  };
-
-  return wrap;
-}
-
-function lockBackgroundScrollOnBottomSheet(modalEl, cardEl) {
-  if (!modalEl || !cardEl) return;
-
-  cardEl.addEventListener("touchmove", (e) => {
-    e.stopPropagation();
-  }, { passive: true });
-
-  cardEl.addEventListener("wheel", (e) => {
-    e.stopPropagation();
-  }, { passive: true });
-
-  let backdropTouchY = null;
-  modalEl.addEventListener("touchstart", (e) => {
-    if (cardEl.contains(e.target)) {
-      backdropTouchY = null;
-      return;
-    }
-    if (e.touches && e.touches.length === 1) {
-      backdropTouchY = e.touches[0].clientY;
-    }
-  }, { passive: true });
-
-  modalEl.addEventListener("touchmove", (e) => {
-    if (cardEl.contains(e.target) || backdropTouchY === null) return;
-    if (e.touches && e.touches.length === 1) {
-      const curY = e.touches[0].clientY;
-      const dy = backdropTouchY - curY;
-      backdropTouchY = curY;
-      window.scrollBy(0, dy);
-      e.preventDefault();
-    }
-  }, { passive: false });
-
-  modalEl.addEventListener("touchend", () => {
-    backdropTouchY = null;
-  }, { passive: true });
-
-  modalEl.addEventListener("wheel", (e) => {
-    if (cardEl.contains(e.target)) return;
-    window.scrollBy(0, e.deltaY);
-    e.preventDefault();
-  }, { passive: false });
-}
-
-// ==================== UNIFIED COVER MANAGER PANEL ====================
-const INITIAL_OWNER_COVER_HEIGHT = (() => {
-  const wrap = document.querySelector(".cover-wrapper");
-  const measured = wrap ? Math.round(wrap.getBoundingClientRect().height) : 0;
-  return measured >= 110 && measured <= 380 ? measured : 170;
-})();
-
-function openCoverManagerModal() {
-  removeCoverManagerModalIfExists();
-  const data = getWorkingStoreData();
-  const coverWrap = document.querySelector(".cover-wrapper");
-  const fileInput = ensureOwnerInlineFileInput();
-  const accentHex = getEditorFixedColor();
-
-  const ownerDefaultCoverH = INITIAL_OWNER_COVER_HEIGHT;
-  const savedCoverHeight = data.coverHeight ?? null;
-  let draftH = Number.isFinite(Number(savedCoverHeight)) && Number(savedCoverHeight) > 0
-    ? clampNum(savedCoverHeight, 110, 380, ownerDefaultCoverH)
-    : ownerDefaultCoverH;
-
-  const setVisualCoverHeight = (hVal) => {
-    if (!coverWrap) return;
-    const ch = clampNum(hVal, 110, 380, ownerDefaultCoverH);
-    coverWrap.style.setProperty("height", `${ch}px`, "important");
-    coverWrap.style.setProperty("min-height", `${ch}px`, "important");
-    coverWrap.style.setProperty("max-height", `${ch}px`, "important");
-    if (typeof applyTitlePositionStyle === "function") {
-      applyTitlePositionStyle();
-    }
-  };
-
-  const modal = document.createElement("div");
-  modal.id = "ownerCoverManagerModal";
-  modal.style.cssText =
-    "position:fixed;inset:0;z-index:145;background:transparent;display:flex;align-items:flex-end;justify-content:center;padding:0;pointer-events:auto;touch-action:none;";
-
-  const card = document.createElement("div");
-  card.style.cssText =
-    "width:100%;max-width:480px;max-height:52vh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:#ffffff;border-top:2px solid #e2e8f0;border-radius:16px 16px 0 0;padding:12px 16px 18px;box-shadow:0 -10px 28px rgba(15,23,42,0.18);display:flex;flex-direction:column;gap:12px;color:#111827;pointer-events:auto;";
-
-  lockBackgroundScrollOnBottomSheet(modal, card);
-
-  const header = document.createElement("div");
-  header.style.cssText =
-    "display:flex;justify-content:space-between;align-items:center;padding-bottom:8px;border-bottom:1px solid #e2e8f0;";
-
-  const title = document.createElement("span");
-  title.textContent = "Cover Settings";
-  title.style.cssText = "font-size:0.96rem;font-weight:800;color:#111827;";
-
-  const closeBtn = document.createElement("button");
-  closeBtn.type = "button";
-  closeBtn.textContent = "X";
-  closeBtn.style.cssText =
-    "border:none;background:#f8fafc;border-radius:8px;min-width:32px;min-height:32px;font-weight:700;color:#334155;cursor:pointer;";
-  closeBtn.onclick = () => {
-    data.coverHeight = savedCoverHeight;
-    setVisualCoverHeight(savedCoverHeight ?? ownerDefaultCoverH);
-    modal.remove();
-  };
-
-  header.appendChild(title);
-  header.appendChild(closeBtn);
-
-  const hSlider = makeLabeledSlider("Cover Height", 110, 380, 2, draftH, "px", accentHex, (val) => {
-    draftH = val;
-    setVisualCoverHeight(val);
-  });
-
-  const slidesBox = document.createElement("div");
-  slidesBox.style.cssText =
-    "border:1px solid #e2e8f0;background:#f8fafc;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;";
-
-  const slidesTop = document.createElement("div");
-  slidesTop.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
-
-  const slidesLbl = document.createElement("span");
-  slidesLbl.textContent = "Cover Slides";
-  slidesLbl.style.cssText = "font-size:0.84rem;font-weight:800;color:#111827;";
-
-  const addSlideBtn = document.createElement("button");
-  addSlideBtn.type = "button";
-  addSlideBtn.textContent = "+ Add Slide";
-  addSlideBtn.style.cssText =
-    "padding:5px 10px;border-radius:8px;font-size:0.76rem;font-weight:700;cursor:pointer;";
-  addSlideBtn.onclick = () => {
-    addCoverInEditMode();
-    openCoverManagerModal();
-  };
-  bindSoftToAccentButton(addSlideBtn);
-
-  slidesTop.appendChild(slidesLbl);
-  slidesTop.appendChild(addSlideBtn);
-  slidesBox.appendChild(slidesTop);
-
-  const slots = Array.isArray(data.coverSlots) && data.coverSlots.length > 0 ? data.coverSlots : [""];
-  slots.forEach((src, idx) => {
-    const row = document.createElement("div");
-    row.style.cssText =
-      "display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;";
-
-    const sName = document.createElement("span");
-    sName.textContent = src ? `Slide ${idx + 1} (Photo Set)` : `Slide ${idx + 1} (Empty)`;
-    sName.style.cssText = "font-size:0.8rem;font-weight:700;color:#334155;";
-
-    const rowBtns = document.createElement("div");
-    rowBtns.style.cssText = "display:flex;gap:6px;";
-
-    const uploadBtn = document.createElement("button");
-    uploadBtn.type = "button";
-    uploadBtn.textContent = "Upload Photo";
-    uploadBtn.style.cssText =
-      "padding:4px 9px;border-radius:6px;font-size:0.74rem;font-weight:700;cursor:pointer;";
-    uploadBtn.onclick = () => {
-      pendingOwnerEditSlot = { type: "cover", slotIdx: idx, reopenCoverModal: true };
-      fileInput.value = "";
-      fileInput.click();
-    };
-    bindSoftToAccentButton(uploadBtn);
-
-    const delBtn = document.createElement("button");
-    delBtn.type = "button";
-    delBtn.textContent = "Remove";
-    delBtn.style.cssText =
-      "padding:4px 8px;border:1px solid #fecaca;border-radius:6px;background:#fff5f5;color:#b91c1c;font-size:0.74rem;font-weight:700;cursor:pointer;";
-    delBtn.onclick = () => {
-      removeCoverSlotAt(idx);
-      openCoverManagerModal();
-    };
-
-    rowBtns.appendChild(uploadBtn);
-    rowBtns.appendChild(delBtn);
-    row.appendChild(sName);
-    row.appendChild(rowBtns);
-    slidesBox.appendChild(row);
-  });
-
-  const footer = document.createElement("div");
-  footer.style.cssText = "display:flex;gap:8px;margin-top:2px;";
-
-  const resetBtn = document.createElement("button");
-  resetBtn.type = "button";
-  resetBtn.textContent = "Reset Height";
-  resetBtn.style.cssText =
-    "min-height:38px;padding:7px 12px;border-radius:8px;font-size:0.82rem;font-weight:700;cursor:pointer;";
-  resetBtn.onclick = () => {
-    draftH = ownerDefaultCoverH;
-    data.coverHeight = null;
-    if (typeof hSlider.setSliderValue === "function") {
-      hSlider.setSliderValue(ownerDefaultCoverH);
-    }
-    setVisualCoverHeight(ownerDefaultCoverH);
-  };
-  bindSoftToAccentButton(resetBtn);
-
-  const applyBtn = document.createElement("button");
-  applyBtn.type = "button";
-  applyBtn.textContent = "Apply";
-  applyBtn.style.cssText =
-    "flex:1;min-height:38px;padding:7px 14px;border-radius:8px;font-size:0.84rem;font-weight:700;cursor:pointer;";
-  applyBtn.onclick = () => {
-    data.coverHeight = draftH;
-    setVisualCoverHeight(draftH);
-    modal.remove();
-  };
-  bindSoftToAccentButton(applyBtn);
-
-  footer.appendChild(resetBtn);
-  footer.appendChild(applyBtn);
-
-  card.appendChild(header);
-  card.appendChild(hSlider);
-  card.appendChild(slidesBox);
-  card.appendChild(footer);
-  modal.appendChild(card);
-  document.body.appendChild(modal);
-}
-
-// ==================== STRIP STYLE POP-UP ====================
-function getShapeSizeForSec(sec, shapeKey) {
-  const map = sec && sec.barShapeSizes && typeof sec.barShapeSizes === "object" ? sec.barShapeSizes : {};
-  const defaults = { default: 16, square: 16, round: 20, triangle: 18 };
-  const raw = map[shapeKey] ?? (shapeKey === (sec && sec.barShape) ? sec.barShapeSize : null) ?? defaults[shapeKey] ?? 16;
-  return Math.max(8, Math.min(36, Math.round(Number(raw) || 16)));
-}
-
-function getStripSizePctForSec(sec) {
-  const raw = sec && Number.isFinite(Number(sec.barSize)) ? Number(sec.barSize) : 100;
-  return Math.max(75, Math.min(125, Math.round(raw)));
-}
-
-function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
-  if (!sec) return;
-  const shape = sec.barShape || "default";
-  const sz = getShapeSizeForSec(sec, shape);
-  const stripPct = getStripSizePctForSec(sec);
-  const scaleRatio = stripPct / 100;
-
-  const secEl = document.querySelector(`#sectionsContainer .row-section[data-section-index="${sIdx}"]`);
-  const targetStrip = (secEl && secEl.querySelector(".strip-bar")) || stripEl;
-
-  if (targetStrip) {
-    if (typeof applyStripBarStyle === "function") {
-      applyStripBarStyle(targetStrip, sec);
-    }
-
-    targetStrip.style.setProperty("--strip-shape-size", `${sz}px`);
-    targetStrip.style.setProperty("--strip-size-pct", `${stripPct}%`);
-    targetStrip.dataset.stripShape = shape;
-
-    targetStrip.style.transformOrigin = "center center";
-    targetStrip.style.transform = scaleRatio === 1 ? "" : `scale(${scaleRatio})`;
-
-    if (shape === "square") {
-      // Left & Right inward square step/notch (top & bottom stay full-width flat)
-      const normalBorder = Math.max(2, Math.min(4, Math.round(sz / 8)));
-      const sideCut = Math.max(8, Math.min(32, Math.round(sz * 0.9)));
-      const halfCut = Math.max(4, Math.round(sideCut * 0.5));
-      targetStrip.style.borderRadius = "0px";
-      targetStrip.style.border = `${normalBorder}px solid rgba(15,23,42,0.35)`;
-      targetStrip.style.boxShadow = `inset 0 0 0 ${normalBorder}px rgba(255,255,255,0.45)`;
-      targetStrip.style.clipPath = `polygon(0% 0%, 100% 0%, 100% calc(50% - ${halfCut}px), calc(100% - ${sideCut}px) calc(50% - ${halfCut}px), calc(100% - ${sideCut}px) calc(50% + ${halfCut}px), 100% calc(50% + ${halfCut}px), 100% 100%, 0% 100%, 0% calc(50% + ${halfCut}px), ${sideCut}px calc(50% + ${halfCut}px), ${sideCut}px calc(50% - ${halfCut}px), 0% calc(50% - ${halfCut}px))`;
-    } else if (shape === "round") {
-      targetStrip.style.clipPath = "none";
-      targetStrip.style.boxShadow = "";
-      targetStrip.style.borderRadius = `${Math.max(10, Math.round(sz * 0.9))}px`;
-    } else if (shape === "triangle") {
-      const hReach = Math.max(6, Math.min(44, Math.round(sz * 1.25)));
-      targetStrip.style.borderRadius = "0px";
-      targetStrip.style.boxShadow = "";
-      targetStrip.style.clipPath = `polygon(${hReach}px 0%, calc(100% - ${hReach}px) 0%, 100% 50%, calc(100% - ${hReach}px) 100%, ${hReach}px 100%, 0% 50%)`;
-    } else {
-      targetStrip.style.clipPath = "none";
-      targetStrip.style.boxShadow = "";
-      targetStrip.style.borderRadius = `${Math.max(4, Math.round(sz * 0.35))}px`;
-    }
-  }
-}
-
-function openStripHeightEditorModal(sIdx, stripEl) {
-  removeStripHeightModalIfExists();
-  const data = getWorkingStoreData();
-  const sec = data.sections && data.sections[sIdx];
-  if (!sec) return;
-
-  const accentHex = getEditorFixedColor();
-  const prevBarHeight = Number.isFinite(Number(sec.barHeight)) && Number(sec.barHeight) > 0
-    ? Number(sec.barHeight)
-    : 36;
-  const prevStripSize = getStripSizePctForSec(sec);
-  const prevShape = sec.barShape || "default";
-  const prevShapeSizes = {
-    default: getShapeSizeForSec(sec, "default"),
-    square: getShapeSizeForSec(sec, "square"),
-    round: getShapeSizeForSec(sec, "round"),
-    triangle: getShapeSizeForSec(sec, "triangle")
-  };
-  const prevTopCol = sec.barGradTop || "";
-  const prevBotCol = sec.barGradBottom || "";
-  const prevSingleCol = sec.barBgColor || "";
-  const prevSpacing = sec.barSpacing ? { ...sec.barSpacing } : null;
-
-  let draftHeight = prevBarHeight;
-  let draftStripSize = prevStripSize;
-  let draftShape = prevShape;
-  const draftShapeSizes = { ...prevShapeSizes };
-  let draftSingleCol = prevSingleCol || "#f1f5f9";
-  let draftTopCol = prevTopCol || prevSingleCol || "#0f766e";
-  let draftBotCol = prevBotCol || "#1d4ed8";
-  let useTwoColors = Boolean(prevTopCol && prevBotCol);
-  const spObj = {
-    top: prevSpacing && Number.isFinite(Number(prevSpacing.top)) ? Number(prevSpacing.top) : 6,
-    bottom: prevSpacing && Number.isFinite(Number(prevSpacing.bottom)) ? Number(prevSpacing.bottom) : 6,
-    left: prevSpacing && Number.isFinite(Number(prevSpacing.left)) ? Number(prevSpacing.left) : 12,
-    right: prevSpacing && Number.isFinite(Number(prevSpacing.right)) ? Number(prevSpacing.right) : 12
-  };
-
-  const modal = document.createElement("div");
-  modal.id = "ownerStripHeightEditorModal";
-  modal.style.cssText =
-    "position:fixed;inset:0;z-index:145;background:transparent;display:flex;align-items:flex-end;justify-content:center;padding:0;pointer-events:auto;touch-action:none;";
-
-  const card = document.createElement("div");
-  card.style.cssText =
-    "width:100%;max-width:480px;height:48vh;max-height:50vh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:#ffffff;border-top:2px solid #e2e8f0;border-radius:16px 16px 0 0;padding:10px 14px 18px;box-shadow:0 -10px 28px rgba(15,23,42,0.18);display:flex;flex-direction:column;gap:10px;color:#111827;pointer-events:auto;";
-
-  lockBackgroundScrollOnBottomSheet(modal, card);
-
-  const header = document.createElement("div");
-  header.style.cssText =
-    "position:sticky;top:-10px;z-index:5;background:#ffffff;display:flex;justify-content:space-between;align-items:center;padding:6px 0 8px;border-bottom:1px solid #e2e8f0;";
-
-  const title = document.createElement("span");
-  title.textContent = `Row ${sIdx + 1} Strip Settings`;
-  title.style.cssText = "font-size:0.96rem;font-weight:800;color:#111827;";
-
-  const closeBtn = document.createElement("button");
-  closeBtn.type = "button";
-  closeBtn.textContent = "X";
-  closeBtn.style.cssText =
-    "border:none;background:#f8fafc;border-radius:8px;min-width:32px;min-height:32px;font-weight:700;color:#334155;cursor:pointer;";
-
-  const syncLiveStrip = () => {
-    sec.barHeight = draftHeight;
-    sec.barSize = draftStripSize;
-    sec.barShape = draftShape;
-    sec.barShapeSizes = { ...draftShapeSizes };
-    sec.barShapeSize = draftShapeSizes[draftShape] ?? 16;
-    sec.barSpacing = { ...spObj };
-    sec.barBgColor = draftSingleCol;
-    if (useTwoColors) {
-      sec.barGradTop = draftTopCol;
-      sec.barGradBottom = draftBotCol;
-    } else {
-      sec.barGradTop = "";
-      sec.barGradBottom = "";
-    }
-    applyLiveStripOnlyPreview(sIdx, stripEl, sec);
-  };
-
-  closeBtn.onclick = () => {
-    sec.barHeight = prevBarHeight;
-    sec.barSize = prevStripSize;
-    sec.barShape = prevShape;
-    sec.barShapeSizes = { ...prevShapeSizes };
-    sec.barShapeSize = prevShapeSizes[prevShape] ?? 16;
-    sec.barBgColor = prevSingleCol;
-    sec.barGradTop = prevTopCol;
-    sec.barGradBottom = prevBotCol;
-    sec.barSpacing = prevSpacing;
-    modal.remove();
-    renderSections();
-    attachOwnerStoreEditHandlers();
-  };
-
-  header.appendChild(title);
-  header.appendChild(closeBtn);
-
-  const singleColRow = document.createElement("div");
-  singleColRow.style.cssText =
-    "display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;";
-
-  const singleColLbl = document.createElement("span");
-  singleColLbl.textContent = "Strip Background Color";
-  singleColLbl.style.cssText = "font-size:0.82rem;font-weight:700;color:#334155;";
-
-  const singleColBtn = document.createElement("button");
-  singleColBtn.type = "button";
-  singleColBtn.textContent = "Pick Color";
-  singleColBtn.style.cssText =
-    "min-height:32px;padding:4px 10px;border-radius:8px;font-size:0.76rem;font-weight:700;cursor:pointer;";
-  singleColBtn.onclick = () => {
-    openStandaloneColorPicker(draftSingleCol, (hex) => {
-      draftSingleCol = hex;
-      useTwoColors = false;
-      twoColChk.checked = false;
-      syncLiveStrip();
-    });
-  };
-  bindSoftToAccentButton(singleColBtn);
-
-  singleColRow.appendChild(singleColLbl);
-  singleColRow.appendChild(singleColBtn);
-
-  const stripSizeSlider = makeLabeledSlider("Strip Size", 75, 125, 1, draftStripSize, "%", accentHex, (val) => {
-    draftStripSize = val;
-    syncLiveStrip();
-  });
-
-  const heightSlider = makeLabeledSlider("Strip Height", 24, 76, 1, draftHeight, "px", accentHex, (val) => {
-    draftHeight = val;
-    syncLiveStrip();
-  });
-
-  const sTop = makeLabeledSlider("Top Space", 0, 28, 1, spObj.top, "px", accentHex, (val) => {
-    spObj.top = val;
-    syncLiveStrip();
-  });
-  const sBot = makeLabeledSlider("Bottom Space", 0, 28, 1, spObj.bottom, "px", accentHex, (val) => {
-    spObj.bottom = val;
-    syncLiveStrip();
-  });
-  const sLeft = makeLabeledSlider("Left Space", 0, 32, 1, spObj.left, "px", accentHex, (val) => {
-    spObj.left = val;
-    syncLiveStrip();
-  });
-  const sRight = makeLabeledSlider("Right Space", 0, 32, 1, spObj.right, "px", accentHex, (val) => {
-    spObj.right = val;
-    syncLiveStrip();
-  });
-
-  const shapeLabel = document.createElement("span");
-  shapeLabel.textContent = "Strip Edge Shape";
-  shapeLabel.style.cssText = "font-size:0.82rem;font-weight:700;color:#334155;";
-
-  const shapeGrid = document.createElement("div");
-  shapeGrid.style.cssText =
-    "display:grid;grid-template-columns:repeat(2,1fr);gap:8px;background:none;border:none;padding:0;";
-
-  const shapes = [
-    { id: "default", label: "Default", mode: "clean" },
-    { id: "square", label: "Square", mode: "leftRightSquare" },
-    { id: "round", label: "( Round )", mode: "round" },
-    { id: "triangle", label: "< Triangle >", mode: "clean" }
-  ];
-
-  const shapeButtons = [];
-  let shapeSizeSlider = null;
-
-  const syncShapeButtons = () => {
-    shapeButtons.forEach(({ btn, sh }) => {
-      const selected = sh.id === draftShape;
-      btn.style.background = "none";
-      btn.style.backgroundColor = "transparent";
-      btn.style.border = "none";
-      btn.style.outline = "none";
-      btn.style.boxShadow = "none";
-      btn.style.color = selected ? accentHex : "#334155";
-      btn.style.fontWeight = selected ? "900" : "700";
-    });
-  };
-
-  shapes.forEach((sh) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.style.cssText =
-      "min-height:34px;padding:4px 8px;font-size:0.8rem;cursor:pointer;background:none;background-color:transparent;border:none;outline:none;box-shadow:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;";
-    if (sh.mode === "leftRightSquare") {
-      b.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:7px;height:14px;border-top:2px solid currentColor;border-right:2px solid currentColor;border-bottom:2px solid currentColor;"></span><span>${sh.label}</span><span style="display:inline-block;width:7px;height:14px;border-top:2px solid currentColor;border-left:2px solid currentColor;border-bottom:2px solid currentColor;"></span></span>`;
-    } else {
-      b.textContent = sh.label;
-    }
-    b.onclick = () => {
-      draftShape = sh.id;
-      const curSz = draftShapeSizes[draftShape] ?? 16;
-      if (shapeSizeSlider && typeof shapeSizeSlider.setSliderValue === "function") {
-        shapeSizeSlider.setSliderValue(curSz);
-      }
-      syncShapeButtons();
-      syncLiveStrip();
-    };
-    shapeButtons.push({ btn: b, sh });
-    shapeGrid.appendChild(b);
-  });
-
-  shapeSizeSlider = makeLabeledSlider(
-    "Shape Size",
-    8,
-    36,
-    1,
-    draftShapeSizes[draftShape] ?? 16,
-    "px",
-    accentHex,
-    (val) => {
-      draftShapeSizes[draftShape] = val;
-      syncShapeButtons();
-      syncLiveStrip();
-    }
-  );
-
-  syncShapeButtons();
-  syncLiveStrip();
-
-  const twoColBox = document.createElement("div");
-  twoColBox.style.cssText =
-    "border:1px solid #e2e8f0;background:#f8fafc;border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:8px;";
-
-  const twoColHead = document.createElement("label");
-  twoColHead.style.cssText =
-    "display:flex;align-items:center;gap:6px;font-size:0.82rem;font-weight:700;color:#111827;cursor:pointer;";
-
-  const twoColChk = document.createElement("input");
-  twoColChk.type = "checkbox";
-  twoColChk.checked = useTwoColors;
-  twoColChk.style.cssText = "width:18px;height:18px;cursor:pointer;";
-  twoColChk.onchange = () => {
-    useTwoColors = twoColChk.checked;
-    syncLiveStrip();
-  };
-
-  const twoColTxt = document.createElement("span");
-  twoColTxt.textContent = "Two-Color Gradient (Top + Bottom)";
-
-  twoColHead.appendChild(twoColChk);
-  twoColHead.appendChild(twoColTxt);
-
-  const pickersRow = document.createElement("div");
-  pickersRow.style.cssText = "display:flex;gap:8px;";
-
-  const topColBtn = document.createElement("button");
-  topColBtn.type = "button";
-  topColBtn.textContent = "Top Color";
-  topColBtn.style.cssText =
-    "flex:1;min-height:34px;padding:4px 8px;border-radius:8px;font-size:0.78rem;font-weight:700;cursor:pointer;";
-  topColBtn.onclick = () => {
-    openStandaloneColorPicker(draftTopCol, (hex) => {
-      draftTopCol = hex;
-      useTwoColors = true;
-      twoColChk.checked = true;
-      syncLiveStrip();
-    });
-  };
-  bindSoftToAccentButton(topColBtn);
-
-  const botColBtn = document.createElement("button");
-  botColBtn.type = "button";
-  botColBtn.textContent = "Bottom Color";
-  botColBtn.style.cssText =
-    "flex:1;min-height:34px;padding:4px 8px;border-radius:8px;font-size:0.78rem;font-weight:700;cursor:pointer;";
-  botColBtn.onclick = () => {
-    openStandaloneColorPicker(draftBotCol, (hex) => {
-      draftBotCol = hex;
-      useTwoColors = true;
-      twoColChk.checked = true;
-      syncLiveStrip();
-    });
-  };
-  bindSoftToAccentButton(botColBtn);
-
-  pickersRow.appendChild(topColBtn);
-  pickersRow.appendChild(botColBtn);
-  twoColBox.appendChild(twoColHead);
-  twoColBox.appendChild(pickersRow);
-
-  const footer = document.createElement("div");
-  footer.style.cssText = "display:flex;gap:8px;margin-top:4px;flex-wrap:wrap;";
-
-  const applyBtn = document.createElement("button");
-  applyBtn.type = "button";
-  applyBtn.textContent = "Apply";
-  applyBtn.style.cssText =
-    "flex:1;min-height:38px;padding:7px 12px;border-radius:10px;font-weight:700;cursor:pointer;";
-  applyBtn.onclick = () => {
-    syncLiveStrip();
-    modal.remove();
-    renderSections();
-    attachOwnerStoreEditHandlers();
-  };
-  bindSoftToAccentButton(applyBtn);
-
-  const applyAllBtn = document.createElement("button");
-  applyAllBtn.type = "button";
-  applyAllBtn.textContent = "Apply to All";
-  applyAllBtn.style.cssText =
-    "flex:1;min-height:38px;padding:7px 12px;border-radius:10px;font-weight:700;cursor:pointer;";
-  applyAllBtn.onclick = () => {
-    syncLiveStrip();
-    (data.sections || []).forEach((s) => {
-      s.barHeight = draftHeight;
-      s.barSize = draftStripSize;
-      s.barShape = draftShape;
-      s.barShapeSizes = { ...draftShapeSizes };
-      s.barShapeSize = draftShapeSizes[draftShape] ?? 16;
-      s.barBgColor = draftSingleCol;
-      s.barSpacing = { ...spObj };
-      s.barGradTop = useTwoColors ? draftTopCol : "";
-      s.barGradBottom = useTwoColors ? draftBotCol : "";
-    });
-    modal.remove();
-    renderSections();
-    attachOwnerStoreEditHandlers();
-  };
-  bindSoftToAccentButton(applyAllBtn);
-
-  footer.appendChild(applyBtn);
-  footer.appendChild(applyAllBtn);
-
-  card.appendChild(header);
-  card.appendChild(singleColRow);
-  card.appendChild(stripSizeSlider);
-  card.appendChild(heightSlider);
-  card.appendChild(sTop);
-  card.appendChild(sBot);
-  card.appendChild(sLeft);
-  card.appendChild(sRight);
-  card.appendChild(shapeLabel);
-  card.appendChild(shapeGrid);
-  card.appendChild(shapeSizeSlider);
-  card.appendChild(twoColBox);
-  card.appendChild(footer);
-  modal.appendChild(card);
-  document.body.appendChild(modal);
-}
-
-// ==================== CUSTOM AD POP-UP ====================
-function openCustomAdEditorModal(sIdx) {
-  removeCustomAdModalIfExists();
-  const data = getWorkingStoreData();
-  const sec = data.sections && data.sections[sIdx];
-  if (!sec) return;
-
-  const existingAd = sec.customAd && typeof sec.customAd === "object" ? sec.customAd : {};
-
-  let draftWidth = existingAd.width || "100%";
-  let draftHeight = existingAd.height || "70px";
-  let draftMoveMode = existingAd.moveMode || "static";
-
-  const modal = document.createElement("div");
-  modal.id = "ownerCustomAdEditorModal";
-  modal.style.cssText =
-    "position:fixed;inset:0;z-index:150;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;padding:12px;";
-
-  const card = document.createElement("div");
-  card.style.cssText =
-    "width:100%;max-width:400px;background:#ffffff;border-radius:14px;padding:14px 16px;box-shadow:0 12px 30px rgba(15,23,42,0.28);display:flex;flex-direction:column;gap:10px;color:#111827;";
-
-  const header = document.createElement("div");
-  header.style.cssText =
-    "display:flex;justify-content:space-between;align-items:center;padding-bottom:8px;border-bottom:1px solid #e2e8f0;";
-
-  const title = document.createElement("span");
-  title.textContent = `Row ${sIdx + 1} Ad Banner`;
-  title.style.cssText = "font-size:0.96rem;font-weight:800;color:#111827;";
-
-  const closeBtn = document.createElement("button");
-  closeBtn.type = "button";
-  closeBtn.textContent = "X";
-  closeBtn.style.cssText =
-    "border:none;background:#f8fafc;border-radius:8px;min-width:32px;min-height:32px;font-weight:700;color:#334155;cursor:pointer;";
-  closeBtn.onclick = () => modal.remove();
-
-  header.appendChild(title);
-  header.appendChild(closeBtn);
-
-  const labelInput = document.createElement("input");
-  labelInput.type = "text";
-  labelInput.value = existingAd.label || "";
-  labelInput.placeholder = "Ad Title (optional)";
-  labelInput.style.cssText =
-    "width:100%;min-height:36px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.88rem;color:#111827;box-sizing:border-box;";
-
-  const codeInput = document.createElement("textarea");
-  codeInput.rows = 4;
-  codeInput.value = existingAd.code || "";
-  codeInput.placeholder = "Paste Google Ad / HTML / Script or Image URL";
-  codeInput.style.cssText =
-    "width:100%;min-height:80px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;color:#111827;box-sizing:border-box;font-family:monospace;";
-
-  const dimRow = document.createElement("div");
-  dimRow.style.cssText = "display:flex;gap:8px;";
-
-  const widthInput = document.createElement("input");
-  widthInput.type = "text";
-  widthInput.value = draftWidth;
-  widthInput.placeholder = "Width (e.g. 100% or 300px)";
-  widthInput.style.cssText =
-    "flex:1;min-height:36px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;color:#111827;box-sizing:border-box;";
-
-  const heightInput = document.createElement("input");
-  heightInput.type = "text";
-  heightInput.value = draftHeight;
-  heightInput.placeholder = "Height (e.g. 70px or 180px)";
-  heightInput.style.cssText =
-    "flex:1;min-height:36px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;color:#111827;box-sizing:border-box;";
-
-  dimRow.appendChild(widthInput);
-  dimRow.appendChild(heightInput);
-
-  const moveRow = document.createElement("div");
-  moveRow.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;";
-
-  const modes = [
-    { id: "static", label: "Fixed" },
-    { id: "marquee", label: "Sliding" },
-    { id: "float", label: "Floating" }
-  ];
-
-  const modeControllers = [];
-  modes.forEach((m) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.textContent = m.label;
-    b.style.cssText = "flex:1;min-height:34px;padding:5px 8px;border-radius:8px;font-size:0.78rem;font-weight:800;cursor:pointer;";
-    const ctrl = bindSoftToAccentButton(b, { isSelected: m.id === draftMoveMode });
-    modeControllers.push(ctrl);
-    b.onclick = () => {
-      draftMoveMode = m.id;
-      modeControllers.forEach((c, idx) => c.setSelected(modes[idx].id === draftMoveMode));
-    };
-    moveRow.appendChild(b);
-  });
-
-  const footer = document.createElement("div");
-  footer.style.cssText = "display:flex;gap:8px;margin-top:4px;flex-wrap:wrap;";
-
-  const clearAdBtn = document.createElement("button");
-  clearAdBtn.type = "button";
-  clearAdBtn.textContent = "Remove Ad";
-  clearAdBtn.style.cssText =
-    "min-height:38px;padding:7px 10px;border:1px solid #fecaca;border-radius:8px;background:#fff5f5;color:#b91c1c;font-size:0.82rem;font-weight:700;cursor:pointer;";
-  clearAdBtn.onclick = () => {
-    sec.customAd = null;
-    modal.remove();
-    renderSections();
-    attachOwnerStoreEditHandlers();
-  };
-
-  const applyBtn = document.createElement("button");
-  applyBtn.type = "button";
-  applyBtn.textContent = "Apply Ad";
-  applyBtn.style.cssText =
-    "flex:1;min-height:38px;padding:7px 12px;border-radius:8px;font-size:0.84rem;font-weight:700;cursor:pointer;";
-  applyBtn.onclick = () => {
-    const cleanCode = codeInput.value.trim();
-    const cleanLbl = labelInput.value.trim();
-    if (!cleanCode && !cleanLbl) {
-      sec.customAd = null;
-    } else {
-      sec.barHidden = true;
-      sec.customAd = {
-        label: cleanLbl || "Ad",
-        code: cleanCode,
-        width: (widthInput.value || "").trim() || "100%",
-        height: (heightInput.value || "").trim() || "70px",
-        moveMode: draftMoveMode
-      };
-    }
-    modal.remove();
-    renderSections();
-    attachOwnerStoreEditHandlers();
-  };
-  bindSoftToAccentButton(applyBtn);
-
-  footer.appendChild(clearAdBtn);
-  footer.appendChild(applyBtn);
-
-  card.appendChild(header);
-  card.appendChild(labelInput);
-  card.appendChild(codeInput);
-  card.appendChild(dimRow);
-  card.appendChild(moveRow);
-  card.appendChild(footer);
-  modal.appendChild(card);
-  document.body.appendChild(modal);
-}
-
-// ==================== BOX SIZE & STYLE PANEL ====================
-const FALLBACK_BOX_SIZES = {
-  miniBox: { width: 92, height: 122, imgHeight: 74, fontSize: 12, bgColor: "#ffffff", priceFontSize: 11, priceColor: "#111827", textBgTransparent: false },
-  productBox: { width: 150, height: 215, imgHeight: 125, fontSize: 14, bgColor: "#ffffff", priceFontSize: 13, priceColor: "#111827", textBgTransparent: false }
 };
 
-function getCurrentBoxSizesForEdit() {
-  const data = getWorkingStoreData();
-  if (typeof normalizeBoxSizes === "function") {
-    data.boxSizes = normalizeBoxSizes(data.boxSizes);
-    return data.boxSizes;
-  }
-  if (!data.boxSizes || typeof data.boxSizes !== "object") {
-    data.boxSizes = JSON.parse(JSON.stringify(FALLBACK_BOX_SIZES));
-  }
-  data.boxSizes.miniBox = { ...FALLBACK_BOX_SIZES.miniBox, ...(data.boxSizes.miniBox || {}) };
-  data.boxSizes.productBox = { ...FALLBACK_BOX_SIZES.productBox, ...(data.boxSizes.productBox || {}) };
-  return data.boxSizes;
-}
-
-function highlightBoxPreview(selector, widthPx, heightPx, accentHex) {
-  document.querySelectorAll(selector).forEach((box) => {
-    box.style.outline = `2px dashed ${accentHex}`;
-    box.style.outlineOffset = "2px";
-    box.dataset.previewSize = `${widthPx}x${heightPx}px`;
-  });
-}
-
-function clearBoxPreviewHighlights() {
-  document.querySelectorAll(".mini-box, .item-box").forEach((box) => {
-    box.style.outline = "";
-    box.style.outlineOffset = "";
-    delete box.dataset.previewSize;
-  });
-}
-
-function applyBoxSizePanelToDom(sizes) {
-  const data = getWorkingStoreData();
-  data.boxSizes = {
-    miniBox: { ...sizes.miniBox },
-    productBox: { ...sizes.productBox }
-  };
-  if (typeof window.applyBoxSizeStyles === "function") {
-    window.applyBoxSizeStyles();
-  }
-}
-
-function resetBoxItemsNameAndPrice(dataObj) {
-  if (!dataObj || !Array.isArray(dataObj.sections)) return;
-  dataObj.sections.forEach((sec) => {
-    if (!sec || !Array.isArray(sec.items)) return;
-    sec.items.forEach((it) => {
-      it.name = "Item";
-      it.price = 0;
-      it.priceText = "0";
-      it.priceFontSize = null;
-      it.priceColor = null;
-      it.nameStyle = null;
-      it.img = "";
-    });
-  });
-}
-
-function openBoxSizePanelModal(targetRowIdx = null) {
-  removeBoxSizePanelIfExists();
-
-  const data = getWorkingStoreData();
-  const accentHex = getEditorFixedColor();
-  const sizes = getCurrentBoxSizesForEdit();
-  const snapshotGlobalSizes = JSON.parse(JSON.stringify(data.boxSizes));
-  const snapshotRowCustomSizes = (data.sections || []).map((s) =>
-    s && s.customBoxSizes ? JSON.parse(JSON.stringify(s.customBoxSizes)) : null
-  );
-  const snapshotSectionsItems = JSON.parse(JSON.stringify((data.sections || []).map((s) => s.items || [])));
-
-  const modal = document.createElement("div");
-  modal.id = "ownerBoxSizePanelModal";
-  modal.style.cssText =
-    "position:fixed;inset:0;z-index:135;background:transparent;display:flex;align-items:flex-end;justify-content:center;padding:0;pointer-events:auto;touch-action:none;";
-
-  const card = document.createElement("div");
-  card.style.cssText =
-    "width:100%;max-width:480px;height:46vh;max-height:48vh;background:#ffffff;border-top:2px solid #e2e8f0;border-radius:16px 16px 0 0;padding:10px 14px 18px;box-shadow:0 -10px 28px rgba(15,23,42,0.18);display:flex;flex-direction:column;gap:10px;color:#111827;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;pointer-events:auto;";
-
-  lockBackgroundScrollOnBottomSheet(modal, card);
-
-  const header = document.createElement("div");
-  header.style.cssText =
-    "position:sticky;top:-10px;z-index:5;background:#ffffff;display:flex;justify-content:space-between;align-items:center;padding:6px 0 8px;border-bottom:1px solid #e2e8f0;";
-
-  const title = document.createElement("span");
-  title.textContent = typeof targetRowIdx === "number" ? `Row ${targetRowIdx + 1} Box Settings` : "Box Settings";
-  title.style.cssText = "font-size:0.94rem;font-weight:800;color:#111827;";
-
-  const closeBtn = document.createElement("button");
-  closeBtn.type = "button";
-  closeBtn.textContent = "X";
-  closeBtn.style.cssText =
-    "border:none;background:#f8fafc;border-radius:8px;min-width:32px;min-height:32px;font-size:0.95rem;font-weight:700;color:#334155;cursor:pointer;";
-
-  const restoreSnapshot = () => {
-    clearBoxPreviewHighlights();
-    data.boxSizes = JSON.parse(JSON.stringify(snapshotGlobalSizes));
-    (data.sections || []).forEach((s, idx) => {
-      if (s) {
-        s.customBoxSizes = snapshotRowCustomSizes[idx] ? JSON.parse(JSON.stringify(snapshotRowCustomSizes[idx])) : null;
-      }
-      if (snapshotSectionsItems[idx]) {
-        s.items = JSON.parse(JSON.stringify(snapshotSectionsItems[idx]));
-      }
-    });
-    if (typeof window.applyBoxSizeStyles === "function") {
-      window.applyBoxSizeStyles();
-    }
-    modal.remove();
-    renderSections();
-    attachOwnerStoreEditHandlers();
-  };
-
-  closeBtn.onclick = restoreSnapshot;
-  header.appendChild(title);
-  header.appendChild(closeBtn);
-
-  function buildBoxSection(sectionLabel, targetObj, selector, limits) {
-    const secWrap = document.createElement("div");
-    secWrap.style.cssText =
-      "border:1px solid #e2e8f0;background:#f8fafc;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;flex-shrink:0;";
-
-    const secHead = document.createElement("div");
-    secHead.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
-
-    const secTitle = document.createElement("span");
-    secTitle.textContent = sectionLabel;
-    secTitle.style.cssText = `font-size:0.86rem;font-weight:800;color:${SOFT_POPUP_BTN_TEXT};`;
-
-    const badge = document.createElement("span");
-    badge.style.cssText = "font-size:0.74rem;font-weight:700;color:#475569;";
-
-    const updateBadge = () => {
-      badge.textContent = `${targetObj.width}x${targetObj.height}px | Price ${targetObj.priceFontSize}px`;
-    };
-    updateBadge();
-
-    secHead.appendChild(secTitle);
-    secHead.appendChild(badge);
-    secWrap.appendChild(secHead);
-
-    const rows = [];
-
-    const addControlRow = (labelTxt, propKey, minV, maxV, stepV) => {
-      const row = document.createElement("div");
-      row.style.cssText = "display:flex;flex-direction:column;gap:3px;";
-
-      const topLine = document.createElement("div");
-      topLine.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
-
-      const lbl = document.createElement("span");
-      lbl.textContent = labelTxt;
-      lbl.style.cssText = "font-size:0.78rem;font-weight:700;color:#334155;";
-
-      const numInput = document.createElement("input");
-      numInput.type = "number";
-      numInput.min = String(minV);
-      numInput.max = String(maxV);
-      numInput.step = String(stepV);
-      numInput.value = String(targetObj[propKey]);
-      numInput.style.cssText =
-        "width:64px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.8rem;font-weight:700;color:#111827;text-align:right;background:#ffffff;";
-
-      const applyValue = (rawVal) => {
-        const parsed = Number(rawVal);
-        if (!Number.isFinite(parsed)) return;
-        const clamped = Math.max(minV, Math.min(maxV, Math.round(parsed)));
-        targetObj[propKey] = clamped;
-        knobSlider.setValue(clamped);
-        numInput.value = String(clamped);
-        updateBadge();
-        applyBoxSizePanelToDom(sizes);
-        highlightBoxPreview(selector, targetObj.width, targetObj.height, accentHex);
-      };
-
-      const knobSlider = createBlueKnobSlider(minV, maxV, stepV, targetObj[propKey], (nextVal) => {
-        applyValue(nextVal);
-      });
-
-      numInput.onchange = () => applyValue(numInput.value);
-
-      topLine.appendChild(lbl);
-      topLine.appendChild(numInput);
-      row.appendChild(topLine);
-      row.appendChild(knobSlider.element);
-      secWrap.appendChild(row);
-
-      rows.push({
-        propKey,
-        sync: () => {
-          knobSlider.setValue(targetObj[propKey]);
-          numInput.value = String(targetObj[propKey]);
-          updateBadge();
-        }
-      });
-    };
-
-    addControlRow("Width", "width", limits.wMin, limits.wMax, 1);
-    addControlRow("Height", "height", limits.hMin, limits.hMax, 1);
-    addControlRow("Image Height", "imgHeight", limits.imgMin, limits.imgMax, 1);
-    addControlRow("Name Size", "fontSize", limits.fontMin, limits.fontMax, 1);
-    addControlRow("Price Size", "priceFontSize", limits.priceMin, limits.priceMax, 1);
-
-    const bgRow = document.createElement("div");
-    bgRow.style.cssText =
-      "display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:4px;border-top:1px dashed #e2e8f0;";
-
-    const bgLbl = document.createElement("span");
-    bgLbl.textContent = `Box Background Color (${sectionLabel})`;
-    bgLbl.style.cssText = "font-size:0.78rem;font-weight:700;color:#334155;";
-
-    const bgColorBtn = document.createElement("button");
-    bgColorBtn.type = "button";
-    bgColorBtn.textContent = "Pick Color";
-    bgColorBtn.style.cssText =
-      "min-height:32px;padding:4px 10px;border-radius:8px;font-size:0.76rem;font-weight:700;cursor:pointer;";
-    bgColorBtn.onclick = () => {
-      openStandaloneColorPicker(targetObj.bgColor || "#ffffff", (hex) => {
-        targetObj.bgColor = hex;
-        targetObj.textBgTransparent = false;
-        noBgChk.checked = false;
-        syncNoBgToggleActive();
-        applyBoxSizePanelToDom(sizes);
-        highlightBoxPreview(selector, targetObj.width, targetObj.height, accentHex);
-      });
-    };
-    bindSoftToAccentButton(bgColorBtn);
-
-    bgRow.appendChild(bgLbl);
-    bgRow.appendChild(bgColorBtn);
-    secWrap.appendChild(bgRow);
-
-    const noBgRow = document.createElement("div");
-    noBgRow.style.cssText =
-      "display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:4px;border-top:1px dashed #e2e8f0;";
-
-    const noBgLabel = document.createElement("label");
-    noBgLabel.style.cssText =
-      "display:flex;align-items:center;gap:6px;font-size:0.78rem;font-weight:700;color:#334155;cursor:pointer;";
-
-    const noBgChk = document.createElement("input");
-    noBgChk.type = "checkbox";
-    noBgChk.checked = Boolean(targetObj.textBgTransparent);
-    noBgChk.style.cssText = "width:18px;height:18px;cursor:pointer;";
-
-    const noBgTxt = document.createElement("span");
-    noBgTxt.textContent = `Transparent Box (No BG) — ${sectionLabel}`;
-
-    const syncNoBgToggleActive = () => {
-      const active = Boolean(noBgChk.checked);
-      noBgRow.style.background = active ? SOFT_POPUP_BTN_BG : "transparent";
-      noBgRow.style.borderRadius = "8px";
-      noBgRow.style.padding = active ? "6px" : "4px 0 0 0";
-      noBgTxt.style.color = active ? SOFT_POPUP_BTN_TEXT : "#334155";
-      noBgTxt.style.fontWeight = active ? "800" : "700";
-    };
-
-    noBgChk.onchange = () => {
-      targetObj.textBgTransparent = Boolean(noBgChk.checked);
-      syncNoBgToggleActive();
-      applyBoxSizePanelToDom(sizes);
-      highlightBoxPreview(selector, targetObj.width, targetObj.height, accentHex);
-    };
-
-    noBgLabel.appendChild(noBgChk);
-    noBgLabel.appendChild(noBgTxt);
-    noBgRow.appendChild(noBgLabel);
-    secWrap.appendChild(noBgRow);
-    syncNoBgToggleActive();
-
-    const priceColorRow = document.createElement("div");
-    priceColorRow.style.cssText =
-      "display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:4px;border-top:1px dashed #e2e8f0;";
-
-    const priceColorLbl = document.createElement("span");
-    priceColorLbl.textContent = `Price Color (${sectionLabel})`;
-    priceColorLbl.style.cssText = "font-size:0.78rem;font-weight:700;color:#334155;";
-
-    const priceColorBtn = document.createElement("button");
-    priceColorBtn.type = "button";
-    priceColorBtn.textContent = "Pick Color";
-    priceColorBtn.style.cssText =
-      "min-height:32px;padding:4px 10px;border-radius:8px;font-size:0.76rem;font-weight:700;cursor:pointer;";
-    priceColorBtn.onclick = () => {
-      openStandaloneColorPicker(targetObj.priceColor || "#111827", (hex) => {
-        targetObj.priceColor = hex;
-        applyBoxSizePanelToDom(sizes);
-        highlightBoxPreview(selector, targetObj.width, targetObj.height, accentHex);
-      });
-    };
-    bindSoftToAccentButton(priceColorBtn);
-
-    priceColorRow.appendChild(priceColorLbl);
-    priceColorRow.appendChild(priceColorBtn);
-    secWrap.appendChild(priceColorRow);
-
-    return {
-      secWrap,
-      syncAll: () => {
-        rows.forEach((r) => r.sync());
-        noBgChk.checked = Boolean(targetObj.textBgTransparent);
-        syncNoBgToggleActive();
-      }
-    };
-  }
-
-  const miniSec = buildBoxSection("Mini Box", sizes.miniBox, ".mini-box", {
-    wMin: 64,
-    wMax: 180,
-    hMin: 90,
-    hMax: 240,
-    imgMin: 44,
-    imgMax: 160,
-    fontMin: 9,
-    fontMax: 26,
-    priceMin: 9,
-    priceMax: 26
-  });
-
-  const prodSec = buildBoxSection("Product Box", sizes.productBox, ".item-box", {
-    wMin: 110,
-    wMax: 320,
-    hMin: 165,
-    hMax: 420,
-    imgMin: 80,
-    imgMax: 260,
-    fontMin: 10,
-    fontMax: 30,
-    priceMin: 10,
-    priceMax: 28
-  });
-
-  const resetBtn = document.createElement("button");
-  resetBtn.type = "button";
-  resetBtn.textContent = "Reset Default";
-  resetBtn.style.cssText =
-    "min-height:40px;padding:8px 10px;border-radius:10px;font-size:0.8rem;font-weight:700;cursor:pointer;flex-shrink:0;";
-  resetBtn.onclick = () => {
-    sizes.miniBox = { ...FALLBACK_BOX_SIZES.miniBox };
-    sizes.productBox = { ...FALLBACK_BOX_SIZES.productBox };
-    (data.sections || []).forEach((s) => {
-      if (s) s.customBoxSizes = null;
-    });
-    miniSec.syncAll();
-    prodSec.syncAll();
-    resetBoxItemsNameAndPrice(data);
-    applyBoxSizePanelToDom(sizes);
-    renderSections();
-    attachOwnerStoreEditHandlers();
-    highlightBoxPreview(".mini-box", sizes.miniBox.width, sizes.miniBox.height, accentHex);
-    highlightBoxPreview(".item-box", sizes.productBox.width, sizes.productBox.height, accentHex);
-  };
-  bindSoftToAccentButton(resetBtn);
-
-  const commitBoxChanges = () => {
-    (data.sections || []).forEach((s) => {
-      if (s) s.customBoxSizes = null;
-    });
-    applyBoxSizePanelToDom(sizes);
-    clearBoxPreviewHighlights();
-    modal.remove();
-    renderSections();
-    attachOwnerStoreEditHandlers();
-  };
-
-  const footer = document.createElement("div");
-  footer.style.cssText = "display:flex;gap:6px;margin-top:2px;flex-shrink:0;flex-wrap:wrap;";
-
-  const applyBtn = document.createElement("button");
-  applyBtn.type = "button";
-  applyBtn.textContent = "Apply";
-  applyBtn.style.cssText =
-    "flex:1;min-height:40px;padding:8px 12px;border-radius:10px;font-size:0.82rem;font-weight:700;cursor:pointer;";
-  applyBtn.onclick = commitBoxChanges;
-  bindSoftToAccentButton(applyBtn);
-
-  footer.appendChild(resetBtn);
-  footer.appendChild(applyBtn);
-
-  card.appendChild(header);
-  if (targetRowIdx === 0) {
-    card.appendChild(miniSec.secWrap);
-    card.appendChild(prodSec.secWrap);
-  } else {
-    card.appendChild(prodSec.secWrap);
-    card.appendChild(miniSec.secWrap);
-  }
-  card.appendChild(footer);
-  modal.appendChild(card);
-  document.body.appendChild(modal);
-}
-
-function makeToggleColorBox(titleText, enabledVal, colorVal, accentHex, onToggle, onColorChange) {
-  const box = document.createElement("div");
-  box.style.cssText =
-    "border:1px solid #e2e8f0;background:#f8fafc;border-radius:12px;padding:11px;display:flex;flex-direction:column;gap:10px;";
-
-  const head = document.createElement("div");
-  head.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;";
-
-  const toggleLabel = document.createElement("label");
-  toggleLabel.style.cssText =
-    "display:flex;align-items:center;gap:8px;min-height:36px;font-size:0.88rem;font-weight:700;color:#111827;cursor:pointer;flex:1;";
-
-  const chk = document.createElement("input");
-  chk.type = "checkbox";
-  chk.checked = Boolean(enabledVal);
-  chk.style.cssText = "width:20px;height:20px;cursor:pointer;flex-shrink:0;";
-
-  const txt = document.createElement("span");
-  txt.textContent = titleText;
-
-  const syncToggleHighlight = () => {
-    const isChecked = Boolean(chk.checked);
-    box.style.borderColor = isChecked ? SOFT_POPUP_BTN_BORDER : "#e2e8f0";
-    box.style.background = isChecked ? SOFT_POPUP_BTN_BG : "#f8fafc";
-    txt.style.color = isChecked ? SOFT_POPUP_BTN_TEXT : "#111827";
-  };
-
-  chk.onchange = () => {
-    syncToggleHighlight();
-    onToggle(chk.checked);
-  };
-
-  toggleLabel.appendChild(chk);
-  toggleLabel.appendChild(txt);
-
-  const colorBtn = document.createElement("button");
-  colorBtn.type = "button";
-  colorBtn.textContent = "Color";
-  colorBtn.style.cssText =
-    "min-height:34px;padding:4px 10px;border-radius:8px;font-size:0.78rem;font-weight:700;cursor:pointer;flex-shrink:0;";
-  colorBtn.onclick = () => {
-    openStandaloneColorPicker(colorVal || "#38bdf8", (hex) => {
-      onColorChange(hex);
-    });
-  };
-  bindSoftToAccentButton(colorBtn);
-
-  head.appendChild(toggleLabel);
-  head.appendChild(colorBtn);
-  box.appendChild(head);
-
-  const extraWrap = document.createElement("div");
-  extraWrap.style.cssText = "display:flex;flex-direction:column;gap:8px;";
-  box.appendChild(extraWrap);
-
-  syncToggleHighlight();
-
-  return { box, extraWrap, chk, colorBtn, syncToggleHighlight };
-}
-
-function getTargetBoxCard(sIdx, itemId) {
-  const secEl = document.querySelector(`#sectionsContainer .row-section[data-section-index="${sIdx}"]`);
-  if (!secEl) return null;
-  const data = getWorkingStoreData();
-  const sec = data.sections && data.sections[sIdx];
-  if (!sec || !Array.isArray(sec.items)) return null;
-  const topRowLimit = Math.min(MAX_TOP_ROW_BOXES, Math.max(0, Number(data.indexBoxLimit ?? MAX_TOP_ROW_BOXES)));
-  const list = sIdx === 0 ? sec.items.slice(0, topRowLimit) : sec.items;
-  const idx = list.findIndex((i) => i.id === itemId);
-  if (idx < 0) return null;
-  const cards = secEl.querySelectorAll(".mini-box:not(.user-photo-only-box), .item-box");
-  return cards[idx] || null;
-}
-
-function getTargetBoxPriceElement(sIdx, itemId) {
-  const card = getTargetBoxCard(sIdx, itemId);
-  return card ? card.querySelector(".mini-box-price, .item-price") : null;
-}
-
-function syncTargetBoxPhotoOnScreen(sIdx, itemId, imgUrl) {
-  const card = getTargetBoxCard(sIdx, itemId);
-  if (!card) return;
-  const data = getWorkingStoreData();
-  const sizes = typeof getEffectiveBoxSizesForSection === "function"
-    ? getEffectiveBoxSizesForSection(data, sIdx)
-    : normalizeBoxSizes(data.boxSizes);
-  const isMini = sIdx === 0;
-  const cfg = isMini ? sizes.miniBox : sizes.productBox;
-  const h = cfg.imgHeight;
-  const radius = cfg.textBgTransparent ? "10px" : "0px";
-  const kind = isMini ? "mini" : "product";
-
-  const existingImg = card.querySelector("img");
-  const existingPh = card.querySelector(`[data-box-placeholder="${kind}"]`);
-
-  if (imgUrl) {
-    if (existingImg) {
-      existingImg.src = imgUrl;
-      existingImg.style.height = `${h}px`;
-      existingImg.style.borderRadius = radius;
-      existingImg.style.display = "block";
-    } else if (existingPh) {
-      const newImg = document.createElement("img");
-      newImg.src = imgUrl;
-      newImg.alt = "Item";
-      newImg.style.cssText = `width:100%;height:${h}px;object-fit:cover;display:block;border-radius:${radius};`;
-      existingPh.replaceWith(newImg);
-    }
-  } else {
-    if (existingImg) {
-      const newPh = document.createElement("div");
-      newPh.setAttribute("data-box-placeholder", kind);
-      newPh.style.cssText = `width:100%;height:${h}px;background:#e5e7eb;border-radius:${radius};`;
-      existingImg.replaceWith(newPh);
-    } else if (existingPh) {
-      existingPh.style.height = `${h}px`;
-      existingPh.style.borderRadius = radius;
-    }
-  }
-}
-
-function openCustomTextStylePopup(config) {
-  const existing = document.getElementById("ownerStoreNameModal");
-  if (existing) existing.remove();
-
-  const data = getWorkingStoreData();
-  const accentHex = getEditorFixedColor();
-
-  const isStore = config.targetType === "store";
-  const isSection = config.targetType === "section";
-  const secObj = isSection || config.targetType === "item" ? data.sections[config.sIdx] : null;
-  const itemObj = config.targetType === "item" ? secObj?.items?.find((i) => i.id === config.itemId) : null;
-  const isItemBox = Boolean(itemObj && typeof config.sIdx === "number");
-
-  let currentText = "";
-  let defaultSize = 14;
-  let minSize = 10;
-  let maxSize = 28;
-  let defaultColor = "#111827";
-  let currentStyleSource = null;
-
-  if (isStore) {
-    currentText = data.storeTitle !== undefined && data.storeTitle !== null ? String(data.storeTitle) : "Store Name";
-    defaultSize = 30;
-    minSize = 16;
-    maxSize = 56;
-    defaultColor = STORE_NAME_COLORS[0];
-    currentStyleSource = data.titleStyle || {
-      fontFamily: data.titleFont,
-      fontStyle: data.titleFontStyle,
-      fontSize: data.titleSize,
-      color: data.titleColor
-    };
-  } else if (isSection && secObj) {
-    currentText = secObj.title !== undefined && secObj.title !== null ? String(secObj.title) : "Name";
-    defaultSize = 16;
-    minSize = 12;
-    maxSize = 30;
-    defaultColor = "#111827";
-    currentStyleSource = secObj.titleStyle;
-  } else if (itemObj) {
-    currentText = itemObj.name !== undefined && itemObj.name !== null ? String(itemObj.name) : "Item";
-    defaultSize = 13;
-    minSize = 10;
-    maxSize = 24;
-    defaultColor = "#111827";
-    currentStyleSource = itemObj.nameStyle;
-  } else {
-    return;
-  }
-
-  const st = normalizeTextStyle(currentStyleSource, {
-    fontSize: defaultSize,
-    fontWeight: isStore ? 700 : 600,
-    color: defaultColor
-  });
-  st.fontSize = Math.max(minSize, Math.min(maxSize, st.fontSize));
-  st.borderWidth = getSafeThinBorderWidth(st.fontSize, st.borderWidth);
-
-  const boxDefaults = isItemBox ? getEffectiveBoxSizesForSection(data, config.sIdx) : null;
-  const basePriceDefaults = isItemBox
-    ? (config.sIdx === 0 ? boxDefaults.miniBox : boxDefaults.productBox)
-    : null;
-
-  let draftPriceText = isItemBox
-    ? (itemObj.priceText !== undefined && itemObj.priceText !== null && String(itemObj.priceText).trim() !== ""
-      ? String(itemObj.priceText)
-      : String(itemObj.price ?? 0))
-    : "";
-  let draftPriceSize = isItemBox
-    ? (Number.isFinite(Number(itemObj.priceFontSize)) && Number(itemObj.priceFontSize) > 0
-      ? Number(itemObj.priceFontSize)
-      : basePriceDefaults.priceFontSize)
-    : 13;
-  let draftPriceColor = isItemBox
-    ? (itemObj.priceColor || basePriceDefaults.priceColor || "#111827")
-    : "#111827";
-  let draftItemImg = isItemBox ? (itemObj.img || "") : "";
-
-  const isBottomSheet = isItemBox || isSection;
-  const modal = document.createElement("div");
-  modal.id = "ownerStoreNameModal";
-  modal.style.cssText = isBottomSheet
-    ? "position:fixed;inset:0;z-index:125;background:transparent;display:flex;align-items:flex-end;justify-content:center;padding:0;pointer-events:auto;touch-action:none;"
-    : "position:fixed;inset:0;z-index:125;background:rgba(15,23,42,0.58);display:flex;align-items:flex-start;justify-content:center;padding:8px;overflow-y:auto;";
-
-  const card = document.createElement("div");
-  card.style.cssText = isBottomSheet
-    ? "width:100%;max-width:480px;height:54vh;max-height:54vh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:#ffffff;border-top:2px solid #e2e8f0;border-radius:16px 16px 0 0;padding:10px 14px 18px;box-shadow:0 -10px 28px rgba(15,23,42,0.22);display:flex;flex-direction:column;gap:12px;pointer-events:auto;"
-    : "width:100%;max-width:100%;background:#ffffff;border-radius:14px;padding:12px 14px 16px;box-shadow:0 12px 32px rgba(15,23,42,0.28);display:flex;flex-direction:column;gap:12px;";
-
-  if (isBottomSheet) {
-    lockBackgroundScrollOnBottomSheet(modal, card);
-  }
-
-  const stickyHeader = document.createElement("div");
-  stickyHeader.style.cssText =
-    `position:sticky;top:${isBottomSheet ? "-10px" : "0"};z-index:20;background:#ffffff;padding-bottom:8px;border-bottom:1px solid #e2e8f0;display:flex;flex-direction:column;gap:6px;`;
-
-  const topBar = document.createElement("div");
-  topBar.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;";
-
-  const heading = document.createElement("div");
-  heading.textContent = config.modalTitle || "Edit";
-  heading.style.cssText = "font-size:0.98rem;font-weight:800;color:#111827;";
-
-  const topCloseBtn = document.createElement("button");
-  topCloseBtn.type = "button";
-  topCloseBtn.textContent = "X";
-  topCloseBtn.style.cssText =
-    "border:none;background:#f8fafc;border-radius:8px;min-width:34px;min-height:34px;font-size:1rem;font-weight:700;color:#334155;cursor:pointer;";
-  topCloseBtn.onclick = () => modal.remove();
-
-  topBar.appendChild(heading);
-  topBar.appendChild(topCloseBtn);
-
-  const previewBox = document.createElement("div");
-  previewBox.style.cssText =
-    `padding:8px 12px;border-radius:10px;background:${isStore ? "#1e293b" : "#f8fafc"};border:1px solid #e2e8f0;min-height:42px;max-height:105px;overflow:auto;display:flex;align-items:center;justify-content:center;text-align:center;`;
-
-  const previewText = document.createElement("span");
-  previewText.style.cssText = "display:inline-block;line-height:1.2;white-space:pre-line;word-break:normal;";
-  previewBox.appendChild(previewText);
-
-  stickyHeader.appendChild(topBar);
-  stickyHeader.appendChild(previewBox);
-
-  let glowCtrl;
-  let borderCtrl;
-  let bgCtrl;
-  let textColorTriggerBtn;
-  let renderFontScrollList;
-  let selectedPresetIdx = -1;
-
-  function syncAllControlsFromState() {
-    if (glowCtrl) {
-      glowCtrl.chk.checked = Boolean(st.glowEnabled);
-      if (glowCtrl.syncToggleHighlight) glowCtrl.syncToggleHighlight();
-    }
-    if (borderCtrl) {
-      borderCtrl.chk.checked = Boolean(st.borderEnabled);
-      if (borderCtrl.syncToggleHighlight) borderCtrl.syncToggleHighlight();
-    }
-    if (bgCtrl) {
-      bgCtrl.chk.checked = Boolean(st.bgEnabled);
-      if (bgCtrl.syncToggleHighlight) bgCtrl.syncToggleHighlight();
-    }
-    if (renderFontScrollList) {
-      renderFontScrollList();
-    }
-  }
-
-  function syncPreview() {
-    previewText.textContent = textInput.value.length > 0
-      ? textInput.value
-      : (isStore ? "Store Name" : isSection ? "Name" : "Item");
-    applyTextStyleToElement(previewText, st);
-    previewText.style.lineHeight = "1.2";
-    previewText.style.whiteSpace = "pre-line";
-    previewText.style.overflow = "visible";
-    if (!st.bgEnabled) {
-      previewText.style.padding = "0px";
-      previewText.style.borderRadius = "0px";
-    }
-  }
-
-  const nameSectionBox = document.createElement("div");
-  nameSectionBox.style.cssText =
-    "border:1px solid #e2e8f0;background:#ffffff;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:10px;";
-
-  const nameSecHead = document.createElement("span");
-  nameSecHead.textContent = "Name & Style";
-  nameSecHead.style.cssText = `font-size:0.86rem;font-weight:800;color:${SOFT_POPUP_BTN_TEXT};`;
-
-  const textInput = document.createElement("textarea");
-  textInput.rows = 2;
-  textInput.value = currentText;
-  textInput.placeholder = "Enter name (Press Enter for a new line)";
-  textInput.style.cssText =
-    "width:100%;min-height:52px;max-height:110px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;font-size:0.92rem;line-height:1.35;color:#111827;box-sizing:border-box;resize:vertical;overflow:auto;font-family:inherit;";
-  textInput.oninput = syncPreview;
-
-  const presetWrap = document.createElement("div");
-  presetWrap.style.cssText = "display:grid;grid-template-columns:repeat(2,1fr);gap:8px;";
-
-  const presets = [
-    {
-      label: "Clean",
-      apply: () => {
-        st.glowEnabled = false;
-        st.borderEnabled = false;
-        st.bgEnabled = false;
-        st.fontWeight = isStore ? 700 : 600;
-      }
-    },
-    {
-      label: "Neon Glow",
-      apply: () => {
-        st.glowEnabled = true;
-        st.glowColor = "#38bdf8";
-        st.glowSize = 14;
-        st.borderEnabled = false;
-        st.fontWeight = 800;
-      }
-    },
-    {
-      label: "Clear Border",
-      apply: () => {
-        st.glowEnabled = false;
-        st.borderEnabled = true;
-        st.borderColor = "#0f172a";
-        st.borderWidth = getSafeThinBorderWidth(st.fontSize, 1.4);
-        st.fontWeight = 700;
-      }
-    },
-    {
-      label: "Badge Box",
-      apply: () => {
-        st.bgEnabled = true;
-        st.bgColor = "#0f172a";
-        st.bgOpacity = 0.72;
-        st.bgRadius = 10;
-        st.color = "#ffffff";
-      }
-    }
-  ];
-
-  const presetControllers = [];
-  presets.forEach((p, pIdx) => {
-    const pBtn = document.createElement("button");
-    pBtn.type = "button";
-    pBtn.textContent = p.label;
-    pBtn.style.cssText =
-      "min-height:36px;padding:6px 10px;border-radius:10px;font-size:0.82rem;font-weight:700;cursor:pointer;";
-    const ctrl = bindSoftToAccentButton(pBtn, { isSelected: false });
-    presetControllers.push(ctrl);
-    pBtn.onclick = () => {
-      selectedPresetIdx = pIdx;
-      p.apply();
-      presetControllers.forEach((c, idx) => c.setSelected(idx === selectedPresetIdx));
-      syncAllControlsFromState();
-      syncPreview();
-    };
-    presetWrap.appendChild(pBtn);
-  });
-
-  const mainColorRow = document.createElement("div");
-  mainColorRow.style.cssText =
-    "display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid #e2e8f0;background:#f8fafc;border-radius:10px;padding:8px 10px;";
-
-  const mainColorLbl = document.createElement("span");
-  mainColorLbl.textContent = "Text Color";
-  mainColorLbl.style.cssText = "font-size:0.84rem;font-weight:700;color:#111827;cursor:pointer;flex:1;";
-
-  textColorTriggerBtn = document.createElement("button");
-  textColorTriggerBtn.type = "button";
-  textColorTriggerBtn.textContent = "Pick Color";
-  textColorTriggerBtn.style.cssText =
-    "min-height:34px;padding:5px 12px;border-radius:8px;font-size:0.78rem;font-weight:700;cursor:pointer;";
-
-  const triggerTextColorPicker = () => {
-    openStandaloneColorPicker(st.color || "#ffffff", (hex) => {
-      st.color = hex;
-      syncPreview();
-    });
-  };
-
-  mainColorLbl.onclick = triggerTextColorPicker;
-  textColorTriggerBtn.onclick = triggerTextColorPicker;
-  bindSoftToAccentButton(textColorTriggerBtn);
-
-  mainColorRow.appendChild(mainColorLbl);
-  mainColorRow.appendChild(textColorTriggerBtn);
-
-  const fontWrap = document.createElement("div");
-  fontWrap.style.cssText =
-    "display:flex;flex-direction:column;gap:8px;border:1px solid #e2e8f0;background:#f8fafc;border-radius:10px;padding:8px 10px;";
-
-  const fontHeader = document.createElement("div");
-  fontHeader.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;";
-
-  const fontLbl = document.createElement("span");
-  fontLbl.textContent = "Font Style (100)";
-  fontLbl.style.cssText = "font-size:0.84rem;font-weight:700;color:#111827;";
-
-  const toggleFontListBtn = document.createElement("button");
-  toggleFontListBtn.type = "button";
-  toggleFontListBtn.textContent = "Choose Font";
-  toggleFontListBtn.style.cssText =
-    "padding:5px 10px;min-height:32px;border-radius:8px;font-size:0.76rem;font-weight:700;cursor:pointer;max-width:62%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
-  const fontToggleCtrl = bindSoftToAccentButton(toggleFontListBtn);
-
-  fontHeader.appendChild(fontLbl);
-  fontHeader.appendChild(toggleFontListBtn);
-
-  const fontScrollBox = document.createElement("div");
-  fontScrollBox.style.cssText =
-    "display:none;flex-direction:column;gap:4px;max-height:155px;overflow-y:auto;padding:6px;border:1px solid #e2e8f0;border-radius:10px;background:#ffffff;";
-
-  const syncChooseFontBtnLabel = () => {
-    const matched = STORE_FONT_OPTIONS.find(
-      (o) =>
-        o.value === st.fontFamily &&
-        (o.italic ? "italic" : "normal") === st.fontStyle &&
-        Number(o.weight) === Number(st.fontWeight) &&
-        Number(o.letterSpacing) === Number(st.letterSpacing)
-    );
-    toggleFontListBtn.textContent = matched ? matched.label : "Choose Font";
-  };
-
-  toggleFontListBtn.onclick = () => {
-    const isHidden = fontScrollBox.style.display === "none";
-    fontScrollBox.style.display = isHidden ? "flex" : "none";
-    fontToggleCtrl.setSelected(isHidden);
-  };
-
-  const fontItemControllers = [];
-  STORE_FONT_OPTIONS.forEach((opt) => {
-    const itemBtn = document.createElement("button");
-    itemBtn.type = "button";
-    itemBtn.textContent = opt.label;
-    itemBtn.style.cssText =
-      `width:100%;text-align:left;padding:7px 9px;min-height:34px;border-radius:8px;font-family:${opt.value};font-style:${opt.italic ? "italic" : "normal"};font-weight:${opt.weight || 600};letter-spacing:${opt.letterSpacing || 0}px;text-transform:${opt.textTransform || "none"};font-size:0.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;flex-shrink:0;`;
-    const ctrl = bindSoftToAccentButton(itemBtn, { isSelected: false });
-    fontItemControllers.push(ctrl);
-    itemBtn.onclick = () => {
-      st.fontFamily = opt.value;
-      st.fontStyle = opt.italic ? "italic" : "normal";
-      st.fontWeight = opt.weight || st.fontWeight;
-      st.letterSpacing = opt.letterSpacing ?? 0;
-      st.textTransform = opt.textTransform || "none";
-      renderFontScrollList();
-      syncChooseFontBtnLabel();
-      syncPreview();
-      fontScrollBox.style.display = "none";
-      fontToggleCtrl.setSelected(false);
-    };
-    fontScrollBox.appendChild(itemBtn);
-  });
-
-  renderFontScrollList = () => {
-    fontItemControllers.forEach((ctrl, idx) => {
-      const opt = STORE_FONT_OPTIONS[idx];
-      const active =
-        opt.value === st.fontFamily &&
-        (opt.italic ? "italic" : "normal") === st.fontStyle &&
-        Number(opt.weight) === Number(st.fontWeight) &&
-        Number(opt.letterSpacing) === Number(st.letterSpacing);
-      ctrl.setSelected(active);
-    });
-    syncChooseFontBtnLabel();
-  };
-
-  fontWrap.appendChild(fontHeader);
-  fontWrap.appendChild(fontScrollBox);
-
-  const sizeSlider = makeLabeledSlider("Size", minSize, maxSize, 1, st.fontSize, "px", accentHex, (val) => {
-    st.fontSize = val;
-    st.borderWidth = getSafeThinBorderWidth(st.fontSize, st.borderWidth);
-    syncPreview();
-  });
-
-  const weightSlider = makeLabeledSlider("Thickness (Thin / Bold)", 300, 900, 50, st.fontWeight, "", accentHex, (val) => {
-    st.fontWeight = val;
-    syncPreview();
-  });
-
-  glowCtrl = makeToggleColorBox(
-    "Glow",
-    st.glowEnabled,
-    st.glowColor,
-    accentHex,
-    (checked) => {
-      st.glowEnabled = checked;
-      syncPreview();
-    },
-    (hex) => {
-      st.glowColor = hex;
-      syncPreview();
-    }
-  );
-  glowCtrl.extraWrap.appendChild(
-    makeLabeledSlider("Glow Spread", 2, 28, 1, st.glowSize, "px", accentHex, (val) => {
-      st.glowSize = val;
-      syncPreview();
-    })
-  );
-
-  const maxClearSlider = Math.max(1.2, Math.min(2.6, Number((st.fontSize * 0.08).toFixed(1))));
-  borderCtrl = makeToggleColorBox(
-    "Clear Border",
-    st.borderEnabled,
-    st.borderColor,
-    accentHex,
-    (checked) => {
-      st.borderEnabled = checked;
-      syncPreview();
-    },
-    (hex) => {
-      st.borderColor = hex;
-      syncPreview();
-    }
-  );
-  borderCtrl.extraWrap.appendChild(
-    makeLabeledSlider("Border Width", 0.8, maxClearSlider, 0.1, st.borderWidth, "px", accentHex, (val) => {
-      st.borderWidth = getSafeThinBorderWidth(st.fontSize, val);
-      syncPreview();
-    })
-  );
-
-  bgCtrl = makeToggleColorBox(
-    "Background",
-    st.bgEnabled,
-    st.bgColor,
-    accentHex,
-    (checked) => {
-      st.bgEnabled = checked;
-      syncPreview();
-    },
-    (hex) => {
-      st.bgColor = hex;
-      syncPreview();
-    }
-  );
-  bgCtrl.extraWrap.appendChild(
-    makeLabeledSlider("Background Opacity", 0.1, 1, 0.05, st.bgOpacity, "", accentHex, (val) => {
-      st.bgOpacity = val;
-      syncPreview();
-    })
-  );
-  bgCtrl.extraWrap.appendChild(
-    makeLabeledSlider("Corner Roundness", 0, 20, 1, st.bgRadius, "px", accentHex, (val) => {
-      st.bgRadius = val;
-      syncPreview();
-    })
-  );
-
-  nameSectionBox.appendChild(nameSecHead);
-  nameSectionBox.appendChild(textInput);
-  nameSectionBox.appendChild(presetWrap);
-  nameSectionBox.appendChild(mainColorRow);
-  nameSectionBox.appendChild(fontWrap);
-  nameSectionBox.appendChild(sizeSlider);
-  nameSectionBox.appendChild(weightSlider);
-  nameSectionBox.appendChild(glowCtrl.box);
-  nameSectionBox.appendChild(borderCtrl.box);
-  nameSectionBox.appendChild(bgCtrl.box);
-
-  let boxPhotoWrap = null;
-  let photoStatusBadge = null;
-  if (isItemBox) {
-    boxPhotoWrap = document.createElement("div");
-    boxPhotoWrap.style.cssText =
-      "border:1px solid #e2e8f0;background:#ffffff;border-radius:12px;padding:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;";
-
-    const photoLeft = document.createElement("div");
-    photoLeft.style.cssText = "display:flex;flex-direction:column;gap:2px;";
-
-    const photoTitle = document.createElement("span");
-    photoTitle.textContent = "Photo";
-    photoTitle.style.cssText = `font-size:0.86rem;font-weight:800;color:${SOFT_POPUP_BTN_TEXT};`;
-
-    photoStatusBadge = document.createElement("span");
-    photoStatusBadge.textContent = draftItemImg ? "Photo Set" : "No Photo";
-    photoStatusBadge.style.cssText = "font-size:0.76rem;font-weight:700;color:#475569;";
-
-    photoLeft.appendChild(photoTitle);
-    photoLeft.appendChild(photoStatusBadge);
-
-    const pBtnGroup = document.createElement("div");
-    pBtnGroup.style.cssText = "display:flex;gap:6px;align-items:center;";
-
-    const pickPhotoBtn = document.createElement("button");
-    pickPhotoBtn.type = "button";
-    pickPhotoBtn.textContent = "Choose Photo";
-    pickPhotoBtn.style.cssText =
-      "min-height:34px;padding:5px 11px;border-radius:8px;font-size:0.78rem;font-weight:700;cursor:pointer;";
-    pickPhotoBtn.onclick = () => {
-      const fileInput = ensureOwnerInlineFileInput();
-      pendingOwnerEditSlot = {
-        type: "item",
-        sIdx: config.sIdx,
-        itemId: config.itemId,
-        reopenBoxEditModal: true,
-        modalTitle: config.modalTitle,
-        modalScrollTop: card.scrollTop || 0
-      };
-      fileInput.value = "";
-      fileInput.click();
-    };
-    bindSoftToAccentButton(pickPhotoBtn);
-
-    const removePhotoBtn = document.createElement("button");
-    removePhotoBtn.type = "button";
-    removePhotoBtn.textContent = "Remove Photo";
-    removePhotoBtn.style.cssText =
-      "min-height:34px;padding:5px 10px;border:1px solid #fecaca;border-radius:8px;background:#fff5f5;color:#b91c1c;font-size:0.78rem;font-weight:700;cursor:pointer;";
-    removePhotoBtn.onclick = () => {
-      draftItemImg = "";
-      itemObj.img = "";
-      if (photoStatusBadge) photoStatusBadge.textContent = "No Photo";
-      syncTargetBoxPhotoOnScreen(config.sIdx, config.itemId, "");
-    };
-
-    pBtnGroup.appendChild(pickPhotoBtn);
-    pBtnGroup.appendChild(removePhotoBtn);
-    boxPhotoWrap.appendChild(photoLeft);
-    boxPhotoWrap.appendChild(pBtnGroup);
-  }
-
-  let boxPriceWrap = null;
-  let priceInput = null;
-  let priceLiveBadge = null;
-  let pSizeSlider = null;
-  if (isItemBox) {
-    boxPriceWrap = document.createElement("div");
-    boxPriceWrap.style.cssText =
-      "border:1px solid #e2e8f0;background:#ffffff;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;";
-
-    const priceTopRow = document.createElement("div");
-    priceTopRow.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
-
-    const priceTopLbl = document.createElement("span");
-    priceTopLbl.textContent = "Price & Size";
-    priceTopLbl.style.cssText = `font-size:0.86rem;font-weight:800;color:${SOFT_POPUP_BTN_TEXT};`;
-
-    priceLiveBadge = document.createElement("span");
-    priceLiveBadge.style.cssText = "display:inline-block;font-weight:700;line-height:1.1;";
-
-    priceTopRow.appendChild(priceTopLbl);
-    priceTopRow.appendChild(priceLiveBadge);
-
-    const syncPriceLivePreview = () => {
-      const raw = (priceInput ? priceInput.value : draftPriceText).trim();
-      const disp = raw.length > 0 ? (raw.startsWith("₹") || raw.startsWith("$") ? raw : `₹${raw}`) : "₹0";
-      if (priceLiveBadge) {
-        priceLiveBadge.textContent = disp;
-        priceLiveBadge.style.fontSize = `${draftPriceSize}px`;
-        priceLiveBadge.style.color = draftPriceColor;
-      }
-      const domPriceEl = getTargetBoxPriceElement(config.sIdx, config.itemId);
-      if (domPriceEl) {
-        domPriceEl.textContent = disp;
-        domPriceEl.style.setProperty("font-size", `${draftPriceSize}px`, "important");
-        domPriceEl.style.setProperty("color", draftPriceColor, "important");
-      }
-    };
-
-    priceInput = document.createElement("input");
-    priceInput.type = "text";
-    priceInput.value = draftPriceText;
-    priceInput.placeholder = "Enter price (e.g. 99 or 150/-)";
-    priceInput.style.cssText =
-      "width:100%;min-height:36px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.9rem;font-weight:700;color:#111827;background:#f8fafc;box-sizing:border-box;";
-    priceInput.oninput = () => {
-      draftPriceText = priceInput.value;
-      syncPriceLivePreview();
-    };
-
-    pSizeSlider = makeLabeledSlider("Price Size", 9, 28, 1, draftPriceSize, "px", accentHex, (val) => {
-      draftPriceSize = val;
-      syncPriceLivePreview();
-    });
-
-    const pColorRow = document.createElement("div");
-    pColorRow.style.cssText =
-      "display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid #e2e8f0;background:#f8fafc;border-radius:10px;padding:8px 10px;";
-
-    const pColorLbl = document.createElement("span");
-    pColorLbl.textContent = "Price Color";
-    pColorLbl.style.cssText = "font-size:0.82rem;font-weight:700;color:#111827;";
-
-    const pColorBtn = document.createElement("button");
-    pColorBtn.type = "button";
-    pColorBtn.textContent = "Pick Color";
-    pColorBtn.style.cssText =
-      "min-height:32px;padding:4px 10px;border-radius:8px;font-size:0.76rem;font-weight:700;cursor:pointer;";
-    pColorBtn.onclick = () => {
-      openStandaloneColorPicker(draftPriceColor, (hex) => {
-        draftPriceColor = hex;
-        syncPriceLivePreview();
-      });
-    };
-    bindSoftToAccentButton(pColorBtn);
-
-    pColorRow.appendChild(pColorLbl);
-    pColorRow.appendChild(pColorBtn);
-
-    boxPriceWrap.appendChild(priceTopRow);
-    boxPriceWrap.appendChild(priceInput);
-    boxPriceWrap.appendChild(pSizeSlider);
-    boxPriceWrap.appendChild(pColorRow);
-
-    syncPriceLivePreview();
-  }
-
-  const footer = document.createElement("div");
-  footer.style.cssText = "display:flex;gap:6px;margin-top:4px;flex-wrap:wrap;";
-
-  const resetBtn = document.createElement("button");
-  resetBtn.type = "button";
-  resetBtn.textContent = "Reset";
-  resetBtn.style.cssText =
-    "min-height:42px;padding:8px 12px;border-radius:10px;font-size:0.82rem;font-weight:700;cursor:pointer;";
-  resetBtn.onclick = () => {
-    const freshStyle = normalizeTextStyle(null, {
-      fontSize: defaultSize,
-      fontWeight: isStore ? 700 : 600,
-      color: defaultColor
-    });
-    Object.assign(st, freshStyle);
-    st.fontSize = Math.max(minSize, Math.min(maxSize, st.fontSize));
-    st.borderWidth = getSafeThinBorderWidth(st.fontSize, st.borderWidth);
-
-    const resetText = isStore ? "Store Name" : isSection ? "Name" : "Item";
-    textInput.value = resetText;
-    selectedPresetIdx = 0;
-    presetControllers.forEach((c, idx) => c.setSelected(idx === 0));
-    syncAllControlsFromState();
-    syncPreview();
-
-    if (isItemBox) {
-      draftItemImg = "";
-      itemObj.img = "";
-      syncTargetBoxPhotoOnScreen(config.sIdx, config.itemId, "");
-      if (photoStatusBadge) photoStatusBadge.textContent = "No Photo";
-      draftPriceText = "0";
-      if (priceInput) priceInput.value = "0";
-      draftPriceSize = basePriceDefaults.priceFontSize;
-      draftPriceColor = basePriceDefaults.priceColor || "#111827";
-      if (pSizeSlider && typeof pSizeSlider.setSliderValue === "function") {
-        pSizeSlider.setSliderValue(draftPriceSize);
-      }
-      if (priceLiveBadge) {
-        priceLiveBadge.textContent = "₹0";
-        priceLiveBadge.style.fontSize = `${draftPriceSize}px`;
-        priceLiveBadge.style.color = draftPriceColor;
-      }
-      const domPriceEl = getTargetBoxPriceElement(config.sIdx, config.itemId);
-      if (domPriceEl) {
-        domPriceEl.textContent = "₹0";
-        domPriceEl.style.setProperty("font-size", `${draftPriceSize}px`, "important");
-        domPriceEl.style.setProperty("color", draftPriceColor, "important");
-      }
-    }
-  };
-  bindSoftToAccentButton(resetBtn);
-
-  const applyBtn = document.createElement("button");
-  applyBtn.type = "button";
-  applyBtn.textContent = "Apply";
-  applyBtn.style.cssText =
-    "flex:1;min-height:42px;padding:8px 14px;border-radius:10px;font-weight:700;cursor:pointer;";
-
-  const applyAllBtn = document.createElement("button");
-  applyAllBtn.type = "button";
-  applyAllBtn.textContent = "Apply to All";
-  applyAllBtn.style.cssText =
-    "flex:1;min-height:42px;padding:8px 14px;border-radius:10px;font-weight:700;cursor:pointer;";
-
-  const commitStyleSelection = (applyToAll) => {
-    const rawEnteredText = textInput.value;
-    const finalText = rawEnteredText.length > 0
-      ? rawEnteredText
-      : (isStore ? "Store Name" : isSection ? "Name" : "Item");
-    st.borderWidth = getSafeThinBorderWidth(st.fontSize, st.borderWidth);
-
-    if (isStore) {
-      data.storeTitle = finalText;
-      data.titleStyle = { ...st };
-      data.titleFont = st.fontFamily;
-      data.titleFontStyle = st.fontStyle;
-      data.titleSize = st.fontSize;
-      data.titleColor = st.color;
-      modal.remove();
-      renderHeader();
-      attachOwnerStoreEditHandlers();
-    } else if (isSection && secObj) {
-      secObj.title = finalText;
-      secObj.titleStyle = { ...st };
-      if (applyToAll) {
-        (data.sections || []).forEach((s) => {
-          s.titleStyle = { ...st };
-        });
-      }
-      modal.remove();
-      renderSections();
-      attachOwnerStoreEditHandlers();
-    } else if (itemObj) {
-      itemObj.name = finalText;
-      itemObj.nameStyle = { ...st };
-      if (isItemBox) {
-        const rawPrice = priceInput ? priceInput.value.trim() : draftPriceText.trim();
-        itemObj.priceText = rawPrice.length > 0 ? rawPrice : "0";
-        const numMatch = rawPrice.match(/(\d+(?:\.\d+)?)/);
-        itemObj.price = numMatch ? Number(numMatch[1]) : 0;
-        itemObj.priceFontSize = draftPriceSize;
-        itemObj.priceColor = draftPriceColor;
-        itemObj.img = draftItemImg;
-      }
-      if (applyToAll) {
-        (data.sections || []).forEach((s) => {
-          (s.items || []).forEach((it) => {
-            it.nameStyle = { ...st };
-            if (isItemBox) {
-              it.priceFontSize = draftPriceSize;
-              it.priceColor = draftPriceColor;
-            }
-          });
-        });
-      }
-      modal.remove();
-      renderSections();
-      attachOwnerStoreEditHandlers();
-    }
-  };
-
-  applyBtn.onclick = () => commitStyleSelection(false);
-  applyAllBtn.onclick = () => commitStyleSelection(true);
-  bindSoftToAccentButton(applyBtn);
-  bindSoftToAccentButton(applyAllBtn);
-
-  footer.appendChild(resetBtn);
-  footer.appendChild(applyBtn);
-  if (!isStore) {
-    footer.appendChild(applyAllBtn);
-  }
-
-  card.appendChild(stickyHeader);
-  card.appendChild(nameSectionBox);
-  if (boxPhotoWrap) card.appendChild(boxPhotoWrap);
-  if (boxPriceWrap) card.appendChild(boxPriceWrap);
-  card.appendChild(footer);
-
-  modal.appendChild(card);
-  document.body.appendChild(modal);
-
-  if (typeof config.initialScrollTop === "number" && config.initialScrollTop > 0) {
-    card.scrollTop = config.initialScrollTop;
-  }
-
-  syncAllControlsFromState();
-  syncPreview();
-}
-
-function openStoreNameEditorPopup() {
-  openCustomTextStylePopup({
-    targetType: "store",
-    modalTitle: "Store Name & Style"
-  });
-}
-
-// ==================== PHOTO CROP POP-UP EDITOR (#screenPhotoEditor) ====================
-let rawImageObj = null;
-let posX = 0, posY = 0, imgScale = 1, minScale = 1, maxScale = 3.0;
-let baseLeft = 0, baseTop = 0;
-let isDraggingImg = false, startMouseX = 0, startMouseY = 0;
-let pinchStartDist = 0, pinchStartScale = 1;
-let onCoverEditorDone = null;
-let coverEditorEventsBound = false;
-let activeCropConfig = { frameW: 290, frameH: 140, outW: 1080, outH: 520 };
-
-function getBoxCropFrameDimensions(data, sIdx) {
-  const sizes = typeof getEffectiveBoxSizesForSection === "function"
-    ? getEffectiveBoxSizesForSection(data, sIdx)
-    : normalizeBoxSizes(data && data.boxSizes);
-  const cfg = sIdx === 0 ? sizes.miniBox : sizes.productBox;
-  const maxW = 296;
-  const maxH = 165;
-  const rawW = Math.max(40, Number(cfg.width) || (sIdx === 0 ? 92 : 150));
-  const rawH = Math.max(36, Number(cfg.imgHeight) || (sIdx === 0 ? 74 : 125));
-  const scale = Math.min(maxW / rawW, maxH / rawH, 1.8);
+const BASE_FONT_FAMILIES = [
+  "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+  "'Trebuchet MS', 'Segoe UI', sans-serif",
+  "Georgia, 'Times New Roman', serif",
+  "'Rockwell', 'Courier New', Georgia, serif",
+  "'Arial Narrow', 'Impact', sans-serif",
+  "'Segoe UI', Roboto, sans-serif",
+  "'Brush Script MT', 'Segoe Script', cursive",
+  "'Courier New', monospace",
+  "Verdana, Geneva, sans-serif",
+  "Tahoma, Geneva, sans-serif",
+  "'Palatino Linotype', 'Book Antiqua', Palatino, serif",
+  "'Lucida Sans Unicode', 'Lucida Grande', sans-serif",
+  "Garamond, Baskerville, 'Times New Roman', serif",
+  "'Gill Sans', 'Gill Sans MT', Calibri, sans-serif",
+  "'Century Gothic', 'AppleGothic', sans-serif",
+  "Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif",
+  "'Lucida Console', Monaco, monospace",
+  "Cambria, Cochin, Georgia, Times, 'Times New Roman', serif",
+  "Candara, Calibri, Segoe, 'Segoe UI', Optima, sans-serif",
+  "Consolas, 'Andale Mono', 'Lucida Console', monospace"
+];
+
+const STYLE_TAG_WORDS = [
+  "Classic",
+  "Modern",
+  "Bold",
+  "Soft",
+  "Crisp",
+  "Retro",
+  "Tall",
+  "Wide",
+  "Script",
+  "Mono"
+];
+
+const STORE_FONT_OPTIONS = Array.from({ length: 100 }, (_, idx) => {
+  const num = idx + 1;
+  const family = BASE_FONT_FAMILIES[idx % BASE_FONT_FAMILIES.length];
+  const isItalic = idx % 3 === 1;
+  const weight = 300 + ((idx * 73) % 650);
+  const letterSpacing = Number((((idx % 7) - 2) * 0.35).toFixed(2));
+  const textTransform = idx % 5 === 0 ? "uppercase" : idx % 5 === 2 ? "capitalize" : "none";
+  const tagWord = STYLE_TAG_WORDS[idx % STYLE_TAG_WORDS.length];
   return {
-    frameW: Math.max(56, Math.round(rawW * scale)),
-    frameH: Math.max(46, Math.round(rawH * scale)),
-    outW: Math.max(240, Math.round(rawW * 4)),
-    outH: Math.max(180, Math.round(rawH * 4))
+    label: `${num}. ${tagWord} ${family.split(",")[0].replace(/['"]/g, "")}`,
+    value: family,
+    italic: isItalic,
+    weight,
+    letterSpacing,
+    textTransform
   };
+});
+
+const STORE_NAME_COLORS = [
+  "#ffffff",
+  "#fde047",
+  "#67e8f9",
+  "#86efac",
+  "#fda4af",
+  "#fdba74",
+  "#111827"
+];
+
+const CARTOON_AVATARS = [
+  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'><rect width='120' height='120' rx='60' fill='%23dbeafe'/><circle cx='60' cy='46' r='22' fill='%23f59e0b'/><path d='M36 44c0-15 11-26 24-26s24 11 24 26c-6-6-14-9-24-9s-18 3-24 9z' fill='%231e293b'/><circle cx='52' cy='46' r='3' fill='%23111827'/><circle cx='68' cy='46' r='3' fill='%23111827'/><path d='M52 56q8 7 16 0' stroke='%23111827' stroke-width='3' fill='none' stroke-linecap='round'/><path d='M26 110c4-22 18-32 34-32s30 10 34 32' fill='%230f766e'/></svg>",
+  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'><rect width='120' height='120' rx='60' fill='%23fce7f3'/><circle cx='60' cy='48' r='21' fill='%23fed7aa'/><path d='M34 52c0-20 12-32 26-32s26 12 26 32c-4-12-12-18-26-18s-22 6-26 18z' fill='%237c2d12'/><circle cx='52' cy='48' r='3' fill='%23111827'/><circle cx='68' cy='48' r='3' fill='%23111827'/><path d='M53 57q7 6 14 0' stroke='%23be123c' stroke-width='3' fill='none' stroke-linecap='round'/><path d='M28 110c4-21 17-31 32-31s28 10 32 31' fill='%23db2777'/></svg>",
+  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'><rect width='120' height='120' rx='60' fill='%23fef3c7'/><circle cx='60' cy='48' r='22' fill='%23fdba74'/><rect x='43' y='42' width='14' height='10' rx='3' fill='none' stroke='%23111827' stroke-width='2.5'/><rect x='63' y='42' width='14' height='10' rx='3' fill='none' stroke='%23111827' stroke-width='2.5'/><line x1='57' y1='47' x2='63' y2='47' stroke='%23111827' stroke-width='2.5'/><path d='M52 59q8 6 16 0' stroke='%23111827' stroke-width='3' fill='none' stroke-linecap='round'/><path d='M26 110c5-22 18-32 34-32s29 10 34 32' fill='%232563eb'/></svg>",
+  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'><rect width='120' height='120' rx='60' fill='%23dcfce7'/><circle cx='60' cy='52' r='24' fill='%23fb923c'/><polygon points='38,36 46,18 56,32' fill='%23fb923c'/><polygon points='82,36 74,18 64,32' fill='%23fb923c'/><circle cx='51' cy='49' r='3.5' fill='%23111827'/><circle cx='69' cy='49' r='3.5' fill='%23111827'/><polygon points='60,54 56,59 64,59' fill='%23111827'/><path d='M51 64q9 7 18 0' stroke='%23111827' stroke-width='2.5' fill='none' stroke-linecap='round'/><path d='M30 110c5-20 16-28 30-28s25 8 30 28' fill='%2315803d'/></svg>",
+  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'><rect width='120' height='120' rx='60' fill='%23e0e7ff'/><rect x='36' y='28' width='48' height='42' rx='12' fill='%2364748b'/><line x1='60' y1='16' x2='60' y2='28' stroke='%23475569' stroke-width='4'/><circle cx='60' cy='14' r='5' fill='%23ef4444'/><circle cx='50' cy='47' r='5' fill='%2338bdf8'/><circle cx='70' cy='47' r='5' fill='%2338bdf8'/><rect x='47' y='58' width='26' height='5' rx='2.5' fill='%23e2e8f0'/><path d='M30 110c4-22 16-32 30-32s26 10 30 32' fill='%234f46e5'/></svg>",
+  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'><rect width='120' height='120' rx='60' fill='%23ffedd5'/><circle cx='60' cy='48' r='22' fill='%23d97706'/><path d='M38 38c4-14 40-14 44 0' fill='%23111827'/><circle cx='52' cy='48' r='3' fill='%23111827'/><circle cx='68' cy='48' r='3' fill='%23111827'/><path d='M50 58c4 6 16 6 20 0' stroke='%23ffffff' stroke-width='3' fill='none' stroke-linecap='round'/><path d='M26 110c4-22 18-32 34-32s30 10 34 32' fill='%23ea580c'/></svg>",
+  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'><rect width='120' height='120' rx='60' fill='%23f3e8ff'/><circle cx='60' cy='49' r='21' fill='%23fed7aa'/><circle cx='60' cy='23' r='9' fill='%23312e81'/><path d='M39 45c0-14 9-23 21-23s21 9 21 23' fill='%23312e81'/><circle cx='52' cy='49' r='3' fill='%23111827'/><circle cx='68' cy='49' r='3' fill='%23111827'/><path d='M53 58q7 6 14 0' stroke='%237e22ce' stroke-width='3' fill='none' stroke-linecap='round'/><path d='M28 110c4-21 17-31 32-31s28 10 32 31' fill='%239333ea'/></svg>",
+  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'><rect width='120' height='120' rx='60' fill='%23ccfbf1'/><circle cx='40' cy='34' r='10' fill='%2378350f'/><circle cx='80' cy='34' r='10' fill='%2378350f'/><circle cx='60' cy='52' r='23' fill='%2392400e'/><circle cx='60' cy='57' r='10' fill='%23fde68a'/><circle cx='51' cy='47' r='3' fill='%23111827'/><circle cx='69' cy='47' r='3' fill='%23111827'/><circle cx='60' cy='54' r='3' fill='%23111827'/><path d='M30 110c5-20 16-28 30-28s25 8 30 28' fill='%230d9488'/></svg>",
+  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'><rect width='120' height='120' rx='60' fill='%23fee2e2'/><circle cx='60' cy='48' r='22' fill='%23fdba74'/><path d='M36 40h48l-6-16H42z' fill='%23dc2626'/><circle cx='52' cy='49' r='3' fill='%23111827'/><circle cx='68' cy='49' r='3' fill='%23111827'/><path d='M52 59q8 6 16 0' stroke='%23111827' stroke-width='3' fill='none' stroke-linecap='round'/><path d='M26 110c4-22 18-32 34-32s30 10 34 32' fill='%231f2937'/></svg>",
+  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'><rect width='120' height='120' rx='60' fill='%23e0f2fe'/><ellipse cx='46' cy='24' rx='6' ry='16' fill='%23ffffff'/><ellipse cx='74' cy='24' rx='6' ry='16' fill='%23ffffff'/><circle cx='60' cy='54' r='23' fill='%23ffffff'/><circle cx='51' cy='51' r='3' fill='%23111827'/><circle cx='69' cy='51' r='3' fill='%23111827'/><circle cx='60' cy='57' r='3' fill='%23f43f5e'/><path d='M52 64q8 6 16 0' stroke='%23111827' stroke-width='2.5' fill='none' stroke-linecap='round'/><path d='M30 110c5-20 16-28 30-28s25 8 30 28' fill='%230284c7'/></svg>"
+];
+
+const DEFAULT_SECTION_TITLES = Array.from({ length: 15 }, () => "Name");
+
+function applyNoTapHighlightRule() {
+  const styleId = "storeNoTapHighlightGlobalStyle";
+  if (document.getElementById(styleId)) return;
+
+  const styleEl = document.createElement("style");
+  styleEl.id = styleId;
+  styleEl.textContent = `
+    *, *::before, *::after {
+      -webkit-tap-highlight-color: transparent !important;
+      -webkit-touch-callout: none !important;
+      -webkit-user-select: none !important;
+      user-select: none !important;
+    }
+    input, textarea, select, [contenteditable="true"] {
+      -webkit-user-select: text !important;
+      user-select: text !important;
+      -webkit-touch-callout: default !important;
+    }
+    @keyframes storeAdFloatAnim {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    @keyframes storeAdMarqueeAnim {
+      0% { transform: translateX(65%); }
+      100% { transform: translateX(-65%); }
+    }
+  `;
+  (document.head || document.documentElement).appendChild(styleEl);
 }
 
-function applyCropFrameSize(cropDims = null) {
-  const box = document.getElementById("cropFrameBox");
-  if (!box) return;
-  const cfg = cropDims || { frameW: 290, frameH: 140, outW: 1080, outH: 520 };
-  activeCropConfig = {
-    frameW: cfg.frameW || 290,
-    frameH: cfg.frameH || 140,
-    outW: cfg.outW || 1080,
-    outH: cfg.outH || 520
-  };
-  box.style.width = `${activeCropConfig.frameW}px`;
-  box.style.height = `${activeCropConfig.frameH}px`;
-}
+applyNoTapHighlightRule();
 
-function ensureCoverEditorDOM() {
-  let screen = document.getElementById("screenPhotoEditor");
-  if (!screen) {
-    coverEditorEventsBound = false;
-    screen = document.createElement("div");
-    screen.id = "screenPhotoEditor";
-    screen.style.cssText =
-      "display:none;position:fixed;inset:0;background:rgba(15,23,42,0.62);z-index:99999;align-items:center;justify-content:center;padding:12px;";
-
-    screen.innerHTML = `
-      <div class="editor-popup-card" style="width:100%;max-width:344px;background:#ffffff;border-radius:14px;overflow:hidden;box-shadow:0 12px 30px rgba(15,23,42,0.32);display:flex;flex-direction:column;">
-        <div class="editor-canvas-area" id="editorCanvasArea" style="width:100%;height:230px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;touch-action:none;background:#1e293b;">
-          <img id="editorImagePreview" src="" alt="Preview" style="position:absolute;transform-origin:0 0;cursor:grab;user-select:none;z-index:5;display:block;max-width:none;max-height:none;will-change:transform;transform:translate3d(0px, 0px, 0px);" />
-          <div class="crop-frame-box" id="cropFrameBox" style="width:290px;height:140px;border:2px solid #ffffff;box-shadow:0 0 0 9999px rgba(0, 0, 0, 0.52);position:relative;pointer-events:none;z-index:10;"></div>
-        </div>
-        <div class="editor-bottom-bar" style="width:100%;height:48px;background:#ffffff;display:flex;justify-content:space-between;align-items:center;padding:0 22px;z-index:25;border-top:1px solid #e2e8f0;">
-          <button type="button" class="editor-bottom-btn" onclick="cancelEditor()" title="Cancel" style="background:#f8fafc;border:1px solid #e2e8f0;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;color:#334155;font-weight:700;">X</button>
-          <button type="button" class="editor-bottom-btn" onclick="confirmEditor()" title="Save" style="background:#FFEDE5;border:1px solid #FDBA74;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0 14px;height:34px;border-radius:8px;color:#9A3412;font-weight:700;">Save</button>
-        </div>
-      </div>
-    `;
-    document.body.appendChild(screen);
-    bindCoverEditorEvents();
+function getEffectiveBoxSizesForSection(data, sIdx) {
+  const globalSizes = normalizeBoxSizes(data && data.boxSizes);
+  const sec = data && Array.isArray(data.sections) ? data.sections[sIdx] : null;
+  if (!sec || !sec.customBoxSizes || typeof sec.customBoxSizes !== "object") {
+    return globalSizes;
   }
-  return screen;
-}
-
-function setEditorZoomAroundCenter(nextScale) {
-  const preview = document.getElementById("editorImagePreview");
-  const area = document.getElementById("editorCanvasArea");
-  const box = document.getElementById("cropFrameBox");
-  if (!preview || !area || !box || !rawImageObj) return;
-
-  const clampedScale = Math.max(minScale, Math.min(maxScale, nextScale));
-  if (clampedScale === imgScale) return;
-
-  const areaRect = area.getBoundingClientRect();
-  const boxRect = box.getBoundingClientRect();
-  const boxCenterX = (boxRect.left + boxRect.right) / 2 - areaRect.left;
-  const boxCenterY = (boxRect.top + boxRect.bottom) / 2 - areaRect.top;
-
-  const natW = rawImageObj.naturalWidth || rawImageObj.width || 1;
-  const natH = rawImageObj.naturalHeight || rawImageObj.height || 1;
-  const oldW = natW * imgScale;
-  const oldH = natH * imgScale;
-  const oldLeft = baseLeft + posX;
-  const oldTop = baseTop + posY;
-
-  const ratioX = oldW ? (boxCenterX - oldLeft) / oldW : 0.5;
-  const ratioY = oldH ? (boxCenterY - oldTop) / oldH : 0.5;
-
-  imgScale = clampedScale;
-  const newW = natW * imgScale;
-  const newH = natH * imgScale;
-
-  preview.style.width = newW + "px";
-  preview.style.height = newH + "px";
-
-  posX = boxCenterX - ratioX * newW - baseLeft;
-  posY = boxCenterY - ratioY * newH - baseTop;
-
-  applySmartBoundaryAndSnap();
-}
-
-function applySmartBoundaryAndSnap() {
-  const preview = document.getElementById("editorImagePreview");
-  const area = document.getElementById("editorCanvasArea");
-  const box = document.getElementById("cropFrameBox");
-  if (!preview || !area || !box || !rawImageObj) return;
-
-  const areaRect = area.getBoundingClientRect();
-  const boxRect = box.getBoundingClientRect();
-
-  const boxLeftRel = boxRect.left - areaRect.left;
-  const boxTopRel = boxRect.top - areaRect.top;
-  const boxRightRel = boxRect.right - areaRect.left;
-  const boxBottomRel = boxRect.bottom - areaRect.top;
-
-  const natW = rawImageObj.naturalWidth || rawImageObj.width || 1;
-  const natH = rawImageObj.naturalHeight || rawImageObj.height || 1;
-  const renderW = natW * imgScale;
-  const renderH = natH * imgScale;
-
-  const currentLeftRel = baseLeft + posX;
-  const currentTopRel = baseTop + posY;
-
-  let clampedLeftRel = currentLeftRel;
-  let clampedTopRel = currentTopRel;
-
-  if (renderW >= boxRect.width) {
-    const minLeftRel = boxRightRel - renderW;
-    const maxLeftRel = boxLeftRel;
-    clampedLeftRel = Math.max(minLeftRel, Math.min(maxLeftRel, currentLeftRel));
-  }
-
-  if (renderH >= boxRect.height) {
-    const minTopRel = boxBottomRel - renderH;
-    const maxTopRel = boxTopRel;
-    clampedTopRel = Math.max(minTopRel, Math.min(maxTopRel, currentTopRel));
-  }
-
-  posX = clampedLeftRel - baseLeft;
-  posY = clampedTopRel - baseTop;
-  preview.style.transition = "none";
-  preview.style.transform = `translate3d(${posX}px, ${posY}px, 0px)`;
-}
-
-function getTouchDistance(t1, t2) {
-  const dx = t1.clientX - t2.clientX;
-  const dy = t1.clientY - t2.clientY;
-  return Math.hypot(dx, dy);
-}
-
-function bindCoverEditorEvents() {
-  if (coverEditorEventsBound) return;
-  coverEditorEventsBound = true;
-
-  const editorArea = document.getElementById("editorCanvasArea");
-  const preview = document.getElementById("editorImagePreview");
-  if (!editorArea || !preview) return;
-
-  editorArea.style.touchAction = "none";
-  preview.style.touchAction = "none";
-
-  editorArea.addEventListener("pointerdown", (e) => {
-    if (!rawImageObj || e.target.closest("button")) return;
-    isDraggingImg = true;
-    startMouseX = e.clientX;
-    startMouseY = e.clientY;
-    preview.style.transition = "none";
-    try {
-      editorArea.setPointerCapture(e.pointerId);
-    } catch (err) {}
-    e.preventDefault();
+  const cMini = sec.customBoxSizes.miniBox || {};
+  const cProd = sec.customBoxSizes.productBox || {};
+  return normalizeBoxSizes({
+    miniBox: { ...globalSizes.miniBox, ...cMini },
+    productBox: { ...globalSizes.productBox, ...cProd }
   });
-
-  editorArea.addEventListener("pointermove", (e) => {
-    if (!isDraggingImg || !rawImageObj) return;
-    const dx = e.clientX - startMouseX;
-    const dy = e.clientY - startMouseY;
-    startMouseX = e.clientX;
-    startMouseY = e.clientY;
-    posX += dx;
-    posY += dy;
-    preview.style.transform = `translate3d(${posX}px, ${posY}px, 0px)`;
-    e.preventDefault();
-  });
-
-  const finishDrag = (e) => {
-    if (!isDraggingImg) return;
-    isDraggingImg = false;
-    if (e && typeof e.pointerId === "number") {
-      try {
-        editorArea.releasePointerCapture(e.pointerId);
-      } catch (err) {}
-    }
-    applySmartBoundaryAndSnap();
-  };
-
-  editorArea.addEventListener("pointerup", finishDrag);
-  editorArea.addEventListener("pointercancel", finishDrag);
-
-  editorArea.addEventListener("touchstart", (e) => {
-    if (!rawImageObj) return;
-    if (e.touches.length === 2) {
-      isDraggingImg = false;
-      pinchStartDist = getTouchDistance(e.touches[0], e.touches[1]);
-      pinchStartScale = imgScale;
-    }
-  }, { passive: false });
-
-  editorArea.addEventListener("touchmove", (e) => {
-    if (!rawImageObj) return;
-    if (e.touches.length === 2 && pinchStartDist > 0) {
-      e.preventDefault();
-      const dist = getTouchDistance(e.touches[0], e.touches[1]);
-      setEditorZoomAroundCenter(pinchStartScale * (dist / pinchStartDist));
-    }
-  }, { passive: false });
-
-  editorArea.addEventListener("touchend", (e) => {
-    if (e.touches.length < 2) {
-      pinchStartDist = 0;
-    }
-  });
-
-  editorArea.addEventListener("wheel", (e) => {
-    if (!rawImageObj) return;
-    e.preventDefault();
-    const zoomFactor = e.deltaY < 0 ? 1.08 : 0.92;
-    setEditorZoomAroundCenter(imgScale * zoomFactor);
-  }, { passive: false });
 }
 
-function reopenAfterPhotoEditor(slotInfo) {
-  if (!OWNER_EDIT_MODE || !slotInfo) return;
-  if (slotInfo.reopenCoverModal) {
-    openCoverManagerModal();
-  } else if (slotInfo.reopenBoxEditModal) {
-    openCustomTextStylePopup({
-      targetType: "item",
-      sIdx: slotInfo.sIdx,
-      itemId: slotInfo.itemId,
-      modalTitle: slotInfo.modalTitle || "Item Edit",
-      initialScrollTop: slotInfo.modalScrollTop || 0
-    });
-  }
-}
-
-function cancelEditor() {
-  const slotInfo = pendingOwnerEditSlot ? { ...pendingOwnerEditSlot } : null;
-  pendingOwnerEditSlot = null;
-
-  const screen = document.getElementById("screenPhotoEditor");
-  const preview = document.getElementById("editorImagePreview");
-  if (preview) {
-    preview.onload = null;
-    preview.onerror = null;
-    preview.src = "";
-  }
-  if (screen) screen.style.display = "none";
-  rawImageObj = null;
-  onCoverEditorDone = null;
-  isDraggingImg = false;
-  pinchStartDist = 0;
-
-  reopenAfterPhotoEditor(slotInfo);
-}
-
-function confirmEditor() {
-  const slotInfo = pendingOwnerEditSlot ? { ...pendingOwnerEditSlot } : null;
-  pendingOwnerEditSlot = null;
-  const preview = document.getElementById("editorImagePreview");
-  const box = document.getElementById("cropFrameBox")?.getBoundingClientRect();
-  const cb = onCoverEditorDone;
-  onCoverEditorDone = null;
-
-  if (!rawImageObj || !preview || !box || !box.width || !box.height) {
-    cancelEditor();
+function syncNoBgCleanStyleTag(miniNoBg, prodNoBg) {
+  const tagId = "storeBoxNoBgCleanOverrideStyle";
+  let tagEl = document.getElementById(tagId);
+  if (!miniNoBg && !prodNoBg) {
+    if (tagEl) tagEl.remove();
     return;
   }
+  if (!tagEl) {
+    tagEl = document.createElement("style");
+    tagEl.id = tagId;
+    (document.head || document.documentElement).appendChild(tagEl);
+  }
 
-  try {
-    const canvas = document.createElement("canvas");
-    canvas.width = activeCropConfig.outW || 1080;
-    canvas.height = activeCropConfig.outH || 520;
-    const ctx = canvas.getContext("2d");
+  const rules = [];
+  if (miniNoBg) {
+    rules.push(`
+      .mini-box:not(.user-photo-only-box),
+      .mini-box:not(.user-photo-only-box) .mini-box-body,
+      .mini-box:not(.user-photo-only-box) .mini-box-name,
+      .mini-box:not(.user-photo-only-box) .mini-box-price,
+      .mini-box:not(.user-photo-only-box) .owner-item-inline-group {
+        background: transparent !important;
+        background-color: transparent !important;
+        border: none !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+        outline: none !important;
+      }
+      .mini-box:not(.user-photo-only-box) {
+        padding: 0 !important;
+        min-height: 0 !important;
+        height: auto !important;
+      }
+      .mini-box:not(.user-photo-only-box) .mini-box-body {
+        padding: 4px 0 0 0 !important;
+      }
+    `);
+  }
+  if (prodNoBg) {
+    rules.push(`
+      .item-box,
+      .item-box .item-info,
+      .item-box .item-name,
+      .item-box .item-price,
+      .item-box .owner-item-inline-group {
+        background: transparent !important;
+        background-color: transparent !important;
+        border: none !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+        outline: none !important;
+      }
+      .item-box {
+        padding: 0 !important;
+        min-height: 0 !important;
+        height: auto !important;
+      }
+      .item-box .item-info {
+        padding: 4px 0 0 0 !important;
+      }
+    `);
+  }
+  tagEl.textContent = rules.join("\n");
+}
 
-    const previewRect = preview.getBoundingClientRect();
-    const natW = rawImageObj.naturalWidth || rawImageObj.width || 1;
-    const natH = rawImageObj.naturalHeight || rawImageObj.height || 1;
-    const renderedWidth = previewRect.width || (natW * imgScale) || 1;
-    const renderedHeight = previewRect.height || (natH * imgScale) || 1;
+function formatItemPriceDisplay(item) {
+  if (!item) return "$0";
+  if (item.priceText !== undefined && item.priceText !== null && String(item.priceText).trim() !== "") {
+    const raw = String(item.priceText).trim();
+    return raw.startsWith("$") || raw.startsWith("₹") ? raw : `₹${raw}`;
+  }
+  const numVal = Number(item.price || 0);
+  return `₹${Number.isFinite(numVal) ? numVal : 0}`;
+}
 
-    const sX = Math.max(0, ((box.left - previewRect.left) / renderedWidth) * natW);
-    const sY = Math.max(0, ((box.top - previewRect.top) / renderedHeight) * natH);
-    const sW = Math.min(natW - sX, (box.width / renderedWidth) * natW);
-    const sH = Math.min(natH - sY, (box.height / renderedHeight) * natH);
+function getNumericItemPrice(item) {
+  if (!item) return 0;
+  if (typeof item.price === "number" && Number.isFinite(item.price)) return item.price;
+  const source = item.priceText !== undefined && item.priceText !== null ? String(item.priceText) : String(item.price || "0");
+  const match = source.match(/(\d+(?:\.\d+)?)/);
+  return match ? Number(match[1]) : 0;
+}
 
-    ctx.drawImage(rawImageObj, sX, sY, sW, sH, 0, 0, canvas.width, canvas.height);
-    const croppedUrl = canvas.toDataURL("image/jpeg", 0.85);
+function clampNum(val, min, max, fallback) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
 
-    const screen = document.getElementById("screenPhotoEditor");
-    if (preview) {
-      preview.onload = null;
-      preview.onerror = null;
-      preview.src = "";
+function normalizeHexColor(val, fallback) {
+  if (typeof val === "string" && /^#[0-9a-fA-F]{6}$/.test(val.trim())) {
+    return val.trim();
+  }
+  return fallback;
+}
+
+function normalizeBoxSizes(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  const mini = src.miniBox && typeof src.miniBox === "object" ? src.miniBox : {};
+  const prod = src.productBox && typeof src.productBox === "object" ? src.productBox : {};
+
+  return {
+    miniBox: {
+      width: clampNum(mini.width, 64, 180, DEFAULT_BOX_SIZES.miniBox.width),
+      height: clampNum(mini.height, 90, 240, DEFAULT_BOX_SIZES.miniBox.height),
+      imgHeight: clampNum(mini.imgHeight, 44, 160, DEFAULT_BOX_SIZES.miniBox.imgHeight),
+      fontSize: clampNum(mini.fontSize, 9, 26, DEFAULT_BOX_SIZES.miniBox.fontSize),
+      bgColor: normalizeHexColor(mini.bgColor, DEFAULT_BOX_SIZES.miniBox.bgColor),
+      priceFontSize: clampNum(mini.priceFontSize, 9, 26, DEFAULT_BOX_SIZES.miniBox.priceFontSize),
+      priceColor: normalizeHexColor(mini.priceColor, DEFAULT_BOX_SIZES.miniBox.priceColor),
+      textBgTransparent: Boolean(mini.textBgTransparent)
+    },
+    productBox: {
+      width: clampNum(prod.width, 110, 320, DEFAULT_BOX_SIZES.productBox.width),
+      height: clampNum(prod.height, 165, 420, DEFAULT_BOX_SIZES.productBox.height),
+      imgHeight: clampNum(prod.imgHeight, 80, 260, DEFAULT_BOX_SIZES.productBox.imgHeight),
+      fontSize: clampNum(prod.fontSize, 10, 30, DEFAULT_BOX_SIZES.productBox.fontSize),
+      bgColor: normalizeHexColor(prod.bgColor, DEFAULT_BOX_SIZES.productBox.bgColor),
+      priceFontSize: clampNum(prod.priceFontSize, 10, 28, DEFAULT_BOX_SIZES.productBox.priceFontSize),
+      priceColor: normalizeHexColor(prod.priceColor, DEFAULT_BOX_SIZES.productBox.priceColor),
+      textBgTransparent: Boolean(prod.textBgTransparent)
     }
-    if (screen) screen.style.display = "none";
-    rawImageObj = null;
-    isDraggingImg = false;
-    pinchStartDist = 0;
+  };
+}
 
-    if (typeof cb === "function") {
-      cb(croppedUrl);
-    }
-    reopenAfterPhotoEditor(slotInfo);
-  } catch (err) {
-    cancelEditor();
-    alert("Photo crop failed. Try another photo.");
+function renderItemNameLines(containerEl, rawText, alignMode = "left") {
+  if (!containerEl) return;
+  const textStr = String(rawText ?? "");
+  const lines = textStr.split(/\r?\n/);
+
+  containerEl.innerHTML = "";
+  containerEl.style.setProperty("display", "block", "important");
+  containerEl.style.setProperty("width", "100%", "important");
+  containerEl.style.setProperty("max-width", "100%", "important");
+  containerEl.style.setProperty("min-width", "0", "important");
+  containerEl.style.setProperty("overflow", "hidden", "important");
+  containerEl.style.setProperty("text-align", alignMode, "important");
+
+  lines.forEach((lineStr) => {
+    const lineDiv = document.createElement("div");
+    lineDiv.textContent = lineStr.length > 0 ? lineStr : "\u00A0";
+    lineDiv.style.setProperty("display", "block", "important");
+    lineDiv.style.setProperty("width", "100%", "important");
+    lineDiv.style.setProperty("max-width", "100%", "important");
+    lineDiv.style.setProperty("white-space", "pre", "important");
+    lineDiv.style.setProperty("overflow", "hidden", "important");
+    lineDiv.style.setProperty("text-overflow", "clip", "important");
+    lineDiv.style.setProperty("word-break", "normal", "important");
+    lineDiv.style.setProperty("overflow-wrap", "normal", "important");
+    lineDiv.style.setProperty("text-align", alignMode, "important");
+    containerEl.appendChild(lineDiv);
+  });
+}
+
+function applyPriceVisualStyle(priceEl, item, defaultBoxPriceStyle) {
+  if (!priceEl) return;
+  const customSize = item && Number.isFinite(Number(item.priceFontSize)) && Number(item.priceFontSize) > 0
+    ? Number(item.priceFontSize)
+    : defaultBoxPriceStyle.priceFontSize;
+  const customColor = item && item.priceColor
+    ? normalizeHexColor(item.priceColor, defaultBoxPriceStyle.priceColor)
+    : defaultBoxPriceStyle.priceColor;
+
+  priceEl.style.setProperty("font-size", `${customSize}px`, "important");
+  priceEl.style.setProperty("color", customColor, "important");
+  priceEl.style.setProperty("font-weight", "700", "important");
+  if (defaultBoxPriceStyle && defaultBoxPriceStyle.textBgTransparent) {
+    priceEl.style.setProperty("background", "transparent", "important");
+    priceEl.style.setProperty("background-color", "transparent", "important");
+    priceEl.style.setProperty("border", "none", "important");
+    priceEl.style.setProperty("box-shadow", "none", "important");
   }
 }
 
-function openCoverPhotoEditor(file, onDone, cropDims = null) {
-  if (!file || typeof onDone !== "function") return;
-  onCoverEditorDone = onDone;
-  ensureCoverEditorDOM();
-  applyCropFrameSize(cropDims);
-
-  const screen = document.getElementById("screenPhotoEditor");
-  const preview = document.getElementById("editorImagePreview");
-  if (screen) screen.style.display = "flex";
-  if (!preview) return;
-
-  preview.style.transition = "none";
-  preview.src = "";
-
-  const reader = new FileReader();
-  reader.onload = function (e) {
-    const dataUrl = e.target && e.target.result;
-    if (!dataUrl) {
-      cancelEditor();
-      return;
-    }
-
-    const img = new Image();
-    img.onerror = function () {
-      cancelEditor();
-      alert("Could not load image.");
-    };
-    img.onload = function () {
-      rawImageObj = img;
-      preview.src = dataUrl;
-
-      setTimeout(() => {
-        const area = document.getElementById("editorCanvasArea");
-        const box = document.getElementById("cropFrameBox");
-        if (!area || !box || !rawImageObj) return;
-
-        const areaRect = area.getBoundingClientRect();
-        const boxRect = box.getBoundingClientRect();
-        const natW = rawImageObj.naturalWidth || rawImageObj.width || 1;
-        const natH = rawImageObj.naturalHeight || rawImageObj.height || 1;
-        const boxW = boxRect.width || activeCropConfig.frameW || 290;
-        const boxH = boxRect.height || activeCropConfig.frameH || 140;
-
-        minScale = Math.max(boxW / natW, boxH / natH) || 1;
-        maxScale = minScale * 3.0;
-        imgScale = minScale;
-
-        const renderW = natW * imgScale;
-        const renderH = natH * imgScale;
-        preview.style.width = renderW + "px";
-        preview.style.height = renderH + "px";
-
-        const centerXRel = ((boxRect.left + boxRect.right) / 2 || (areaRect.width / 2)) - (areaRect.left || 0);
-        const centerYRel = ((boxRect.top + boxRect.bottom) / 2 || (areaRect.height / 2)) - (areaRect.top || 0);
-
-        baseLeft = centerXRel - renderW / 2;
-        baseTop = centerYRel - renderH / 2;
-
-        preview.style.left = baseLeft + "px";
-        preview.style.top = baseTop + "px";
-        posX = 0;
-        posY = 0;
-        preview.style.transform = "translate3d(0px, 0px, 0px)";
-      }, 30);
-    };
-    img.src = dataUrl;
-  };
-  reader.onerror = function () {
-    cancelEditor();
-    alert("Failed to read file.");
-  };
-  reader.readAsDataURL(file);
-}
-
-function peekNextCoverHint() {
-  const track = document.getElementById("coverSliderTrack");
-  if (!track || OWNER_EDIT_MODE) return;
-  const peekAmount = Math.min(80, Math.round(track.clientWidth * 0.22));
-  if (peekAmount <= 0) return;
-
-  track.scrollTo({ left: peekAmount, behavior: "smooth" });
-  setTimeout(() => {
-    if (document.body.contains(track)) {
-      track.scrollTo({ left: 0, behavior: "smooth" });
-    }
-  }, 650);
-}
-
-function ensureOwnerInlineFileInput() {
-  let input = document.getElementById("ownerLivePhotoInput");
-  if (!input) {
-    input = document.createElement("input");
-    input.type = "file";
-    input.id = "ownerLivePhotoInput";
-    input.accept = "image/*";
-    input.style.display = "none";
-    document.body.appendChild(input);
+function getActiveThemeColor(data) {
+  if (data && typeof data.themeColor === "string" && /^#[0-9a-fA-F]{6}$/.test(data.themeColor.trim())) {
+    return data.themeColor.trim();
   }
-
-  input.onchange = async (e) => {
-    const file = e.target.files && e.target.files[0];
-    const slotInfo = pendingOwnerEditSlot ? { ...pendingOwnerEditSlot } : null;
-    e.target.value = "";
-
-    if (!file || !slotInfo) {
-      pendingOwnerEditSlot = null;
-      return;
-    }
-
-    if (slotInfo.type === "cover") {
-      openCoverPhotoEditor(file, (adjustedUrl) => {
-        const data = getWorkingStoreData();
-        if (!Array.isArray(data.coverSlots)) data.coverSlots = [""];
-        const slotIdx = Number.isInteger(slotInfo.slotIdx) ? slotInfo.slotIdx : 0;
-        while (data.coverSlots.length <= slotIdx) {
-          data.coverSlots.push("");
-        }
-        const wasFirstEmpty = slotIdx === 0 && !data.coverSlots[0];
-        data.coverSlots[slotIdx] = adjustedUrl;
-        data.coverImg = data.coverSlots.find(Boolean) || adjustedUrl;
-        syncCoverOnlyEditState();
-        if (wasFirstEmpty) {
-          peekNextCoverHint();
-        }
-      });
-    } else if (slotInfo.type === "item") {
-      const data = getWorkingStoreData();
-      const cropDims = getBoxCropFrameDimensions(data, slotInfo.sIdx);
-      openCoverPhotoEditor(file, (croppedUrl) => {
-        if (!croppedUrl) return;
-        const workingData = getWorkingStoreData();
-        const { sIdx, itemId } = slotInfo;
-        const item = workingData.sections[sIdx]?.items?.find((i) => i.id === itemId);
-        if (item) {
-          item.img = croppedUrl;
-        }
-        syncTargetBoxPhotoOnScreen(sIdx, itemId, croppedUrl);
-      }, cropDims);
-    }
-  };
-
-  return input;
+  const cssVar = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(cssVar)) {
+    return cssVar;
+  }
+  return "#0f766e";
 }
 
-function addCoverInEditMode() {
+function applyStripBarStyle(stripEl, sec) {
+  if (!stripEl) return;
+
   const data = getWorkingStoreData();
-  const maxAllowed = MAX_COVER_SLOTS;
-  if (!Array.isArray(data.coverSlots)) data.coverSlots = [""];
-  if (data.coverSlots.length >= maxAllowed) {
-    alert(`Cover limit reached (${maxAllowed} max).`);
-    return;
-  }
-  if ((data.coverSlotsLimit || 1) < data.coverSlots.length + 1) {
-    data.coverSlotsLimit = data.coverSlots.length + 1;
-  }
-  data.coverSlots.push("");
-  syncCoverOnlyEditState();
-  const track = document.getElementById("coverSliderTrack");
-  if (track) {
-    track.scrollTo({ left: track.scrollWidth, behavior: "smooth" });
-  }
-}
+  const themeCol = getActiveThemeColor(data);
+  const topCol = sec && sec.barGradTop ? normalizeHexColor(sec.barGradTop, "") : "";
+  const botCol = sec && sec.barGradBottom ? normalizeHexColor(sec.barGradBottom, "") : "";
+  const customBg = sec && sec.barBgColor ? normalizeHexColor(sec.barBgColor, "") : "";
 
-function removeCoverSlotAt(slotIdx) {
-  const data = getWorkingStoreData();
-  if (!Array.isArray(data.coverSlots) || data.coverSlots.length === 0) {
-    data.coverSlots = [""];
+  const fillBg = (topCol && botCol)
+    ? `linear-gradient(to bottom, ${topCol} 0%, ${botCol} 100%)`
+    : (customBg || "");
+
+  if (fillBg) {
+    stripEl.style.setProperty("background", fillBg, "important");
+    if (topCol || customBg) {
+      stripEl.style.setProperty("background-color", topCol || customBg, "important");
+    }
   }
 
-  if (data.coverSlots.length <= 1) {
-    data.coverSlots[0] = "";
-    data.coverImg = "";
+  if (sec && Number.isFinite(Number(sec.barHeight)) && Number(sec.barHeight) > 0) {
+    const h = clampNum(sec.barHeight, 24, 80, 36);
+    stripEl.style.setProperty("min-height", `${h}px`, "important");
+    stripEl.style.setProperty("height", `${h}px`, "important");
+  }
+  stripEl.style.setProperty("display", "flex", "important");
+  stripEl.style.setProperty("align-items", "center", "important");
+  stripEl.style.setProperty("position", "relative", "important");
+  stripEl.style.setProperty("overflow", "visible", "important");
+  stripEl.style.setProperty("box-sizing", "border-box", "important");
+
+  stripEl.querySelectorAll(".strip-title, .owner-inline-edit-btn").forEach((child) => {
+    child.style.setProperty("position", "relative", "important");
+    child.style.setProperty("z-index", "2", "important");
+  });
+
+  const sp = sec && sec.barSpacing && typeof sec.barSpacing === "object" ? sec.barSpacing : null;
+  const padTop = sp && Number.isFinite(Number(sp.top)) ? clampNum(sp.top, 0, 30, 6) : null;
+  const padBot = sp && Number.isFinite(Number(sp.bottom)) ? clampNum(sp.bottom, 0, 30, 6) : null;
+  const padLeft = sp && Number.isFinite(Number(sp.left)) ? clampNum(sp.left, 0, 36, 12) : null;
+  const padRight = sp && Number.isFinite(Number(sp.right)) ? clampNum(sp.right, 0, 36, 12) : null;
+
+  if (padTop !== null) stripEl.style.setProperty("padding-top", `${padTop}px`, "important");
+  if (padBot !== null) stripEl.style.setProperty("padding-bottom", `${padBot}px`, "important");
+
+  stripEl.querySelectorAll(".strip-side-edge-cap").forEach((el) => el.remove());
+  stripEl.style.removeProperty("clip-path");
+
+  const shapeMode = (sec && sec.barShape) || "default";
+  const edgeColor = shapeMode === "default" ? (topCol || customBg || themeCol) : themeCol;
+
+  if (shapeMode === "square") {
+    stripEl.style.setProperty("border-radius", "0px", "important");
+    stripEl.style.setProperty("border-top", "none", "important");
+    stripEl.style.setProperty("border-bottom", "none", "important");
+    stripEl.style.setProperty("border-left", `10px solid ${edgeColor}`, "important");
+    stripEl.style.setProperty("border-right", `10px solid ${edgeColor}`, "important");
+    stripEl.style.setProperty("padding-left", `${padLeft !== null ? padLeft : 14}px`, "important");
+    stripEl.style.setProperty("padding-right", `${padRight !== null ? padRight : 14}px`, "important");
+  } else if (shapeMode === "round") {
+    stripEl.style.setProperty("border-radius", "999px", "important");
+    stripEl.style.setProperty("border-top", "none", "important");
+    stripEl.style.setProperty("border-bottom", "none", "important");
+    stripEl.style.setProperty("border-left", `10px solid ${edgeColor}`, "important");
+    stripEl.style.setProperty("border-right", `10px solid ${edgeColor}`, "important");
+    stripEl.style.setProperty("padding-left", `${padLeft !== null ? padLeft : 16}px`, "important");
+    stripEl.style.setProperty("padding-right", `${padRight !== null ? padRight : 16}px`, "important");
+  } else if (shapeMode === "triangle") {
+    stripEl.style.setProperty("border-radius", "0px", "important");
+    stripEl.style.setProperty("border", "none", "important");
+    stripEl.style.setProperty("padding-left", `${(padLeft !== null ? padLeft : 10) + 18}px`, "important");
+    stripEl.style.setProperty("padding-right", `${(padRight !== null ? padRight : 10) + 18}px`, "important");
+
+    const leftCap = document.createElement("span");
+    leftCap.className = "strip-side-edge-cap";
+    leftCap.style.cssText =
+      `position:absolute;left:0;top:0;bottom:0;width:18px;background:${edgeColor};clip-path:polygon(100% 0%, 0% 50%, 100% 100%);pointer-events:none;z-index:1;`;
+
+    const rightCap = document.createElement("span");
+    rightCap.className = "strip-side-edge-cap";
+    rightCap.style.cssText =
+      `position:absolute;right:0;top:0;bottom:0;width:18px;background:${edgeColor};clip-path:polygon(0% 0%, 100% 50%, 0% 100%);pointer-events:none;z-index:1;`;
+
+    stripEl.appendChild(leftCap);
+    stripEl.appendChild(rightCap);
   } else {
-    const safeIdx = Math.max(0, Math.min(data.coverSlots.length - 1, slotIdx));
-    data.coverSlots.splice(safeIdx, 1);
-    data.coverImg = data.coverSlots.find(Boolean) || "";
-  }
+    stripEl.style.removeProperty("border-top");
+    stripEl.style.removeProperty("border-bottom");
+    stripEl.style.removeProperty("border-left");
+    stripEl.style.removeProperty("border-right");
+    stripEl.style.removeProperty("border-radius");
 
-  syncCoverOnlyEditState();
-}
+    const cs = window.getComputedStyle(stripEl);
+    const tl = cs.borderTopLeftRadius;
+    const bl = cs.borderBottomLeftRadius;
+    const bwLeft = parseFloat(cs.borderLeftWidth) || 0;
+    const sideW = bwLeft > 0 ? `${bwLeft}px` : "5px";
+    const sideStyle = cs.borderLeftStyle && cs.borderLeftStyle !== "none" ? cs.borderLeftStyle : "solid";
+    const sideCol = cs.borderLeftColor && cs.borderLeftColor !== "rgba(0, 0, 0, 0)" ? cs.borderLeftColor : edgeColor;
 
-function addBoxToSection(sIdx) {
-  const data = getWorkingStoreData();
-  const sec = data.sections[sIdx];
-  if (!sec) return;
-  const rowCap = sIdx === 0 ? MAX_TOP_ROW_BOXES : MAX_INDEX_BOXES;
-  const maxBoxes = Math.min(rowCap, Math.max(0, Number(data.indexBoxLimit ?? rowCap)));
-  const currentCount = sec.items.length;
+    if (tl && tl !== "0px") {
+      stripEl.style.setProperty("border-top-right-radius", tl, "important");
+    }
+    if (bl && bl !== "0px") {
+      stripEl.style.setProperty("border-bottom-right-radius", bl, "important");
+    }
+    stripEl.style.setProperty("border-left", `${sideW} ${sideStyle} ${sideCol}`, "important");
+    stripEl.style.setProperty("border-right", `${sideW} ${sideStyle} ${sideCol}`, "important");
 
-  if (currentCount >= maxBoxes) {
-    alert(`Box limit reached (${maxBoxes} max).`);
-    return;
-  }
-
-  sec.items.push({
-    id: `${sIdx}-${Date.now()}-${sec.items.length + 1}`,
-    name: "Item",
-    price: 0,
-    priceText: "0",
-    priceFontSize: null,
-    priceColor: null,
-    img: "",
-    nameStyle: null
-  });
-
-  renderSections();
-  attachOwnerStoreEditHandlers();
-}
-
-function removeBoxFromSection(sIdx) {
-  const data = getWorkingStoreData();
-  const sec = data.sections[sIdx];
-  if (!sec) return;
-  const minBoxes = 1;
-  if (sec.items.length <= minBoxes) return;
-
-  sec.items.pop();
-  renderSections();
-  attachOwnerStoreEditHandlers();
-}
-
-function addBottomStoreRow() {
-  const data = getWorkingStoreData();
-  const maxRows = Math.min(MAX_INDEX_BOXES, Math.max(1, Number(data.indexBoxLimit ?? MAX_INDEX_BOXES)));
-  if (data.sections.length >= maxRows) {
-    alert(`Row limit reached (${maxRows} max).`);
-    return;
-  }
-
-  const rowNum = data.sections.length + 1;
-  const items = [];
-  for (let i = 1; i <= 5; i++) {
-    items.push({
-      id: `${rowNum}-${Date.now()}-${i}`,
-      name: "Item",
-      price: 0,
-      priceText: "0",
-      priceFontSize: null,
-      priceColor: null,
-      img: "",
-      nameStyle: null
-    });
-  }
-  data.sections.push({
-    title: "Name",
-    items,
-    titleStyle: null,
-    barBgColor: "",
-    barGradTop: "",
-    barGradBottom: "",
-    barShape: "default",
-    barShapeSize: 16,
-    barShapeSizes: { default: 16, square: 16, round: 20, triangle: 18 },
-    barSize: 100,
-    barSpacing: null,
-    barHidden: false,
-    barHeight: 36,
-    customBoxSizes: null,
-    customAd: null
-  });
-
-  renderSections();
-  attachOwnerStoreEditHandlers();
-}
-
-function removeBottomStoreRow() {
-  const data = getWorkingStoreData();
-  if (data.sections.length <= 1) return;
-  data.sections.pop();
-  renderSections();
-  attachOwnerStoreEditHandlers();
-}
-
-function enableStoreNameDragOnCover(coverWrap, overlayEl) {
-  const data = getWorkingStoreData();
-  if (!data.titlePos) data.titlePos = { x: 0, y: 0 };
-  overlayEl.style.cursor = "move";
-  overlayEl.style.touchAction = "none";
-
-  let dragging = false;
-  let startX = 0;
-  let startY = 0;
-
-  overlayEl.onpointerdown = (e) => {
-    if (e.target.closest("button")) return;
-    e.stopPropagation();
-    dragging = true;
-    overlayEl.setPointerCapture(e.pointerId);
-    startX = e.clientX - (Number(data.titlePos.x) || 0);
-    startY = e.clientY - (Number(data.titlePos.y) || 0);
-  };
-
-  overlayEl.onpointermove = (e) => {
-    if (!dragging) return;
-    const wrapRect = coverWrap.getBoundingClientRect();
-    const boxW = overlayEl.offsetWidth || 0;
-    const boxH = overlayEl.offsetHeight || 0;
-
-    const maxX = Math.max(0, wrapRect.width - boxW);
-    const maxY = Math.max(0, wrapRect.height - boxH);
-
-    const nx = Math.min(maxX, Math.max(0, e.clientX - startX));
-    const ny = Math.min(maxY, Math.max(0, e.clientY - startY));
-
-    const rx = Math.round(nx);
-    const ry = Math.round(ny);
-    data.titlePos = { x: rx, y: ry };
-    data.titlePosNorm = {
-      rx: maxX > 0 ? rx / maxX : 0,
-      ry: maxY > 0 ? ry / maxY : 0
-    };
-    overlayEl.style.left = `${rx}px`;
-    overlayEl.style.top = `${ry}px`;
-  };
-
-  overlayEl.onpointerup = () => {
-    dragging = false;
-  };
-}
-
-function attachOwnerStoreEditHandlers() {
-  if (!OWNER_EDIT_MODE || document.body.getAttribute("data-page") === "owner") return;
-
-  const data = getWorkingStoreData();
-  removeOwnerStoreEditUI();
-
-  const fixedEditorColor = getEditorFixedColor();
-
-  const bar = document.createElement("div");
-  bar.id = "ownerLiveSaveBar";
-  bar.style.cssText =
-    `position:sticky;top:0;z-index:80;background:${fixedEditorColor};color:#ffffff;padding:8px 12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 2px 8px rgba(15,23,42,0.16);`;
-
-  const topRow = document.createElement("div");
-  topRow.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;";
-
-  const info = document.createElement("span");
-  info.textContent = "Store Editor (Draft Mode)";
-  info.style.cssText = "font-size:0.82rem;font-weight:700;letter-spacing:0.2px;";
-
-  const primaryActions = document.createElement("div");
-  primaryActions.style.cssText = "display:flex;gap:6px;align-items:center;";
-
-  const saveBtn = document.createElement("button");
-  saveBtn.id = "ownerLiveSaveBtn";
-  saveBtn.type = "button";
-  saveBtn.textContent = "Save";
-  saveBtn.style.cssText =
-    `padding:6px 14px;border:none;border-radius:8px;background:#ffffff;color:${SOFT_POPUP_BTN_TEXT};font-size:0.8rem;font-weight:800;cursor:pointer;`;
-  saveBtn.onclick = () => {
-    commitDraftStoreData();
-    draftStoreData = JSON.parse(JSON.stringify(storeData));
-    renderHeader();
-    renderSections();
-    attachOwnerStoreEditHandlers();
-    showBottomSavedPopup("Saved Successfully");
-  };
-
-  const backBtn = document.createElement("button");
-  backBtn.type = "button";
-  backBtn.textContent = "Exit";
-  backBtn.style.cssText =
-    "padding:6px 10px;border:1px solid rgba(255,255,255,0.65);border-radius:8px;background:rgba(255,255,255,0.12);color:#ffffff;font-size:0.78rem;font-weight:700;cursor:pointer;";
-  backBtn.onclick = () => {
-    setOwnerEditMode(false);
-    draftStoreData = null;
-    removeOwnerStoreEditUI();
-    window.location.href = "index.html";
-  };
-
-  primaryActions.appendChild(saveBtn);
-  primaryActions.appendChild(backBtn);
-  topRow.appendChild(info);
-  topRow.appendChild(primaryActions);
-
-  const toolsRow = document.createElement("div");
-  toolsRow.style.cssText = "display:flex;gap:6px;align-items:center;flex-wrap:wrap;";
-
-  const makeToolBtn = (label, onClickFn, isHighlighted = false) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.textContent = label;
-    btn.style.cssText = isHighlighted
-      ? `padding:5px 10px;border:1px solid #ffffff;border-radius:8px;background:#ffffff;color:${SOFT_POPUP_BTN_TEXT};font-size:0.76rem;font-weight:800;cursor:pointer;`
-      : "padding:5px 10px;border:1px solid rgba(255,255,255,0.55);border-radius:8px;background:rgba(255,255,255,0.16);color:#ffffff;font-size:0.76rem;font-weight:700;cursor:pointer;";
-    btn.onclick = (e) => {
-      e.stopPropagation();
-      onClickFn();
-    };
-    return btn;
-  };
-
-  const allStripsHidden = Array.isArray(data.sections) && data.sections.length > 0 && data.sections.every((s) => Boolean(s.barHidden));
-
-  toolsRow.appendChild(makeToolBtn("Store Name", () => openStoreNameEditorPopup()));
-  toolsRow.appendChild(makeToolBtn("Cover", () => openCoverManagerModal()));
-  toolsRow.appendChild(makeToolBtn("Theme Color", () => openCustomColourPickerModal()));
-  toolsRow.appendChild(
-    makeToolBtn(
-      allStripsHidden ? "Show All Strips" : "Hide All Strips",
-      () => {
-        const targetHide = !allStripsHidden;
-        (data.sections || []).forEach((s) => {
-          s.barHidden = targetHide;
-        });
-        renderSections();
-        attachOwnerStoreEditHandlers();
-      },
-      allStripsHidden
-    )
-  );
-
-  bar.appendChild(topRow);
-  bar.appendChild(toolsRow);
-  document.body.prepend(bar);
-
-  const coverWrap = document.querySelector(".cover-wrapper");
-  if (coverWrap) {
-    coverWrap.style.position = "relative";
-    coverWrap.style.overflow = "hidden";
-
-    const overlayEl = typeof ensureCoverStoreTitleElements === "function"
-      ? ensureCoverStoreTitleElements(coverWrap).overlayEl
-      : coverWrap.querySelector(".cover-overlay");
-    const titleEl = document.getElementById("storeTitle");
-    if (overlayEl && titleEl) {
-      overlayEl.style.setProperty("z-index", "22", "important");
-      overlayEl.style.setProperty("display", "inline-flex", "important");
-      enableStoreNameDragOnCover(coverWrap, overlayEl);
+    if (padLeft !== null) {
+      stripEl.style.setProperty("padding-left", `${padLeft}px`, "important");
+    }
+    if (padRight !== null) {
+      stripEl.style.setProperty("padding-right", `${padRight}px`, "important");
+    } else if (cs.paddingLeft && cs.paddingLeft !== "0px") {
+      stripEl.style.setProperty("padding-right", cs.paddingLeft, "important");
     }
   }
+}
+
+function syncStripBarCornerDesign() {
+  const data = getWorkingStoreData();
+  const stripEls = document.querySelectorAll("#sectionsContainer .strip-bar");
+  if (stripEls.length > 0) {
+    stripEls.forEach((stripEl, idx) => {
+      const sec = data.sections && data.sections[idx] ? data.sections[idx] : null;
+      applyStripBarStyle(stripEl, sec);
+    });
+  } else {
+    document.querySelectorAll(".strip-bar").forEach((stripEl) => {
+      applyStripBarStyle(stripEl, null);
+    });
+  }
+}
+
+function applyInnerBoxColor(boxEl, innerSelector, boxCfg) {
+  const safeColor = normalizeHexColor(boxCfg && boxCfg.bgColor, "#ffffff");
+  const isNoBg = Boolean(boxCfg && boxCfg.textBgTransparent);
+  const innerEl = boxEl.querySelector(innerSelector);
+
+  if (isNoBg) {
+    boxEl.style.setProperty("background", "transparent", "important");
+    boxEl.style.setProperty("background-color", "transparent", "important");
+    boxEl.style.setProperty("border", "none", "important");
+    boxEl.style.setProperty("box-shadow", "none", "important");
+    boxEl.style.setProperty("padding", "0px", "important");
+    boxEl.style.setProperty("min-height", "0px", "important");
+    boxEl.style.setProperty("height", "auto", "important");
+    boxEl.style.setProperty("overflow", "visible", "important");
+    if (innerEl) {
+      innerEl.style.setProperty("background", "transparent", "important");
+      innerEl.style.setProperty("background-color", "transparent", "important");
+      innerEl.style.setProperty("border", "none", "important");
+      innerEl.style.setProperty("box-shadow", "none", "important");
+      innerEl.style.setProperty("padding", "4px 0 0 0", "important");
+      innerEl.style.setProperty("margin", "0", "important");
+    }
+  } else {
+    boxEl.style.setProperty("background", safeColor, "important");
+    boxEl.style.setProperty("background-color", safeColor, "important");
+    boxEl.style.removeProperty("border");
+    boxEl.style.removeProperty("box-shadow");
+    boxEl.style.removeProperty("padding");
+    boxEl.style.setProperty("overflow", "hidden", "important");
+    if (innerEl) {
+      innerEl.style.setProperty("background", safeColor, "important");
+      innerEl.style.setProperty("background-color", safeColor, "important");
+      innerEl.style.removeProperty("border");
+      innerEl.style.removeProperty("box-shadow");
+      innerEl.style.removeProperty("padding");
+      innerEl.style.removeProperty("margin");
+    }
+  }
+}
+
+function applyBoxSizeStyles() {
+  const data = getWorkingStoreData();
+  const baseSizes = normalizeBoxSizes(data.boxSizes);
+  data.boxSizes = baseSizes;
+
+  const anyMiniNoBg = Boolean(
+    baseSizes.miniBox.textBgTransparent ||
+    (data.sections || []).some((s) => s && s.customBoxSizes && s.customBoxSizes.miniBox && s.customBoxSizes.miniBox.textBgTransparent)
+  );
+  const anyProdNoBg = Boolean(
+    baseSizes.productBox.textBgTransparent ||
+    (data.sections || []).some((s) => s && s.customBoxSizes && s.customBoxSizes.productBox && s.customBoxSizes.productBox.textBgTransparent)
+  );
+  syncNoBgCleanStyleTag(anyMiniNoBg, anyProdNoBg);
+
+  const root = document.documentElement;
+  root.style.setProperty("--mini-box-w", `${baseSizes.miniBox.width}px`);
+  root.style.setProperty("--mini-box-h", `${baseSizes.miniBox.height}px`);
+  root.style.setProperty("--mini-box-img-h", `${baseSizes.miniBox.imgHeight}px`);
+  root.style.setProperty("--mini-box-font-sz", `${baseSizes.miniBox.fontSize}px`);
+  root.style.setProperty("--mini-box-bg", baseSizes.miniBox.textBgTransparent ? "transparent" : baseSizes.miniBox.bgColor);
+  root.style.setProperty("--mini-price-sz", `${baseSizes.miniBox.priceFontSize}px`);
+  root.style.setProperty("--mini-price-color", baseSizes.miniBox.priceColor);
+
+  root.style.setProperty("--product-box-w", `${baseSizes.productBox.width}px`);
+  root.style.setProperty("--product-box-h", `${baseSizes.productBox.height}px`);
+  root.style.setProperty("--product-box-img-h", `${baseSizes.productBox.imgHeight}px`);
+  root.style.setProperty("--product-box-font-sz", `${baseSizes.productBox.fontSize}px`);
+  root.style.setProperty("--product-box-bg", baseSizes.productBox.textBgTransparent ? "transparent" : baseSizes.productBox.bgColor);
+  root.style.setProperty("--product-price-sz", `${baseSizes.productBox.priceFontSize}px`);
+  root.style.setProperty("--product-price-color", baseSizes.productBox.priceColor);
 
   const sectionEls = document.querySelectorAll("#sectionsContainer .row-section");
   sectionEls.forEach((secEl, sIdx) => {
-    const sec = data.sections[sIdx];
-    if (!sec) return;
+    const sec = (data.sections && data.sections[sIdx]) || null;
+    const sizes = getEffectiveBoxSizesForSection(data, sIdx);
+    const secItems = (sec && Array.isArray(sec.items)) ? sec.items : [];
 
-    const stripEl = secEl.querySelector(".strip-bar");
-    const stripTitle = secEl.querySelector(".strip-title");
-    if (stripEl && stripTitle) {
-      applyLiveStripOnlyPreview(sIdx, stripEl, sec);
-      const stripControlsWrap = document.createElement("div");
-      stripControlsWrap.className = "owner-inline-edit-btn";
-      stripControlsWrap.style.cssText = "margin-left:auto;display:flex;align-items:center;gap:4px;";
+    if (sIdx === 0) {
+      const fiveRow = secEl.querySelector(".five-boxes-row");
+      if (fiveRow) {
+        fiveRow.style.setProperty("overflow-x", "auto", "important");
+        fiveRow.style.setProperty("flex-wrap", "nowrap", "important");
+      }
 
-      const secEditBtn = document.createElement("button");
-      secEditBtn.type = "button";
-      secEditBtn.textContent = "Edit Name";
-      secEditBtn.style.cssText =
-        "padding:3px 7px;border:1px solid #e2e8f0;border-radius:6px;background:#ffffff;color:#111827;font-size:0.72rem;font-weight:700;cursor:pointer;";
-      secEditBtn.onclick = (e) => {
-        e.stopPropagation();
-        openCustomTextStylePopup({
-          targetType: "section",
-          sIdx,
-          modalTitle: `Row ${sIdx + 1} Strip Name & Style`
-        });
-      };
+      secEl.querySelectorAll(".mini-box:not(.user-photo-only-box)").forEach((box, idx) => {
+        const item = secItems[idx] || null;
+        const w = sizes.miniBox.width;
+        const h = sizes.miniBox.height;
 
-      const stripHeightBtn = document.createElement("button");
-      stripHeightBtn.type = "button";
-      stripHeightBtn.textContent = "Strip Style";
-      stripHeightBtn.style.cssText =
-        "padding:3px 7px;border:1px solid #e2e8f0;border-radius:6px;background:#ffffff;color:#111827;font-size:0.72rem;font-weight:700;cursor:pointer;";
-      stripHeightBtn.onclick = (e) => {
-        e.stopPropagation();
-        openStripHeightEditorModal(sIdx, stripEl);
-      };
+        box.style.setProperty("box-sizing", "border-box", "important");
+        box.style.setProperty("flex", `0 0 ${w}px`, "important");
+        box.style.setProperty("width", `${w}px`, "important");
+        box.style.setProperty("min-width", `${w}px`, "important");
+        box.style.setProperty("max-width", `${w}px`, "important");
 
-      const hideStripBtn = document.createElement("button");
-      hideStripBtn.type = "button";
-      hideStripBtn.textContent = "Hide";
-      hideStripBtn.style.cssText =
-        "padding:3px 7px;border:1px solid #fecaca;border-radius:6px;background:#fff5f5;color:#b91c1c;font-size:0.72rem;font-weight:700;cursor:pointer;";
-      hideStripBtn.onclick = (e) => {
-        e.stopPropagation();
-        sec.barHidden = true;
-        renderSections();
-        attachOwnerStoreEditHandlers();
-      };
+        if (sizes.miniBox.textBgTransparent) {
+          box.style.setProperty("height", "auto", "important");
+          box.style.setProperty("min-height", "0px", "important");
+        } else {
+          box.style.setProperty("height", `${h}px`, "important");
+          box.style.setProperty("min-height", `${h}px`, "important");
+        }
 
-      stripControlsWrap.appendChild(secEditBtn);
-      stripControlsWrap.appendChild(stripHeightBtn);
-      stripControlsWrap.appendChild(hideStripBtn);
-      stripEl.appendChild(stripControlsWrap);
-    } else if (sec.barHidden) {
-      const restoreBarRow = document.createElement("div");
-      restoreBarRow.className = "owner-inline-edit-btn";
-      restoreBarRow.style.cssText =
-        "display:flex;justify-content:flex-start;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;";
+        applyInnerBoxColor(box, ".mini-box-body", sizes.miniBox);
+        const bodyEl = box.querySelector(".mini-box-body");
+        if (bodyEl) {
+          bodyEl.style.width = "100%";
+          bodyEl.style.maxWidth = "100%";
+          bodyEl.style.minWidth = "0";
+          bodyEl.style.overflow = "hidden";
+          bodyEl.style.boxSizing = "border-box";
+        }
 
-      const addStripBtn = document.createElement("button");
-      addStripBtn.type = "button";
-      addStripBtn.textContent = `+ Strip ${sIdx + 1}`;
-      addStripBtn.style.cssText =
-        `padding:4px 10px;border:1px solid ${SOFT_POPUP_BTN_BORDER};border-radius:8px;background:${SOFT_POPUP_BTN_BG};color:${SOFT_POPUP_BTN_TEXT};font-size:0.75rem;font-weight:700;cursor:pointer;`;
-      addStripBtn.onclick = (e) => {
-        e.stopPropagation();
-        sec.barHidden = false;
-        sec.customAd = null;
-        renderSections();
-        attachOwnerStoreEditHandlers();
-      };
+        const img = box.querySelector("img");
+        if (img) {
+          img.style.width = "100%";
+          img.style.height = `${sizes.miniBox.imgHeight}px`;
+          img.style.objectFit = "cover";
+          img.style.borderRadius = sizes.miniBox.textBgTransparent ? "10px" : "0px";
+        }
+        const placeholder = box.querySelector("[data-box-placeholder='mini']");
+        if (placeholder) {
+          placeholder.style.width = "100%";
+          placeholder.style.height = `${sizes.miniBox.imgHeight}px`;
+          placeholder.style.borderRadius = sizes.miniBox.textBgTransparent ? "10px" : "0px";
+        }
 
-      const addAdBtn = document.createElement("button");
-      addAdBtn.type = "button";
-      addAdBtn.textContent = sec.customAd ? "Edit Ad" : "+ Ad";
-      addAdBtn.style.cssText =
-        "padding:4px 10px;border:1px solid #e2e8f0;border-radius:8px;background:#ffffff;color:#111827;font-size:0.75rem;font-weight:700;cursor:pointer;";
-      addAdBtn.onclick = (e) => {
-        e.stopPropagation();
-        openCustomAdEditorModal(sIdx);
-      };
+        const nameEl = box.querySelector(".mini-box-name");
+        if (nameEl) {
+          if (!item || !item.nameStyle) {
+            nameEl.style.fontSize = `${sizes.miniBox.fontSize}px`;
+          }
+          nameEl.style.display = "block";
+          nameEl.style.width = "100%";
+          nameEl.style.maxWidth = "100%";
+          nameEl.style.minWidth = "0";
+          nameEl.style.overflow = "hidden";
+          if (sizes.miniBox.textBgTransparent) {
+            nameEl.style.setProperty("background", "transparent", "important");
+            nameEl.style.setProperty("background-color", "transparent", "important");
+            nameEl.style.setProperty("border", "none", "important");
+            nameEl.style.setProperty("box-shadow", "none", "important");
+          }
+        }
+        const priceEl = box.querySelector(".mini-box-price");
+        if (priceEl) {
+          applyPriceVisualStyle(priceEl, item, sizes.miniBox);
+        }
+      });
 
-      restoreBarRow.appendChild(addStripBtn);
-      restoreBarRow.appendChild(addAdBtn);
-      secEl.prepend(restoreBarRow);
+      const userProfileBox = secEl.querySelector(".mini-box.user-photo-only-box");
+      if (userProfileBox) {
+        const w = sizes.miniBox.width;
+        const h = sizes.miniBox.height;
+        userProfileBox.style.setProperty("box-sizing", "border-box", "important");
+        userProfileBox.style.setProperty("flex", `0 0 ${w}px`, "important");
+        userProfileBox.style.setProperty("width", `${w}px`, "important");
+        userProfileBox.style.setProperty("min-width", `${w}px`, "important");
+        userProfileBox.style.setProperty("max-width", `${w}px`, "important");
+        userProfileBox.style.setProperty("height", `${h}px`, "important");
+        userProfileBox.style.setProperty("min-height", `${h}px`, "important");
+      }
+      return;
     }
 
-    const topRowLimit = Math.min(MAX_TOP_ROW_BOXES, Math.max(0, Number(data.indexBoxLimit ?? MAX_TOP_ROW_BOXES)));
-    const cards = secEl.querySelectorAll(".mini-box:not(.user-photo-only-box), .item-box");
-    cards.forEach((card, idx) => {
-      const item = sIdx === 0 ? sec.items.slice(0, topRowLimit)[idx] : sec.items[idx];
-      if (!item) return;
+    secEl.querySelectorAll(".item-box").forEach((box, idx) => {
+      const item = secItems[idx] || null;
+      const w = sizes.productBox.width;
+      const h = sizes.productBox.height;
 
-      card.style.position = "relative";
+      box.style.setProperty("box-sizing", "border-box", "important");
+      box.style.setProperty("flex", `0 0 ${w}px`, "important");
+      box.style.setProperty("width", `${w}px`, "important");
+      box.style.setProperty("min-width", `${w}px`, "important");
+      box.style.setProperty("max-width", `${w}px`, "important");
 
-      const editBtn = document.createElement("button");
-      editBtn.type = "button";
-      editBtn.className = "owner-inline-edit-btn";
-      editBtn.textContent = "Edit";
-      editBtn.title = "Edit Name, Photo & Price";
-      editBtn.style.cssText =
-        `position:absolute;top:6px;right:6px;z-index:4;padding:2px 7px;border:1px solid ${SOFT_POPUP_BTN_BORDER};border-radius:5px;background:${SOFT_POPUP_BTN_BG};color:${SOFT_POPUP_BTN_TEXT};font-size:0.68rem;font-weight:700;cursor:pointer;`;
-      editBtn.onclick = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        openCustomTextStylePopup({
-          targetType: "item",
-          sIdx,
-          itemId: item.id,
-          modalTitle: `Row ${sIdx + 1} Item Edit`
-        });
-      };
-      card.appendChild(editBtn);
+      if (sizes.productBox.textBgTransparent) {
+        box.style.setProperty("height", "auto", "important");
+        box.style.setProperty("min-height", "0px", "important");
+      } else {
+        box.style.setProperty("height", `${h}px`, "important");
+        box.style.setProperty("min-height", `${h}px`, "important");
+      }
+
+      applyInnerBoxColor(box, ".item-info", sizes.productBox);
+      const infoEl = box.querySelector(".item-info");
+      if (infoEl) {
+        infoEl.style.width = "100%";
+        infoEl.style.maxWidth = "100%";
+        infoEl.style.minWidth = "0";
+        infoEl.style.overflow = "hidden";
+        infoEl.style.boxSizing = "border-box";
+      }
+
+      const img = box.querySelector("img");
+      if (img) {
+        img.style.width = "100%";
+        img.style.height = `${sizes.productBox.imgHeight}px`;
+        img.style.objectFit = "cover";
+        img.style.borderRadius = sizes.productBox.textBgTransparent ? "10px" : "0px";
+      }
+      const placeholder = box.querySelector("[data-box-placeholder='product']");
+      if (placeholder) {
+        placeholder.style.width = "100%";
+        placeholder.style.height = `${sizes.productBox.imgHeight}px`;
+        placeholder.style.borderRadius = sizes.productBox.textBgTransparent ? "10px" : "0px";
+      }
+
+      const nameEl = box.querySelector(".item-name");
+      if (nameEl) {
+        if (!item || !item.nameStyle) {
+          nameEl.style.fontSize = `${sizes.productBox.fontSize}px`;
+        }
+        nameEl.style.display = "block";
+        nameEl.style.width = "100%";
+        nameEl.style.maxWidth = "100%";
+        nameEl.style.minWidth = "0";
+        nameEl.style.overflow = "hidden";
+        if (sizes.productBox.textBgTransparent) {
+          nameEl.style.setProperty("background", "transparent", "important");
+          nameEl.style.setProperty("background-color", "transparent", "important");
+          nameEl.style.setProperty("border", "none", "important");
+          nameEl.style.setProperty("box-shadow", "none", "important");
+        }
+      }
+      const priceEl = box.querySelector(".item-price");
+      if (priceEl) {
+        applyPriceVisualStyle(priceEl, item, sizes.productBox);
+      }
     });
-
-    const boxContainerEl = sIdx === 0 ? secEl.querySelector(".five-boxes-row") : secEl.querySelector(".scroll-row");
-    if (boxContainerEl) {
-      const underRowBar = document.createElement("div");
-      underRowBar.className = "owner-inline-edit-btn";
-      underRowBar.style.cssText =
-        "display:flex;justify-content:flex-start;align-items:center;gap:6px;margin-top:6px;width:100%;flex-wrap:wrap;";
-
-      const rowBoxSizeBtn = document.createElement("button");
-      rowBoxSizeBtn.type = "button";
-      rowBoxSizeBtn.textContent = `Row ${sIdx + 1} Box Size`;
-      rowBoxSizeBtn.style.cssText =
-        `padding:4px 10px;border:1px solid ${SOFT_POPUP_BTN_BORDER};border-radius:8px;background:${SOFT_POPUP_BTN_BG};color:${SOFT_POPUP_BTN_TEXT};font-size:0.74rem;font-weight:800;cursor:pointer;`;
-      rowBoxSizeBtn.onclick = (e) => {
-        e.stopPropagation();
-        openBoxSizePanelModal(sIdx);
-      };
-
-      const addBoxBtn = document.createElement("button");
-      addBoxBtn.type = "button";
-      addBoxBtn.textContent = "+ Add Box";
-      addBoxBtn.style.cssText =
-        "padding:4px 10px;border:1px solid #e2e8f0;border-radius:8px;background:#ffffff;color:#111827;font-size:0.74rem;font-weight:700;cursor:pointer;";
-      addBoxBtn.onclick = (e) => {
-        e.stopPropagation();
-        addBoxToSection(sIdx);
-      };
-
-      const remBoxBtn = document.createElement("button");
-      remBoxBtn.type = "button";
-      remBoxBtn.textContent = "- Remove Box";
-      remBoxBtn.style.cssText =
-        "padding:4px 10px;border:1px solid #fecaca;border-radius:8px;background:#fff5f5;color:#b91c1c;font-size:0.74rem;font-weight:700;cursor:pointer;";
-      remBoxBtn.onclick = (e) => {
-        e.stopPropagation();
-        removeBoxFromSection(sIdx);
-      };
-
-      underRowBar.appendChild(rowBoxSizeBtn);
-      underRowBar.appendChild(addBoxBtn);
-      underRowBar.appendChild(remBoxBtn);
-      boxContainerEl.insertAdjacentElement("afterend", underRowBar);
-    }
   });
 
-  const sectionsContainer = document.getElementById("sectionsContainer");
-  if (sectionsContainer) {
-    const bottomControls = document.createElement("div");
-    bottomControls.id = "ownerBottomRowControls";
-    bottomControls.style.cssText =
-      "display:flex;gap:10px;margin-top:12px;margin-bottom:16px;";
+  syncStripBarCornerDesign();
+}
 
-    const addRowBtn = document.createElement("button");
-    addRowBtn.type = "button";
-    addRowBtn.className = "owner-inline-edit-btn";
-    addRowBtn.textContent = "+ Add Row";
-    addRowBtn.style.cssText =
-      `flex:1;padding:10px 14px;border:1px solid ${SOFT_POPUP_BTN_BORDER};border-radius:12px;background:${SOFT_POPUP_BTN_BG};color:${SOFT_POPUP_BTN_TEXT};font-size:0.86rem;font-weight:700;cursor:pointer;`;
-    addRowBtn.onclick = () => addBottomStoreRow();
+function updateBoxSizeSetting(boxType, prop, value, { persist = false, sIdx = null } = {}) {
+  const targetData = persist ? storeData : getWorkingStoreData();
+  targetData.boxSizes = normalizeBoxSizes(targetData.boxSizes);
 
-    const remRowBtn = document.createElement("button");
-    remRowBtn.type = "button";
-    remRowBtn.className = "owner-inline-edit-btn";
-    remRowBtn.textContent = "- Remove Row";
-    remRowBtn.style.cssText =
-      "padding:10px 14px;border:1px solid #fecaca;border-radius:12px;background:#fff5f5;color:#b91c1c;font-size:0.86rem;font-weight:700;cursor:pointer;";
-    remRowBtn.onclick = () => removeBottomStoreRow();
-
-    bottomControls.appendChild(addRowBtn);
-    bottomControls.appendChild(remRowBtn);
-    sectionsContainer.insertAdjacentElement("afterend", bottomControls);
+  let targetObj;
+  if (typeof sIdx === "number" && targetData.sections && targetData.sections[sIdx]) {
+    const sec = targetData.sections[sIdx];
+    const effective = getEffectiveBoxSizesForSection(targetData, sIdx);
+    sec.customBoxSizes = {
+      miniBox: { ...effective.miniBox },
+      productBox: { ...effective.productBox }
+    };
+    targetObj = boxType === "mini" ? sec.customBoxSizes.miniBox : sec.customBoxSizes.productBox;
+  } else {
+    targetObj = boxType === "mini" ? targetData.boxSizes.miniBox : targetData.boxSizes.productBox;
   }
 
-  if (typeof syncStripBarCornerDesign === "function") {
-    syncStripBarCornerDesign();
+  if (boxType === "mini") {
+    if (prop === "width") {
+      targetObj.width = clampNum(value, 64, 180, DEFAULT_BOX_SIZES.miniBox.width);
+    } else if (prop === "height") {
+      targetObj.height = clampNum(value, 90, 240, DEFAULT_BOX_SIZES.miniBox.height);
+      const maxImg = Math.max(44, targetObj.height - 42);
+      if (targetObj.imgHeight > maxImg) {
+        targetObj.imgHeight = maxImg;
+      }
+    } else if (prop === "imgHeight") {
+      targetObj.imgHeight = clampNum(value, 44, 160, DEFAULT_BOX_SIZES.miniBox.imgHeight);
+    } else if (prop === "fontSize") {
+      targetObj.fontSize = clampNum(value, 9, 26, DEFAULT_BOX_SIZES.miniBox.fontSize);
+    } else if (prop === "bgColor") {
+      targetObj.bgColor = normalizeHexColor(value, DEFAULT_BOX_SIZES.miniBox.bgColor);
+    } else if (prop === "priceFontSize") {
+      targetObj.priceFontSize = clampNum(value, 9, 26, DEFAULT_BOX_SIZES.miniBox.priceFontSize);
+    } else if (prop === "priceColor") {
+      targetObj.priceColor = normalizeHexColor(value, DEFAULT_BOX_SIZES.miniBox.priceColor);
+    } else if (prop === "textBgTransparent") {
+      targetObj.textBgTransparent = Boolean(value);
+    }
+  } else if (boxType === "product") {
+    if (prop === "width") {
+      targetObj.width = clampNum(value, 110, 320, DEFAULT_BOX_SIZES.productBox.width);
+    } else if (prop === "height") {
+      targetObj.height = clampNum(value, 165, 420, DEFAULT_BOX_SIZES.productBox.height);
+      const maxImg = Math.max(80, targetObj.height - 82);
+      if (targetObj.imgHeight > maxImg) {
+        targetObj.imgHeight = maxImg;
+      }
+    } else if (prop === "imgHeight") {
+      targetObj.imgHeight = clampNum(value, 80, 260, DEFAULT_BOX_SIZES.productBox.imgHeight);
+    } else if (prop === "fontSize") {
+      targetObj.fontSize = clampNum(value, 10, 30, DEFAULT_BOX_SIZES.productBox.fontSize);
+    } else if (prop === "bgColor") {
+      targetObj.bgColor = normalizeHexColor(value, DEFAULT_BOX_SIZES.productBox.bgColor);
+    } else if (prop === "priceFontSize") {
+      targetObj.priceFontSize = clampNum(value, 10, 28, DEFAULT_BOX_SIZES.productBox.priceFontSize);
+    } else if (prop === "priceColor") {
+      targetObj.priceColor = normalizeHexColor(value, DEFAULT_BOX_SIZES.productBox.priceColor);
+    } else if (prop === "textBgTransparent") {
+      targetObj.textBgTransparent = Boolean(value);
+    }
+  }
+
+  if (OWNER_EDIT_MODE && draftStoreData && !persist) {
+    draftStoreData.boxSizes = normalizeBoxSizes(targetData.boxSizes);
+  }
+  if (persist) {
+    storeData.boxSizes = normalizeBoxSizes(targetData.boxSizes);
+    saveData();
+  }
+
+  applyBoxSizeStyles();
+}
+
+function resetBoxSizes({ persist = false, sIdx = null } = {}) {
+  const fresh = normalizeBoxSizes(DEFAULT_BOX_SIZES);
+  if (typeof sIdx === "number") {
+    const targetData = persist ? storeData : getWorkingStoreData();
+    if (targetData.sections && targetData.sections[sIdx]) {
+      delete targetData.sections[sIdx].customBoxSizes;
+    }
+    if (persist) saveData();
+    applyBoxSizeStyles();
+    return;
+  }
+
+  if (persist) {
+    storeData.boxSizes = JSON.parse(JSON.stringify(fresh));
+    if (draftStoreData) draftStoreData.boxSizes = JSON.parse(JSON.stringify(fresh));
+    saveData();
+  } else if (OWNER_EDIT_MODE && draftStoreData) {
+    draftStoreData.boxSizes = JSON.parse(JSON.stringify(fresh));
+  } else {
+    storeData.boxSizes = JSON.parse(JSON.stringify(fresh));
+  }
+  applyBoxSizeStyles();
+}
+
+window.updateBoxSizeSetting = updateBoxSizeSetting;
+window.resetBoxSizes = resetBoxSizes;
+window.applyBoxSizeStyles = applyBoxSizeStyles;
+window.syncStripBarCornerDesign = syncStripBarCornerDesign;
+
+function createDefaultTextStyle(overrides = {}) {
+  return {
+    fontFamily: STORE_FONT_OPTIONS[0].value,
+    fontStyle: "normal",
+    fontSize: 30,
+    fontWeight: 700,
+    letterSpacing: 0,
+    textTransform: "none",
+    color: "#ffffff",
+    glowEnabled: false,
+    glowColor: "#38bdf8",
+    glowSize: 12,
+    borderEnabled: false,
+    borderColor: "#0f172a",
+    borderWidth: 1.2,
+    bgEnabled: false,
+    bgColor: "#0f766e",
+    bgOpacity: 0.65,
+    bgRadius: 8,
+    ...overrides
+  };
+}
+
+function getSafeThinBorderWidth(fontSize, requestedWidth) {
+  const size = Math.max(10, Number(fontSize) || 14);
+  const maxClearAllowed = Math.max(1.0, Math.min(2.6, Number((size * 0.08).toFixed(1))));
+  const req = Number(requestedWidth);
+  if (!Number.isFinite(req) || req <= 0) return 1.2;
+  return Number(Math.max(0.8, Math.min(maxClearAllowed, req)).toFixed(1));
+}
+
+function hexToRgba(hex, alpha = 1) {
+  const clean = String(hex || "#000000").replace("#", "");
+  const full = clean.length === 3
+    ? clean.split("").map((c) => c + c).join("")
+    : clean.padEnd(6, "0").slice(0, 6);
+  const num = parseInt(full, 16);
+  const r = (num >> 16) & 255;
+  const g = (num >> 8) & 255;
+  const b = num & 255;
+  const a = Math.max(0, Math.min(1, Number(alpha)));
+  return `rgba(${r}, ${g}, ${b}, ${a})`;
+}
+
+function normalizeTextStyle(raw, defaults = {}) {
+  const base = createDefaultTextStyle(defaults);
+  const s = raw && typeof raw === "object" ? raw : {};
+  const fontSize = Number.isFinite(Number(s.fontSize)) ? Number(s.fontSize) : base.fontSize;
+  const rawBorder = Number.isFinite(Number(s.borderWidth)) ? Number(s.borderWidth) : base.borderWidth;
+  return {
+    ...base,
+    ...s,
+    fontSize,
+    fontWeight: Number.isFinite(Number(s.fontWeight)) ? Number(s.fontWeight) : base.fontWeight,
+    letterSpacing: Number.isFinite(Number(s.letterSpacing)) ? Number(s.letterSpacing) : base.letterSpacing,
+    textTransform: s.textTransform || base.textTransform,
+    glowSize: Number.isFinite(Number(s.glowSize)) ? Number(s.glowSize) : base.glowSize,
+    borderWidth: getSafeThinBorderWidth(fontSize, rawBorder),
+    bgOpacity: Number.isFinite(Number(s.bgOpacity)) ? Number(s.bgOpacity) : base.bgOpacity,
+    bgRadius: Number.isFinite(Number(s.bgRadius)) ? Number(s.bgRadius) : base.bgRadius
+  };
+}
+
+function applyTextStyleToElement(el, rawStyle, defaults = {}) {
+  if (!el) return;
+  const st = normalizeTextStyle(rawStyle, defaults);
+
+  el.style.fontFamily = st.fontFamily;
+  el.style.fontStyle = st.fontStyle;
+  el.style.fontSize = `${st.fontSize}px`;
+  el.style.fontWeight = String(st.fontWeight);
+  el.style.letterSpacing = `${st.letterSpacing}px`;
+  el.style.textTransform = st.textTransform;
+  el.style.color = st.color;
+
+  const hasExplicitLineBreak = String(el.textContent || "").includes("\n");
+  el.style.setProperty("white-space", hasExplicitLineBreak ? "pre-line" : "pre", "important");
+  el.style.setProperty("word-break", "normal", "important");
+  el.style.setProperty("overflow-wrap", "normal", "important");
+  el.style.setProperty("overflow", "hidden", "important");
+  el.style.setProperty("text-overflow", "clip", "important");
+
+  if (st.borderEnabled) {
+    const clearWidth = getSafeThinBorderWidth(st.fontSize, st.borderWidth);
+    el.style.webkitTextStroke = `${clearWidth}px ${st.borderColor}`;
+    el.style.setProperty("paint-order", "stroke fill");
+  } else {
+    el.style.webkitTextStroke = "0px transparent";
+    el.style.removeProperty("paint-order");
+  }
+
+  if (st.glowEnabled) {
+    const gSize = Math.max(2, st.glowSize);
+    el.style.textShadow = `0 0 ${Math.round(gSize * 0.45)}px ${st.glowColor}, 0 0 ${gSize}px ${st.glowColor}`;
+  } else {
+    el.style.textShadow = "none";
+  }
+
+  if (st.bgEnabled) {
+    el.style.background = hexToRgba(st.bgColor, st.bgOpacity);
+    el.style.padding = "3px 8px";
+    el.style.borderRadius = `${st.bgRadius}px`;
+    el.style.boxDecorationBreak = "clone";
+    el.style.webkitBoxDecorationBreak = "clone";
+  } else {
+    el.style.background = "transparent";
+    el.style.padding = "0px";
+    el.style.borderRadius = "0px";
   }
 }
 
-if (document.body.getAttribute("data-page") === "store" && OWNER_EDIT_MODE) {
-  if (!draftStoreData) initDraftStoreData();
+let OWNER_EDIT_MODE = new URLSearchParams(window.location.search).get("ownerEdit") === "1";
+window.OWNER_EDIT_MODE = OWNER_EDIT_MODE;
+
+function setOwnerEditMode(active) {
+  OWNER_EDIT_MODE = Boolean(active);
+  window.OWNER_EDIT_MODE = OWNER_EDIT_MODE;
+}
+
+function getSectionTitleForView(rawTitle, index) {
+  const baseName = rawTitle !== undefined && rawTitle !== null && String(rawTitle).length > 0
+    ? String(rawTitle)
+    : "Name";
+  if (OWNER_EDIT_MODE) {
+    return `${index + 1}. ${baseName}`;
+  }
+  return baseName;
+}
+
+function buildInitialData() {
+  const sections = DEFAULT_SECTION_TITLES.map((title, idx) => {
+    const count = idx === 0 ? 4 : 5;
+    const items = [];
+    for (let i = 1; i <= count; i++) {
+      items.push({
+        id: `${idx}-${i}`,
+        name: "Item",
+        price: 0,
+        priceText: "0",
+        priceFontSize: null,
+        priceColor: null,
+        img: "",
+        nameStyle: null
+      });
+    }
+    return {
+      title,
+      items,
+      titleStyle: null,
+      barBgColor: "",
+      barGradTop: "",
+      barGradBottom: "",
+      barShape: "default",
+      barSpacing: null,
+      barHidden: false,
+      barHeight: 36,
+      customBoxSizes: null,
+      customAd: null
+    };
+  });
+
+  const ownerFolders = [
+    { id: "store", name: "Name", isCustom: false, entries: [], bigLeftLabel: "Name", bigRightLabel: "Name", customName: "" },
+    { id: "users", name: "Name", isCustom: false, entries: [], bigLeftLabel: "Name", bigRightLabel: "Name", customName: "" },
+    { id: "sales", name: "Name", isCustom: false, entries: [], bigLeftLabel: "Name", bigRightLabel: "Name", customName: "" },
+    { id: "buyers", name: "Name", isCustom: false, entries: [], bigLeftLabel: "Name", bigRightLabel: "Name", customName: "" }
+  ];
+  for (let i = 1; i <= 10; i++) {
+    ownerFolders.push({
+      id: `custom-${i}`,
+      name: "Name",
+      isCustom: true,
+      entries: [],
+      bigLeftLabel: "Name",
+      bigRightLabel: "Name",
+      customName: ""
+    });
+  }
+
+  return {
+    storeTitle: "Store Name",
+    storeSubtitle: "",
+    titlePos: { x: 0, y: 0 },
+    titlePosNorm: { rx: 0, ry: 0 },
+    titleFont: STORE_FONT_OPTIONS[0].value,
+    titleFontStyle: "normal",
+    titleSize: 30,
+    titleColor: STORE_NAME_COLORS[0],
+    titleStyle: createDefaultTextStyle({ fontSize: 30, fontWeight: 700, color: STORE_NAME_COLORS[0] }),
+    boxSizes: normalizeBoxSizes(DEFAULT_BOX_SIZES),
+    themeColor: "#0f766e",
+    coverImg: "",
+    coverSlots: [""],
+    coverHeight: null,
+    coverSlotsLimit: MAX_COVER_SLOTS,
+    ownerBoxLimit: MAX_OWNER_BOXES,
+    indexBoxLimit: MAX_INDEX_BOXES,
+    ownerExtraBoxes: [],
+    ownerUserBoxes: [],
+    ownerBuyerBoxes: [],
+    sections,
+    orders: [],
+    activeUsers: [],
+    ownerFolders,
+    mediaPermissionGranted: false,
+    userProfile: {
+      fixedRegistration: true,
+      photo: "",
+      firstName: "",
+      surname: "",
+      age: "",
+      gender: "",
+      phone: "",
+      otpVerified: false,
+      provider: ""
+    }
+  };
+}
+
+function normalizeStoreData(raw) {
+  const base = buildInitialData();
+  const data = raw && typeof raw === "object" ? raw : base;
+
+  data.userProfile =
+    data.userProfile && typeof data.userProfile === "object"
+      ? { ...base.userProfile, ...data.userProfile }
+      : { ...base.userProfile };
+
+  if (!Array.isArray(data.ownerFolders) || data.ownerFolders.length < 14) {
+    data.ownerFolders = base.ownerFolders;
+  }
+  if (!Array.isArray(data.activeUsers)) data.activeUsers = [];
+  if (!Array.isArray(data.orders)) data.orders = [];
+  if (!Array.isArray(data.sections) || data.sections.length === 0) data.sections = base.sections;
+  if (!data.themeColor) data.themeColor = "#0f766e";
+  if (!data.titlePos || typeof data.titlePos.x !== "number" || typeof data.titlePos.y !== "number") {
+    data.titlePos = { x: 0, y: 0 };
+  }
+  if (!data.titlePosNorm || typeof data.titlePosNorm.rx !== "number" || typeof data.titlePosNorm.ry !== "number") {
+    data.titlePosNorm = { rx: 0, ry: 0 };
+  }
+  if (!data.titleFont) data.titleFont = STORE_FONT_OPTIONS[0].value;
+  if (!data.titleFontStyle) data.titleFontStyle = "normal";
+  if (!data.titleSize || Number.isNaN(Number(data.titleSize))) data.titleSize = 30;
+  if (!data.titleColor) data.titleColor = STORE_NAME_COLORS[0];
+
+  data.boxSizes = normalizeBoxSizes(data.boxSizes);
+
+  data.titleStyle = normalizeTextStyle(data.titleStyle, {
+    fontFamily: data.titleFont,
+    fontStyle: data.titleFontStyle,
+    fontSize: data.titleSize,
+    color: data.titleColor
+  });
+  data.titleFont = data.titleStyle.fontFamily;
+  data.titleFontStyle = data.titleStyle.fontStyle;
+  data.titleSize = data.titleStyle.fontSize;
+  data.titleColor = data.titleStyle.color;
+
+  if (!Array.isArray(data.coverSlots) || data.coverSlots.length === 0) {
+    data.coverSlots = [data.coverImg || ""];
+  }
+  if (!data.coverSlotsLimit) data.coverSlotsLimit = MAX_COVER_SLOTS;
+  if (!data.ownerBoxLimit) data.ownerBoxLimit = MAX_OWNER_BOXES;
+  if (!data.indexBoxLimit) data.indexBoxLimit = MAX_INDEX_BOXES;
+  if (!Array.isArray(data.ownerExtraBoxes)) data.ownerExtraBoxes = [];
+  if (!Array.isArray(data.ownerUserBoxes)) data.ownerUserBoxes = [];
+  if (!Array.isArray(data.ownerBuyerBoxes)) data.ownerBuyerBoxes = [];
+
+  return data;
+}
+
+let storeData;
+try {
+  storeData = normalizeStoreData(JSON.parse(localStorage.getItem(STORAGE_KEY)));
+} catch (err) {
+  storeData = buildInitialData();
+}
+
+let activeOrderItem = null;
+let draftPhoto = (storeData.userProfile && storeData.userProfile.photo) || "";
+let tempManagerPhoto = "";
+let otpCountdownInterval = null;
+let coverAutoScrollTimer = null;
+
+let activeFolderIdx = 0;
+let usersVisibleLimit = 10;
+
+let draftStoreData = null;
+let pendingOwnerEditSlot = null;
+
+function getWorkingStoreData() {
+  return OWNER_EDIT_MODE && draftStoreData ? draftStoreData : storeData;
+}
+
+function initDraftStoreData() {
+  draftStoreData = JSON.parse(JSON.stringify(storeData));
+}
+
+function commitDraftStoreData() {
+  if (!draftStoreData) return;
+  storeData = normalizeStoreData(JSON.parse(JSON.stringify(draftStoreData)));
+  saveData();
+}
+
+function saveData() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(storeData));
+  } catch (err) {
+    alert("Storage full. Remove some photos or items.");
+  }
+}
+
+function readImageAsDataURL(file, maxWidth = 600) {
+  return new Promise((resolve) => {
+    if (!file) return resolve(null);
+    const reader = new FileReader();
+    reader.onerror = () => resolve(null);
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onerror = () => resolve(null);
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const scale = Math.min(1, maxWidth / (img.width || 1));
+        canvas.width = Math.max(1, Math.round((img.width || 1) * scale));
+        canvas.height = Math.max(1, Math.round((img.height || 1) * scale));
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.78));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function imgMarkup(src, altText, isMini = false) {
+  const sizes = normalizeBoxSizes(getWorkingStoreData().boxSizes);
+  const h = isMini ? sizes.miniBox.imgHeight : sizes.productBox.imgHeight;
+  const kind = isMini ? "mini" : "product";
+  const radius = isMini
+    ? (sizes.miniBox.textBgTransparent ? "10px" : "0px")
+    : (sizes.productBox.textBgTransparent ? "10px" : "0px");
+  if (src) {
+    return `<img src="${src}" alt="${altText}" style="width:100%;height:${h}px;object-fit:cover;display:block;border-radius:${radius};" />`;
+  }
+  return `<div data-box-placeholder="${kind}" style="width:100%;height:${h}px;background:#e5e7eb;border-radius:${radius};"></div>`;
+}
+
+function startCoverAutoScroll(track, slideCount) {
+  clearInterval(coverAutoScrollTimer);
+  if (OWNER_EDIT_MODE || !track || slideCount <= 1) {
+    if (track) track.scrollLeft = 0;
+    return;
+  }
+
+  let resetTimer = null;
+
+  coverAutoScrollTimer = setInterval(() => {
+    if (!document.body.contains(track)) {
+      clearInterval(coverAutoScrollTimer);
+      clearTimeout(resetTimer);
+      return;
+    }
+
+    const slideWidth = track.clientWidth;
+    if (!slideWidth) return;
+
+    const currentIdx = Math.round(track.scrollLeft / slideWidth);
+    const nextIdx = currentIdx + 1;
+
+    track.style.scrollBehavior = "smooth";
+    track.scrollTo({
+      left: nextIdx * slideWidth,
+      behavior: "smooth"
+    });
+
+    if (nextIdx >= slideCount) {
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => {
+        if (!document.body.contains(track)) return;
+        track.style.scrollBehavior = "auto";
+        track.scrollLeft = 0;
+        track.style.scrollBehavior = "smooth";
+      }, 550);
+    }
+  }, 3000);
+}
+
+function ensureCoverStoreTitleElements(coverWrap) {
+  if (!coverWrap) return { overlayEl: null, titleEl: null, subEl: null };
+  let overlayEl = coverWrap.querySelector(".cover-overlay");
+  if (!overlayEl) {
+    overlayEl = document.createElement("div");
+    overlayEl.className = "cover-overlay";
+    coverWrap.appendChild(overlayEl);
+  }
+  overlayEl.style.setProperty("display", "inline-flex", "important");
+  overlayEl.style.setProperty("visibility", "visible", "important");
+  overlayEl.style.setProperty("opacity", "1", "important");
+
+  let titleEl = overlayEl.querySelector("#storeTitle") || document.getElementById("storeTitle");
+  if (!titleEl) {
+    titleEl = document.createElement("div");
+    titleEl.id = "storeTitle";
+    overlayEl.prepend(titleEl);
+  } else if (titleEl.parentElement !== overlayEl) {
+    overlayEl.prepend(titleEl);
+  }
+  titleEl.style.setProperty("display", "inline-block", "important");
+  titleEl.style.setProperty("visibility", "visible", "important");
+  titleEl.style.setProperty("opacity", "1", "important");
+
+  const subEl = overlayEl.querySelector("#storeSubtitle") || document.getElementById("storeSubtitle");
+  return { overlayEl, titleEl, subEl };
+}
+
+function resolveTitlePixelPos(data, coverWrap, overlayEl) {
+  const pos = data && data.titlePos ? data.titlePos : { x: 0, y: 0 };
+  const wrapRect = coverWrap ? coverWrap.getBoundingClientRect() : null;
+  const wrapW = wrapRect && wrapRect.width > 0 ? wrapRect.width : 360;
+  const wrapH = wrapRect && wrapRect.height > 0
+    ? wrapRect.height
+    : (Number.isFinite(Number(data && data.coverHeight)) && Number(data.coverHeight) > 0
+      ? Number(data.coverHeight)
+      : 170);
+
+  const boxW = overlayEl ? (overlayEl.offsetWidth || 0) : 0;
+  const boxH = overlayEl ? (overlayEl.offsetHeight || 0) : 0;
+  const maxX = Math.max(0, wrapW - boxW);
+  const maxY = Math.max(0, wrapH - boxH);
+
+  const norm = data && data.titlePosNorm;
+  if (norm && typeof norm.rx === "number" && typeof norm.ry === "number") {
+    const x = Math.min(maxX, Math.max(0, Math.round(norm.rx * maxX)));
+    const y = Math.min(maxY, Math.max(0, Math.round(norm.ry * maxY)));
+    return { x, y };
+  }
+
+  const x = Math.min(maxX, Math.max(0, Math.round(Number(pos.x) || 0)));
+  const y = Math.min(maxY, Math.max(0, Math.round(Number(pos.y) || 0)));
+  return { x, y };
+}
+
+function syncTitleNormalizedPos(data, coverWrap, overlayEl) {
+  if (!data || !coverWrap || !overlayEl) return;
+  const wrapRect = coverWrap.getBoundingClientRect();
+  if (!wrapRect.width || !wrapRect.height) return;
+
+  const boxW = overlayEl.offsetWidth || 0;
+  const boxH = overlayEl.offsetHeight || 0;
+  const maxX = Math.max(1, wrapRect.width - boxW);
+  const maxY = Math.max(1, wrapRect.height - boxH);
+
+  const curX = Number(data.titlePos && data.titlePos.x) || 0;
+  const curY = Number(data.titlePos && data.titlePos.y) || 0;
+
+  data.titlePosNorm = {
+    rx: Math.min(1, Math.max(0, curX / maxX)),
+    ry: Math.min(1, Math.max(0, curY / maxY))
+  };
+}
+
+function applyTitlePositionStyle() {
+  const data = getWorkingStoreData();
+  const coverWrap = document.querySelector(".cover-wrapper");
+  if (!coverWrap) return;
+  const { overlayEl, titleEl, subEl } = ensureCoverStoreTitleElements(coverWrap);
+  if (!overlayEl) return;
+
+  if (subEl && !subEl.textContent.trim()) {
+    subEl.style.display = "none";
+  }
+
+  overlayEl.style.position = "absolute";
+  overlayEl.style.left = "0px";
+  overlayEl.style.top = "0px";
+  overlayEl.style.right = "auto";
+  overlayEl.style.bottom = "auto";
+  overlayEl.style.width = "max-content";
+  overlayEl.style.height = "max-content";
+  overlayEl.style.maxWidth = "none";
+  overlayEl.style.margin = "0";
+  overlayEl.style.padding = "0";
+  overlayEl.style.border = "none";
+  overlayEl.style.borderRadius = "0px";
+  overlayEl.style.background = "transparent";
+  overlayEl.style.display = "inline-flex";
+  overlayEl.style.alignItems = "center";
+  overlayEl.style.gap = "6px";
+  overlayEl.style.boxSizing = "border-box";
+  overlayEl.style.zIndex = "22";
+
+  if (titleEl) {
+    titleEl.style.display = "inline-block";
+    titleEl.style.margin = "0";
+    titleEl.style.lineHeight = "1.05";
+    titleEl.style.overflow = "visible";
+
+    const st = normalizeTextStyle(data.titleStyle, {
+      fontFamily: data.titleFont || STORE_FONT_OPTIONS[0].value,
+      fontStyle: data.titleFontStyle || "normal",
+      fontSize: Number(data.titleSize) || 30,
+      color: data.titleColor || STORE_NAME_COLORS[0]
+    });
+    applyTextStyleToElement(titleEl, st);
+    if (!st.bgEnabled) {
+      titleEl.style.padding = "0px";
+      titleEl.style.borderRadius = "0px";
+    }
+  }
+
+  const resolved = resolveTitlePixelPos(data, coverWrap, overlayEl);
+  data.titlePos = resolved;
+  overlayEl.style.left = `${resolved.x}px`;
+  overlayEl.style.top = `${resolved.y}px`;
+  syncTitleNormalizedPos(data, coverWrap, overlayEl);
+}
+
+window.resolveTitlePixelPos = resolveTitlePixelPos;
+window.syncTitleNormalizedPos = syncTitleNormalizedPos;
+window.applyTitlePositionStyle = applyTitlePositionStyle;
+
+function applyCoverHeightStyle(coverWrap, data) {
+  if (!coverWrap || !data) return;
+  if (Number.isFinite(Number(data.coverHeight)) && Number(data.coverHeight) > 0) {
+    const ch = clampNum(data.coverHeight, 110, 380, 170);
+    coverWrap.style.setProperty("height", `${ch}px`, "important");
+    coverWrap.style.setProperty("min-height", `${ch}px`, "important");
+    coverWrap.style.setProperty("max-height", `${ch}px`, "important");
+  }
+}
+
+window.applyCoverHeightStyle = applyCoverHeightStyle;
+
+function renderHeader() {
+  const data = getWorkingStoreData();
+  if (data.themeColor) {
+    document.documentElement.style.setProperty("--primary", data.themeColor);
+  }
+  const coverWrap = document.querySelector(".cover-wrapper");
+  if (!coverWrap) return;
+
+  const { titleEl, subEl } = ensureCoverStoreTitleElements(coverWrap);
+  if (titleEl) {
+    titleEl.textContent = data.storeTitle !== undefined && data.storeTitle !== null && String(data.storeTitle).length > 0
+      ? String(data.storeTitle)
+      : "Store Name";
+  }
+  if (subEl) subEl.textContent = data.storeSubtitle || "";
+
+  coverWrap.style.position = "relative";
+  coverWrap.style.overflow = "hidden";
+  applyCoverHeightStyle(coverWrap, data);
+  applyTitlePositionStyle();
+
+  const slots = Array.isArray(data.coverSlots) && data.coverSlots.length > 0 ? data.coverSlots : [""];
+  const visibleSlots = OWNER_EDIT_MODE ? slots : slots.filter(Boolean);
+
+  let track = document.getElementById("coverSliderTrack");
+  if (!track) {
+    track = document.createElement("div");
+    track.id = "coverSliderTrack";
+    track.style.cssText =
+      "display:flex;width:100%;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;-webkit-overflow-scrolling:touch;scrollbar-width:none;";
+    const oldImg = document.getElementById("coverImage");
+    if (oldImg) oldImg.style.display = "none";
+    coverWrap.prepend(track);
+  }
+
+  track.innerHTML = "";
+  track.scrollLeft = 0;
+
+  if (visibleSlots.length === 0) {
+    clearInterval(coverAutoScrollTimer);
+    track.style.display = "none";
+    return;
+  }
+
+  track.style.display = "flex";
+
+  const slidesToRender = (!OWNER_EDIT_MODE && visibleSlots.length > 1)
+    ? [...visibleSlots, visibleSlots[0]]
+    : visibleSlots;
+
+  slidesToRender.forEach((src, idx) => {
+    const slide = document.createElement("div");
+    slide.className = "cover-slide-item";
+    slide.dataset.slotIdx = String(idx % visibleSlots.length);
+    slide.style.cssText =
+      "position:relative;flex:0 0 100%;width:100%;height:100%;scroll-snap-align:start;background:#e2e8f0;display:flex;align-items:center;justify-content:center;overflow:hidden;";
+
+    if (src) {
+      const img = document.createElement("img");
+      img.src = src;
+      img.alt = "Cover";
+      img.style.cssText = "width:100%;height:100%;object-fit:cover;display:block;";
+      slide.appendChild(img);
+    } else if (OWNER_EDIT_MODE) {
+      const emptyTxt = document.createElement("span");
+      emptyTxt.textContent = `Cover ${idx + 1}`;
+      emptyTxt.style.cssText = "font-size:0.85rem;font-weight:700;color:#64748b;";
+      slide.appendChild(emptyTxt);
+    }
+
+    track.appendChild(slide);
+  });
+
+  startCoverAutoScroll(track, visibleSlots.length);
+}
+
+function renderCustomAdSlotElement(adCfg) {
+  if (!adCfg || (!adCfg.code && !adCfg.label)) return null;
+
+  const wVal = String(adCfg.width || "100%").trim();
+  const hVal = String(adCfg.height || "64px").trim();
+  const moveMode = adCfg.moveMode || "static";
+
+  const outerBox = document.createElement("div");
+  outerBox.className = "owner-custom-ad-slot";
+  outerBox.style.cssText =
+    `width:${wVal};max-width:100%;height:${hVal};margin:6px auto;border:1px dashed #94a3b8;border-radius:10px;background:#f8fafc;overflow:hidden;position:relative;display:flex;align-items:center;justify-content:center;box-sizing:border-box;`;
+
+  const innerMover = document.createElement("div");
+  innerMover.style.cssText =
+    "width:100%;height:100%;display:flex;align-items:center;justify-content:center;box-sizing:border-box;";
+
+  if (moveMode === "float") {
+    innerMover.style.animation = "storeAdFloatAnim 2.4s ease-in-out infinite";
+  } else if (moveMode === "marquee") {
+    innerMover.style.animation = "storeAdMarqueeAnim 7s linear infinite";
+    innerMover.style.whiteSpace = "nowrap";
+  }
+
+  const rawCode = String(adCfg.code || "").trim();
+  if (/^https?:\/\//i.test(rawCode) && /\.(png|jpe?g|webp|gif)(\?.*)?$/i.test(rawCode)) {
+    const img = document.createElement("img");
+    img.src = rawCode;
+    img.alt = adCfg.label || "Ad";
+    img.style.cssText = "max-width:100%;max-height:100%;object-fit:contain;display:block;";
+    innerMover.appendChild(img);
+  } else if (rawCode) {
+    const htmlHolder = document.createElement("div");
+    htmlHolder.style.cssText = "width:100%;height:100%;display:flex;align-items:center;justify-content:center;";
+    htmlHolder.innerHTML = rawCode;
+    htmlHolder.querySelectorAll("script").forEach((oldScript) => {
+      const s = document.createElement("script");
+      Array.from(oldScript.attributes).forEach((attr) => s.setAttribute(attr.name, attr.value));
+      s.textContent = oldScript.textContent || "";
+      oldScript.replaceWith(s);
+    });
+    innerMover.appendChild(htmlHolder);
+  } else {
+    const badge = document.createElement("span");
+    badge.textContent = adCfg.label || "Ad";
+    badge.style.cssText = "font-size:0.82rem;font-weight:700;color:#334155;";
+    innerMover.appendChild(badge);
+  }
+
+  outerBox.appendChild(innerMover);
+  return outerBox;
+}
+
+function renderSections() {
+  const data = getWorkingStoreData();
+  const container = document.getElementById("sectionsContainer");
+  if (!container) return;
+  container.innerHTML = "";
+  const savedPhoto = data.userProfile?.photo || "";
+  const maxBoxes = Math.min(MAX_INDEX_BOXES, Math.max(0, Number(data.indexBoxLimit ?? MAX_INDEX_BOXES)));
+
+  data.sections.forEach((sec, sIdx) => {
+    const sectionEl = document.createElement("section");
+    sectionEl.className = "row-section";
+    sectionEl.dataset.sectionIndex = String(sIdx);
+
+    const boxSizes = getEffectiveBoxSizesForSection(data, sIdx);
+    const isBarHidden = Boolean(sec && sec.barHidden);
+
+    if (!isBarHidden) {
+      const displayTitle = getSectionTitleForView(sec.title || "", sIdx);
+      const stripEl = document.createElement("div");
+      stripEl.className = "strip-bar";
+      const stripTitleEl = document.createElement("span");
+      stripTitleEl.className = "strip-title";
+      stripTitleEl.textContent = displayTitle;
+      stripEl.appendChild(stripTitleEl);
+      applyTextStyleToElement(stripTitleEl, sec.titleStyle, {
+        fontSize: 16,
+        fontWeight: 700,
+        color: "#111827"
+      });
+      applyStripBarStyle(stripEl, sec);
+      sectionEl.appendChild(stripEl);
+    } else if (sec && sec.customAd) {
+      const adEl = renderCustomAdSlotElement(sec.customAd);
+      if (adEl) sectionEl.appendChild(adEl);
+    }
+
+    if (sIdx === 0) {
+      const fiveRow = document.createElement("div");
+      fiveRow.className = "five-boxes-row";
+      const topRowLimit = Math.min(MAX_TOP_ROW_BOXES, maxBoxes);
+
+      sec.items.slice(0, topRowLimit).forEach((item) => {
+        const cleanItemName = item.name !== undefined && item.name !== null && String(item.name).length > 0
+          ? String(item.name)
+          : "Item";
+        const priceDisplay = formatItemPriceDisplay(item);
+        const box = document.createElement("div");
+        box.className = "mini-box";
+        box.style.cursor = OWNER_EDIT_MODE ? "default" : "pointer";
+        box.onclick = () => {
+          if (OWNER_EDIT_MODE) return;
+          openOrderModal(0, item.id);
+        };
+        box.innerHTML = `
+          ${imgMarkup(item.img, cleanItemName, true)}
+          <div class="mini-box-body" style="text-align:left;width:100%;max-width:100%;min-width:0;overflow:hidden;box-sizing:border-box;">
+            <div class="mini-box-name"></div>
+            <div class="mini-box-price" style="text-align:left;">${priceDisplay}</div>
+          </div>
+        `;
+        const miniNameEl = box.querySelector(".mini-box-name");
+        renderItemNameLines(miniNameEl, cleanItemName, "left");
+        applyTextStyleToElement(miniNameEl, item.nameStyle, {
+          fontSize: boxSizes.miniBox.fontSize,
+          fontWeight: 600,
+          color: "#111827"
+        });
+        const miniPriceEl = box.querySelector(".mini-box-price");
+        applyPriceVisualStyle(miniPriceEl, item, boxSizes.miniBox);
+        fiveRow.appendChild(box);
+      });
+
+      const fifthBox = document.createElement("div");
+      fifthBox.className = "mini-box user-photo-only-box" + (savedPhoto ? " has-photo" : "");
+      fifthBox.onclick = () => {
+        if (OWNER_EDIT_MODE) return;
+        window.location.href = "profile.html";
+      };
+      fifthBox.innerHTML = savedPhoto
+        ? `<img src="${savedPhoto}" alt="User Photo" />`
+        : `<div class="user-placeholder-label">Profile</div>`;
+
+      fiveRow.appendChild(fifthBox);
+      sectionEl.appendChild(fiveRow);
+    } else {
+      const scrollEl = document.createElement("div");
+      scrollEl.className = "scroll-row";
+
+      sec.items.slice(0, maxBoxes).forEach((item) => {
+        const cleanItemName = item.name !== undefined && item.name !== null && String(item.name).length > 0
+          ? String(item.name)
+          : "Item";
+        const priceDisplay = formatItemPriceDisplay(item);
+        const box = document.createElement("div");
+        box.className = "item-box";
+        box.style.cursor = OWNER_EDIT_MODE ? "default" : "pointer";
+        box.onclick = () => {
+          if (OWNER_EDIT_MODE) return;
+          openOrderModal(sIdx, item.id);
+        };
+        box.innerHTML = `
+          ${imgMarkup(item.img, cleanItemName, false)}
+          <div class="item-info" style="text-align:left;width:100%;max-width:100%;min-width:0;overflow:hidden;box-sizing:border-box;">
+            <div class="item-name" style="text-align:left;"></div>
+            <div class="item-price" style="text-align:left;">${priceDisplay}</div>
+          </div>
+        `;
+        const itemNameEl = box.querySelector(".item-name");
+        itemNameEl.title = cleanItemName;
+        renderItemNameLines(itemNameEl, cleanItemName, "left");
+        applyTextStyleToElement(itemNameEl, item.nameStyle, {
+          fontSize: boxSizes.productBox.fontSize,
+          fontWeight: 600,
+          color: "#111827"
+        });
+        const itemPriceEl = box.querySelector(".item-price");
+        applyPriceVisualStyle(itemPriceEl, item, boxSizes.productBox);
+        scrollEl.appendChild(box);
+      });
+
+      sectionEl.appendChild(scrollEl);
+    }
+
+    container.appendChild(sectionEl);
+  });
+
+  applyBoxSizeStyles();
+}
+
+function openOrderModal(sectionIdx, itemId) {
+  const data = getWorkingStoreData();
+  const item = data.sections[sectionIdx]?.items.find((i) => i.id === itemId);
+  if (!item) return;
+  activeOrderItem = item;
+  const priceDisplay = formatItemPriceDisplay(item);
+  document.getElementById("modalItemTitle").textContent = item.name !== undefined && item.name !== null && String(item.name).length > 0
+    ? String(item.name)
+    : "Item";
+  document.getElementById("modalItemPrice").textContent = `Price: ${priceDisplay}`;
+
+  const up = data.userProfile || {};
+  const fullName = [up.firstName, up.surname].filter(Boolean).join(" ");
+  document.getElementById("orderCustomer").value = fullName;
+  document.getElementById("orderQty").value = "1";
+  document.getElementById("orderModal").classList.add("active");
+}
+
+function closeOrderModal() {
+  document.getElementById("orderModal").classList.remove("active");
+  activeOrderItem = null;
+}
+
+function confirmOrder() {
+  if (!activeOrderItem) return;
+  const up = storeData.userProfile || {};
+  const defaultName = [up.firstName, up.surname].filter(Boolean).join(" ") || "Customer";
+  const customer = document.getElementById("orderCustomer").value.trim() || defaultName;
+  const qty = Math.max(1, parseInt(document.getElementById("orderQty").value, 10) || 1);
+  const unitPrice = getNumericItemPrice(activeOrderItem);
+  const amount = Number((unitPrice * qty).toFixed(2));
+  const cleanItemName = activeOrderItem.name !== undefined && activeOrderItem.name !== null && String(activeOrderItem.name).length > 0
+    ? String(activeOrderItem.name)
+    : "Item";
+
+  storeData.orders.push({
+    customer,
+    customerPhone: up.phone || "",
+    customerPhoto: up.photo || "",
+    itemId: activeOrderItem.id,
+    itemName: cleanItemName,
+    itemPrice: unitPrice,
+    itemPriceText: formatItemPriceDisplay(activeOrderItem),
+    itemImg: activeOrderItem.img || "",
+    qty,
+    amount
+  });
+
+  saveData();
+  closeOrderModal();
+  alert(`Order Placed: ${cleanItemName} (${amount})`);
+}
+
+function openPinModal() {
+  window.location.href = "owner.html";
+}
+
+function goToStoreFromPin() {
+  setOwnerEditMode(false);
+  draftStoreData = null;
+  window.location.href = "index.html";
+}
+
+function verifyPin() {
+  if (document.getElementById("ownerPinInput").value.trim() === OWNER_PIN) {
+    document.getElementById("pinModal").classList.remove("active");
+    const panel = document.getElementById("ownerPanel");
+    if (panel) panel.classList.add("active");
+    renderOwnerWorkspace();
+  } else {
+    alert("Incorrect PIN");
+  }
+}
+
+function lockOwnerPage() {
+  setOwnerEditMode(false);
+  draftStoreData = null;
+  pendingOwnerEditSlot = null;
+  clearInterval(coverAutoScrollTimer);
+
+  const panel = document.getElementById("ownerPanel");
+  if (panel) panel.classList.remove("active");
+  const pinInput = document.getElementById("ownerPinInput");
+  if (pinInput) pinInput.value = "";
+  const pinModal = document.getElementById("pinModal");
+  if (pinModal) pinModal.classList.remove("active");
+
+  if (typeof removeOwnerStoreEditUI === "function") {
+    removeOwnerStoreEditUI();
+  }
+
+  window.location.href = "index.html";
+}
+
+function renderOwnerWorkspace() {
+  updateLimitsBadge();
+  renderFolderGrid();
+}
+
+function updateLimitsBadge() {
+  const badge = document.getElementById("limitsSummaryBadge");
+  if (badge) {
+    badge.textContent = `${storeData.ownerBoxLimit} / ${storeData.coverSlotsLimit}`;
+  }
+}
+
+function openExpandLimitsModal() {
+  document.getElementById("ownerBoxLimitInput").value = storeData.ownerBoxLimit;
+  document.getElementById("indexBoxLimitInput").value = storeData.indexBoxLimit;
+  document.getElementById("coverSlotsLimitInput").value = storeData.coverSlotsLimit;
+  document.getElementById("expandLimitsModal").classList.add("active");
+}
+
+function closeExpandLimitsModal() {
+  document.getElementById("expandLimitsModal").classList.remove("active");
+}
+
+function saveExpandLimits() {
+  const ownerLim = Math.min(MAX_OWNER_BOXES, Math.max(1, parseInt(document.getElementById("ownerBoxLimitInput").value, 10) || MAX_OWNER_BOXES));
+  const indexLim = Math.min(MAX_INDEX_BOXES, Math.max(0, parseInt(document.getElementById("indexBoxLimitInput").value, 10) || MAX_INDEX_BOXES));
+  const coverLim = Math.min(MAX_COVER_SLOTS, Math.max(1, parseInt(document.getElementById("coverSlotsLimitInput").value, 10) || 1));
+
+  storeData.ownerBoxLimit = ownerLim;
+  storeData.indexBoxLimit = indexLim;
+  storeData.coverSlotsLimit = coverLim;
+
+  while (storeData.coverSlots.length > coverLim) {
+    storeData.coverSlots.pop();
+  }
+
+  saveData();
+  closeExpandLimitsModal();
+  updateLimitsBadge();
+}
+
+function renderFolderGrid() {
+  const grid = document.getElementById("ownerFoldersGrid");
+  if (!grid) return;
+  grid.innerHTML = "";
+
+  storeData.ownerFolders.forEach((folder, idx) => {
+    const card = document.createElement("div");
+    const isNamed = Boolean(folder.name && folder.name.trim());
+    const label = isNamed ? folder.name : "Name";
+
+    card.className =
+      "folder-card" +
+      (idx === activeFolderIdx ? " active" : "") +
+      (folder.isCustom ? " empty-custom" : "") +
+      (isNamed ? " named" : "");
+
+    card.onclick = () => selectOwnerFolder(idx);
+
+    const nameSpan = document.createElement("span");
+    nameSpan.className = "folder-card-name";
+    nameSpan.textContent = label;
+
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "icon-mini-btn";
+    editBtn.title = "Edit Name";
+    editBtn.textContent = "Edit";
+    editBtn.onclick = (e) => {
+      e.stopPropagation();
+      renameFolderAt(idx);
+    };
+
+    card.appendChild(nameSpan);
+    card.appendChild(editBtn);
+    grid.appendChild(card);
+  });
+}
+
+function renameFolderAt(idx) {
+  const folder = storeData.ownerFolders[idx];
+  const current = folder.name || "";
+  const next = prompt("Enter Name:", current);
+  if (next !== null) {
+    folder.name = next.length > 0 ? next : "Name";
+    saveData();
+    renderFolderGrid();
+    const heading = document.getElementById("activeFolderHeading");
+    if (heading && idx === activeFolderIdx) {
+      heading.textContent = folder.name || "Name";
+    }
+  }
+}
+
+function renameActiveFolder() {
+  renameFolderAt(activeFolderIdx);
+}
+
+function selectOwnerFolder(idx) {
+  activeFolderIdx = idx;
+  renderFolderGrid();
+
+  const folder = storeData.ownerFolders[idx];
+  const heading = document.getElementById("activeFolderHeading");
+  if (heading && folder) {
+    heading.textContent = folder.name || "Name";
+  }
+
+  document.querySelectorAll(".folder-tab-pane").forEach((el) => {
+    el.style.display = "none";
+  });
+
+  if (idx === 1) {
+    const tab = document.getElementById("tabActiveUsers");
+    if (tab) {
+      tab.style.display = "block";
+      renderActiveUsersTab();
+    }
+  } else if (idx === 2) {
+    const tab = document.getElementById("tabSoldItems");
+    if (tab) {
+      tab.style.display = "block";
+      renderSoldItemsTab();
+    }
+  } else if (idx === 3) {
+    const tab = document.getElementById("tabBuyers");
+    if (tab) {
+      tab.style.display = "block";
+      renderBuyersTab();
+    }
+  } else if (idx >= 4) {
+    const tab = document.getElementById("tabCustomFolder");
+    if (tab) {
+      tab.style.display = "block";
+      renderCustomFolderTab();
+    }
+  }
+}
+
+function renderActiveUsersTab() {
+  const users = storeData.activeUsers || [];
+  const countEl = document.getElementById("activeUsersCount") || document.getElementById("activeUsersTabCount");
+  if (countEl) countEl.textContent = users.length;
+  const boxesEl = document.getElementById("ownerUserBoxesCount");
+  if (boxesEl) boxesEl.textContent = `${storeData.ownerUserBoxes.length} / ${storeData.ownerBoxLimit}`;
+  const input = document.getElementById("usersTabNameInput");
+  if (input) input.value = storeData.ownerFolders[1]?.customName || "";
+  renderPaginatedUsers();
+}
+
+function toggleUsersList() {
+  const wrap = document.getElementById("activeUsersListWrap");
+  if (!wrap) return;
+  const btn = document.getElementById("toggleUsersBtn");
+  const isHidden = wrap.style.display === "none";
+  wrap.style.display = isHidden ? "block" : "none";
+  if (btn) btn.textContent = isHidden ? "Hide List" : "View List";
+  if (isHidden) renderPaginatedUsers();
+}
+
+function renderPaginatedUsers() {
+  const users = storeData.activeUsers || [];
+  const list = document.getElementById("activeUsersList");
+  const loadMoreBtn = document.getElementById("loadMoreUsersBtn");
+  if (!list) return;
+  list.innerHTML = "";
+
+  const isOwnerPage = document.body.getAttribute("data-page") === "owner";
+  const slice = users.slice(0, usersVisibleLimit);
+  slice.forEach((u) => {
+    const fullName = [u.firstName, u.surname].filter(Boolean).join(" ") || "User";
+    const thumbHtml = u.photo
+      ? `<img class="row-thumb round" src="${u.photo}" alt="${fullName}" />`
+      : `<div class="row-thumb round">${fullName.charAt(0).toUpperCase()}</div>`;
+
+    const subText = isOwnerPage ? (u.phone || u.provider || "Active") : (u.provider || "");
+    const row = document.createElement("div");
+    row.className = "list-row-card";
+    row.innerHTML = `
+      <div class="list-row-left">
+        ${thumbHtml}
+        <div>
+          <div class="row-main-text">${fullName}</div>
+          ${subText ? `<div class="row-sub-text">${subText}</div>` : ""}
+        </div>
+      </div>
+    `;
+    list.appendChild(row);
+  });
+
+  if (loadMoreBtn) {
+    loadMoreBtn.style.display = users.length > usersVisibleLimit ? "block" : "none";
+  }
+}
+
+function loadMoreUsers() {
+  usersVisibleLimit += 10;
+  renderPaginatedUsers();
+}
+
+function renderSoldItemsTab() {
+  const totalSold = storeData.orders.reduce((s, o) => s + o.qty, 0);
+  const totalRev = storeData.orders.reduce((s, o) => s + o.amount, 0);
+
+  const soldEl = document.getElementById("statSold") || document.getElementById("statSoldTab");
+  if (soldEl) soldEl.textContent = totalSold;
+  const revEl = document.getElementById("statRevenue");
+  if (revEl) revEl.textContent = `₹${totalRev}`;
+  const input = document.getElementById("salesTabNameInput");
+  if (input) input.value = storeData.ownerFolders[2]?.customName || "";
+
+  const grouped = {};
+  storeData.orders.forEach((o) => {
+    const key = String(o.itemName || "").trim() || "Item";
+    if (!grouped[key]) {
+      grouped[key] = { name: key, price: o.itemPrice || 0, img: o.itemImg || "", soldQty: 0 };
+    }
+    grouped[key].soldQty += o.qty;
+  });
+
+  const list = document.getElementById("soldItemsList");
+  if (!list) return;
+  list.innerHTML = "";
+  Object.values(grouped).forEach((item) => {
+    const thumbHtml = item.img
+      ? `<img class="row-thumb" src="${item.img}" alt="${item.name}" />`
+      : `<div class="row-thumb">Item</div>`;
+
+    const row = document.createElement("div");
+    row.className = "list-row-card";
+    row.innerHTML = `
+      <div class="list-row-left">
+        ${thumbHtml}
+        <div>
+          <div class="row-main-text">${item.name}</div>
+          <div class="row-sub-text">Price: ₹${item.price}</div>
+        </div>
+      </div>
+      <div class="row-actions">
+        <span style="font-size:0.85rem; font-weight:700; color:var(--primary-dark);">Sold: ${item.soldQty}</span>
+      </div>
+    `;
+    list.appendChild(row);
+  });
+}
+
+function addOwnerBuyerBox() {
+  if (storeData.ownerBuyerBoxes.length >= storeData.ownerBoxLimit) {
+    alert(`Box limit reached (Max ${storeData.ownerBoxLimit}).`);
+    return;
+  }
+  storeData.ownerBuyerBoxes.push({ name: "Name" });
+  saveData();
+  renderBuyersTab();
+}
+
+function renderBuyersTab() {
+  const ordEl = document.getElementById("statOrders") || document.getElementById("statOrdersTab");
+  if (ordEl) ordEl.textContent = storeData.orders.length;
+  const boxesEl = document.getElementById("ownerBuyerBoxesCount");
+  if (boxesEl) boxesEl.textContent = `${storeData.ownerBuyerBoxes.length} / ${storeData.ownerBoxLimit}`;
+  const input = document.getElementById("buyersTabNameInput");
+  if (input) input.value = storeData.ownerFolders[3]?.customName || "";
+
+  const list = document.getElementById("buyersList");
+  if (!list) return;
+  list.innerHTML = "";
+
+  const savedPhone = storeData.userProfile?.phone || "";
+  storeData.orders.slice().reverse().forEach((o) => {
+    const thumbHtml = o.customerPhoto
+      ? `<img class="row-thumb round" src="${o.customerPhoto}" alt="${o.customer}" />`
+      : `<div class="row-thumb round">${(o.customer || "C").charAt(0).toUpperCase()}</div>`;
+
+    const phoneLine = o.customerPhone || savedPhone;
+    const cleanItem = String(o.itemName || "").trim() || "Item";
+
+    const row = document.createElement("div");
+    row.className = "list-row-card";
+    row.innerHTML = `
+      <div class="list-row-left">
+        ${thumbHtml}
+        <div>
+          <div class="row-main-text">${o.customer}</div>
+          <div class="row-sub-text">${cleanItem} x ${o.qty}${phoneLine ? ` - ${phoneLine}` : ""}</div>
+        </div>
+      </div>
+      <div class="row-actions">
+        <span style="font-size:0.85rem; font-weight:700; color:var(--primary);">₹${o.amount}</span>
+      </div>
+    `;
+    list.appendChild(row);
+  });
+}
+
+function saveTabName(inputId) {
+  const el = document.getElementById(inputId);
+  if (!el) return;
+  const val = el.value.trim();
+  storeData.ownerFolders[activeFolderIdx].customName = val;
+  if (val) {
+    storeData.ownerFolders[activeFolderIdx].name = val;
+    renderFolderGrid();
+    const heading = document.getElementById("activeFolderHeading");
+    if (heading) heading.textContent = val;
+  }
+  saveData();
+  alert("Saved!");
+}
+
+function renderCustomFolderTab() {
+  const folder = storeData.ownerFolders[activeFolderIdx];
+  const leftLbl = document.getElementById("customBigLeftLabel");
+  const rightLbl = document.getElementById("customBigRightLabel");
+  const leftCnt = document.getElementById("customBigLeftCount");
+  const rightCnt = document.getElementById("customBigRightCount");
+  if (leftLbl) leftLbl.textContent = folder.bigLeftLabel || "Name";
+  if (rightLbl) rightLbl.textContent = folder.bigRightLabel || "Name";
+  if (leftCnt) leftCnt.textContent = (folder.entries || []).length;
+  if (rightCnt) rightCnt.textContent = `${(folder.entries || []).length} / ${storeData.ownerBoxLimit}`;
+
+  const list = document.getElementById("customFolderEntriesList");
+  if (!list) return;
+  list.innerHTML = "";
+
+  (folder.entries || []).forEach((text, eIdx) => {
+    const row = document.createElement("div");
+    row.className = "list-row-card";
+    row.innerHTML = `
+      <div class="row-main-text">${text}</div>
+      <div class="row-actions">
+        <button type="button" class="icon-mini-btn danger-tone" title="Remove" onclick="removeCustomFolderEntry(${eIdx})">X</button>
+      </div>
+    `;
+    list.appendChild(row);
+  });
+}
+
+function renameCustomSubLabel(side) {
+  const folder = storeData.ownerFolders[activeFolderIdx];
+  if (side === "left") {
+    const next = prompt("Edit Name:", folder.bigLeftLabel || "Name");
+    if (next && next.trim()) folder.bigLeftLabel = next.trim();
+  } else {
+    const next = prompt("Edit Name:", folder.bigRightLabel || "Name");
+    if (next && next.trim()) folder.bigRightLabel = next.trim();
+  }
+  saveData();
+  renderCustomFolderTab();
+}
+
+function addCustomFolderEntry() {
+  const folder = storeData.ownerFolders[activeFolderIdx];
+  if ((folder.entries || []).length >= storeData.ownerBoxLimit) {
+    alert(`Box limit reached (Max ${storeData.ownerBoxLimit}).`);
+    return;
+  }
+  const input = document.getElementById("customEntryInput");
+  const val = input.value.length > 0 ? input.value : "Item";
+  folder.entries.unshift(val);
+  saveData();
+  input.value = "";
+  renderCustomFolderTab();
+}
+
+function removeCustomFolderEntry(eIdx) {
+  const folder = storeData.ownerFolders[activeFolderIdx];
+  folder.entries.splice(eIdx, 1);
+  saveData();
+  renderCustomFolderTab();
+}
+
+function updateMainAvatarCircleUI() {
+  const trigger = document.getElementById("avatarCircleTrigger");
+  if (!trigger) return;
+  if (draftPhoto) {
+    trigger.classList.add("has-img");
+    trigger.innerHTML = `<img src="${draftPhoto}" alt="Selected Profile" />`;
+  } else {
+    trigger.classList.remove("has-img");
+    trigger.innerHTML = `<span class="plus-sign-icon">+</span>`;
+  }
+}
+
+function openRegistrationPopup() {
+  const modal = document.getElementById("userProfileModal");
+  if (!modal) return;
+  const up = storeData.userProfile || {};
+  draftPhoto = up.photo || "";
+  updateMainAvatarCircleUI();
+
+  document.getElementById("userFirstName").value = up.firstName || "";
+  document.getElementById("userSurname").value = up.surname || "";
+  document.getElementById("userAge").value = up.age || "";
+  document.getElementById("userGender").value = up.gender || "";
+  document.getElementById("userPhone").value = up.phone || "";
+  document.getElementById("userOtpInput").value = "";
+  document.getElementById("otpStatusMsg").textContent = "";
+  document.getElementById("otpStripPopup").classList.remove("active");
+  clearInterval(otpCountdownInterval);
+
+  const sendBtn = document.getElementById("sendOtpBtn");
+  const badge = document.getElementById("phoneVerifiedBadge");
+  if (up.otpVerified) {
+    sendBtn.style.display = "none";
+    badge.textContent = "Number Verified";
+  } else {
+    sendBtn.style.display = "inline-block";
+    badge.textContent = "";
+  }
+
+  modal.classList.add("active");
+}
+
+function cancelRegistrationPopup() {
+  clearInterval(otpCountdownInterval);
+  document.getElementById("userProfileModal").classList.remove("active");
+  window.location.href = "index.html";
+}
+
+function handleAvatarCircleClick() {
+  if (storeData.mediaPermissionGranted) {
+    openPhotoManagerModal();
+  } else {
+    document.getElementById("permissionModal").classList.add("active");
+  }
+}
+
+function denyMediaPermission() {
+  document.getElementById("permissionModal").classList.remove("active");
+  alert("Permission denied.");
+}
+
+function allowMediaPermission() {
+  storeData.mediaPermissionGranted = true;
+  saveData();
+  document.getElementById("permissionModal").classList.remove("active");
+  openPhotoManagerModal();
+}
+
+function openPhotoManagerModal() {
+  tempManagerPhoto = draftPhoto;
+  renderPhotoManagerPreview();
+  buildCartoonAvatarsGrid();
+  document.getElementById("photoManagerModal").classList.add("active");
+}
+
+function closePhotoManagerModal() {
+  document.getElementById("photoManagerModal").classList.remove("active");
+}
+
+function renderPhotoManagerPreview() {
+  const preview = document.getElementById("photoManagerPreview");
+  if (tempManagerPhoto) {
+    preview.classList.add("has-img");
+    preview.innerHTML = `<img src="${tempManagerPhoto}" alt="Preview" />`;
+  } else {
+    preview.classList.remove("has-img");
+    preview.innerHTML = `<span class="plus-sign-icon">+</span>`;
+  }
+}
+
+function buildCartoonAvatarsGrid() {
+  const grid = document.getElementById("cartoonAvatarsGrid");
+  grid.innerHTML = "";
+  CARTOON_AVATARS.forEach((url) => {
+    const img = document.createElement("img");
+    img.src = url;
+    img.alt = "Avatar";
+    img.className = "avatar-choice" + (tempManagerPhoto === url ? " selected" : "");
+    img.onclick = () => {
+      tempManagerPhoto = url;
+      renderPhotoManagerPreview();
+      buildCartoonAvatarsGrid();
+    };
+    grid.appendChild(img);
+  });
+}
+
+async function handleUserPhotoUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const rawData = await readImageAsDataURL(file, 600);
+  if (rawData) {
+    const adjusted = typeof openPhotoPositionEditor === "function"
+      ? await openPhotoPositionEditor(rawData, 1, 400)
+      : rawData;
+    if (adjusted) {
+      tempManagerPhoto = adjusted;
+      renderPhotoManagerPreview();
+      buildCartoonAvatarsGrid();
+    }
+  }
+  event.target.value = "";
+}
+
+function deleteTempPhoto() {
+  tempManagerPhoto = "";
+  renderPhotoManagerPreview();
+  buildCartoonAvatarsGrid();
+}
+
+function applyPhotoSelection() {
+  draftPhoto = tempManagerPhoto;
+  updateMainAvatarCircleUI();
+  closePhotoManagerModal();
+}
+
+function resetOtpOnPhoneChange() {
+  storeData.userProfile.otpVerified = false;
+  document.getElementById("sendOtpBtn").style.display = "inline-block";
+  document.getElementById("phoneVerifiedBadge").textContent = "";
+}
+
+function startOtpTimer(seconds = 30) {
+  clearInterval(otpCountdownInterval);
+  let left = seconds;
+  const timerEl = document.getElementById("otpTimerText");
+  timerEl.textContent = `${left}s`;
+
+  otpCountdownInterval = setInterval(() => {
+    left -= 1;
+    if (left <= 0) {
+      clearInterval(otpCountdownInterval);
+      timerEl.textContent = "0s";
+      document.getElementById("otpStatusMsg").textContent = "Time expired. Tap Send to resend.";
+    } else {
+      timerEl.textContent = `${left}s`;
+    }
+  }, 1000);
+}
+
+function sendOtpForNumber() {
+  const digits = document.getElementById("userPhone").value.replace(/\D/g, "");
+  if (digits.length < 10) {
+    alert("Please enter a valid mobile number first.");
+    return;
+  }
+
+  document.getElementById("userOtpInput").value = "";
+  document.getElementById("otpStatusMsg").textContent = "OTP sent (Demo OTP: 1234)";
+  document.getElementById("otpStripPopup").classList.add("active");
+  startOtpTimer(30);
+}
+
+function verifyUserOtp() {
+  const code = document.getElementById("userOtpInput").value.trim();
+  if (code.length >= 4) {
+    clearInterval(otpCountdownInterval);
+    storeData.userProfile.otpVerified = true;
+    document.getElementById("otpStripPopup").classList.remove("active");
+    document.getElementById("sendOtpBtn").style.display = "none";
+    document.getElementById("phoneVerifiedBadge").textContent = "Number Verified";
+  } else {
+    document.getElementById("otpStatusMsg").textContent = "Please enter OTP";
+  }
+}
+
+function socialRegister(provider) {
+  storeData.userProfile.provider = provider;
+  if (!draftPhoto) {
+    draftPhoto = CARTOON_AVATARS[0];
+    updateMainAvatarCircleUI();
+  }
+  alert(`${provider} selected. Tap Save to apply.`);
+}
+
+function saveUserProfile() {
+  const updatedProfile = {
+    ...storeData.userProfile,
+    fixedRegistration: true,
+    photo: draftPhoto,
+    firstName: document.getElementById("userFirstName").value.trim(),
+    surname: document.getElementById("userSurname").value.trim(),
+    age: document.getElementById("userAge").value.trim(),
+    gender: document.getElementById("userGender").value,
+    phone: document.getElementById("userPhone").value.trim()
+  };
+
+  storeData.userProfile = updatedProfile;
+  const existingIdx = storeData.activeUsers.findIndex((u) => u.key === "fixed-user-registration");
+  const entry = { key: "fixed-user-registration", ...updatedProfile };
+  if (existingIdx >= 0) {
+    storeData.activeUsers[existingIdx] = entry;
+  } else {
+    storeData.activeUsers.unshift(entry);
+  }
+
+  saveData();
+  window.location.href = "index.html";
+}
+
+window.addEventListener("storage", () => {
+  applyNoTapHighlightRule();
+  try {
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (parsed) storeData = normalizeStoreData(parsed);
+  } catch (err) {}
   renderHeader();
   renderSections();
-  attachOwnerStoreEditHandlers();
+  applyBoxSizeStyles();
+  if (OWNER_EDIT_MODE && !draftStoreData) {
+    initDraftStoreData();
+  }
+  if (OWNER_EDIT_MODE && typeof attachOwnerStoreEditHandlers === "function") {
+    attachOwnerStoreEditHandlers();
+  }
+});
+
+const currentPage = document.body.getAttribute("data-page");
+if (currentPage === "store") {
+  if (OWNER_EDIT_MODE && !draftStoreData) initDraftStoreData();
+  renderHeader();
+  renderSections();
+  applyBoxSizeStyles();
+  if (OWNER_EDIT_MODE && typeof attachOwnerStoreEditHandlers === "function") {
+    attachOwnerStoreEditHandlers();
+  }
+} else if (currentPage === "profile") {
+  openRegistrationPopup();
+} else if (currentPage === "owner") {
+  applyBoxSizeStyles();
+  let alreadyVerified = false;
+  try {
+    if (sessionStorage.getItem("ownerPinVerifiedForNextPage") === "1") {
+      alreadyVerified = true;
+      sessionStorage.removeItem("ownerPinVerifiedForNextPage");
+    }
+  } catch (err) {}
+
+  if (alreadyVerified) {
+    const pinModal = document.getElementById("pinModal");
+    if (pinModal) pinModal.classList.remove("active");
+    const panel = document.getElementById("ownerPanel");
+    if (panel) panel.classList.add("active");
+    if (typeof renderOwnerWorkspace === "function") renderOwnerWorkspace();
+  } else {
+    const pinModal = document.getElementById("pinModal");
+    if (pinModal) pinModal.classList.add("active");
+  }
 }
+
+(function attachUsersManagePinPopup() {
+  const PIN_VALUE = typeof OWNER_PIN !== "undefined" ? OWNER_PIN : "1234";
+  const POPUP_ID = "usersManagePinPopupOverlay";
+  const INPUT_ID = "usersManagePinPopupInput";
+  const ERR_ID = "usersManagePinPopupError";
+
+  let pendingTargetUrl = "";
+  let pendingCallback = null;
+
+  function ensurePinPopup() {
+    let overlay = document.getElementById(POPUP_ID);
+    if (overlay) return overlay;
+
+    overlay = document.createElement("div");
+    overlay.id = POPUP_ID;
+    overlay.style.cssText =
+      "display:none;position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;padding:16px;";
+
+    overlay.innerHTML = `
+      <div style="width:100%;max-width:340px;background:#ffffff;border-radius:14px;padding:16px;box-shadow:0 12px 30px rgba(0,0,0,0.35);display:flex;flex-direction:column;gap:12px;">
+        <div style="font-size:1rem;font-weight:700;color:#111827;">Enter PIN</div>
+        <input id="${INPUT_ID}" type="password" inputmode="numeric" autocomplete="off" placeholder="Enter PIN" style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:1rem;color:#111827;box-sizing:border-box;" />
+        <div id="${ERR_ID}" style="min-height:18px;font-size:0.82rem;font-weight:600;color:#dc2626;"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" id="usersManagePinCancelBtn" style="padding:8px 14px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;color:#334155;font-weight:600;cursor:pointer;">Cancel</button>
+          <button type="button" id="usersManagePinSubmitBtn" style="padding:8px 16px;border:none;border-radius:8px;background:#0f766e;color:#ffffff;font-weight:700;cursor:pointer;">Continue</button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+
+    const inputEl = document.getElementById(INPUT_ID);
+    const errEl = document.getElementById(ERR_ID);
+    const cancelBtn = document.getElementById("usersManagePinCancelBtn");
+    const submitBtn = document.getElementById("usersManagePinSubmitBtn");
+
+    function closePopup() {
+      overlay.style.display = "none";
+      pendingTargetUrl = "";
+      pendingCallback = null;
+      if (inputEl) inputEl.value = "";
+      if (errEl) errEl.textContent = "";
+    }
+
+    function submitPin() {
+      const entered = (inputEl && inputEl.value ? inputEl.value : "").trim();
+      if (entered === String(PIN_VALUE)) {
+        const targetUrl = pendingTargetUrl;
+        const cb = pendingCallback;
+        try {
+          sessionStorage.setItem("ownerPinVerifiedForNextPage", "1");
+        } catch (err) {}
+        closePopup();
+        if (typeof cb === "function") cb();
+        if (targetUrl) window.location.href = targetUrl;
+      } else if (errEl) {
+        errEl.textContent = "Incorrect PIN";
+      }
+    }
+
+    cancelBtn.addEventListener("click", closePopup);
+    submitBtn.addEventListener("click", submitPin);
+    inputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        submitPin();
+      } else if (e.key === "Escape") {
+        closePopup();
+      }
+    });
+
+    return overlay;
+  }
+
+  window.openUsersManagePinPopup = function (targetUrl, onSuccess) {
+    pendingTargetUrl = targetUrl || "";
+    pendingCallback = typeof onSuccess === "function" ? onSuccess : null;
+    const overlay = ensurePinPopup();
+    const inputEl = document.getElementById(INPUT_ID);
+    const errEl = document.getElementById(ERR_ID);
+    if (errEl) errEl.textContent = "";
+    if (inputEl) inputEl.value = "";
+    overlay.style.display = "flex";
+    setTimeout(() => {
+      if (inputEl) inputEl.focus();
+    }, 30);
+  };
+
+  function isManageControl(el) {
+    if (!el) return false;
+    const text = (el.textContent || "").trim().toLowerCase();
+    const aria = (el.getAttribute("aria-label") || "").trim().toLowerCase();
+    const title = (el.getAttribute("title") || "").trim().toLowerCase();
+    return text === "manage" || aria === "manage" || title === "manage";
+  }
+
+  document.addEventListener(
+    "click",
+    (e) => {
+      const trigger = e.target.closest("button, a, span, [role='button'], .manage-btn, .owner-trigger");
+      if (!trigger || trigger.closest(`#${POPUP_ID}`)) return;
+      if (!isManageControl(trigger)) return;
+
+      const href = trigger.getAttribute("href");
+      const onclickAttr = trigger.getAttribute("onclick") || "";
+      let nextUrl = href && href !== "#" && !href.startsWith("javascript:") ? href : "";
+
+      if (!nextUrl) {
+        const match = onclickAttr.match(/location\.href\s*=\s*['"]([^'"]+)['"]/i);
+        if (match && match[1]) nextUrl = match[1];
+      }
+
+      if (!nextUrl && onclickAttr.includes("openPinModal")) {
+        nextUrl = "owner.html";
+      }
+
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+
+      window.openUsersManagePinPopup(nextUrl, () => {
+        if (!nextUrl && onclickAttr) {
+          try {
+            new Function(onclickAttr).call(trigger);
+          } catch (err) {}
+        }
+      });
+    },
+    true
+  );
+})();
