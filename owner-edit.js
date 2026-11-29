@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V88");
+console.log("OWNER_EDIT_COMPLETE_V89");
 
 const FIXED_EDITOR_COLOR = "#FF631C";
 const SOFT_POPUP_BTN_BG = "#FFEDE5";
@@ -836,11 +836,12 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
     targetStrip.style.transform = scaleRatio === 1 ? "" : `scale(${scaleRatio})`;
 
     if (shape === "square") {
-      const sqBorder = Math.max(1, Math.min(6, Math.round(sz / 6)));
-      targetStrip.style.clipPath = "none";
-      targetStrip.style.boxShadow = "";
+      // Square brackets on left & right edges: top/bottom stay full (0%..100%), depth scales in-place
+      const depthPx = Math.max(4, Math.min(28, Math.round(sz * 0.65)));
       targetStrip.style.borderRadius = "0px";
-      targetStrip.style.borderWidth = `${sqBorder}px`;
+      targetStrip.style.border = "";
+      targetStrip.style.boxShadow = "";
+      targetStrip.style.clipPath = `polygon(0px 0%, 100% 0%, 100% 30%, calc(100% - ${depthPx}px) 30%, calc(100% - ${depthPx}px) 70%, 100% 70%, 100% 100%, 0px 100%, 0px 70%, ${depthPx}px 70%, ${depthPx}px 30%, 0px 30%)`;
     } else if (shape === "round") {
       targetStrip.style.clipPath = "none";
       targetStrip.style.boxShadow = "";
