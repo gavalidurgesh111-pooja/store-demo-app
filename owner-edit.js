@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V81");
+console.log("OWNER_EDIT_COMPLETE_V82");
 
 const FIXED_EDITOR_COLOR = "#FF631C";
 const SOFT_POPUP_BTN_BG = "#FFEDE5";
@@ -830,19 +830,19 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
     targetStrip.style.transform = scaleRatio === 1 ? "" : `scale(${scaleRatio})`;
 
     if (shape === "square") {
-      // Normal border + inward notches on LEFT & RIGHT sides (not top/bottom)
+      // Left & Right inward square step/notch (top & bottom stay full-width flat)
       const normalBorder = Math.max(2, Math.min(4, Math.round(sz / 8)));
-      const sideNotch = Math.max(6, Math.min(28, Math.round(sz * 0.85)));
+      const sideCut = Math.max(8, Math.min(32, Math.round(sz * 0.9)));
+      const halfCut = Math.max(4, Math.round(sideCut * 0.5));
       targetStrip.style.borderRadius = "0px";
       targetStrip.style.border = `${normalBorder}px solid rgba(15,23,42,0.35)`;
       targetStrip.style.boxShadow = `inset 0 0 0 ${normalBorder}px rgba(255,255,255,0.45)`;
-      targetStrip.style.clipPath = `polygon(0% 0%, 100% 0%, 100% 18%, calc(100% - ${sideNotch}px) 18%, calc(100% - ${sideNotch}px) 82%, 100% 82%, 100% 100%, 0% 100%, 0% 82%, ${sideNotch}px 82%, ${sideNotch}px 18%, 0% 18%)`;
+      targetStrip.style.clipPath = `polygon(0% 0%, 100% 0%, 100% calc(50% - ${halfCut}px), calc(100% - ${sideCut}px) calc(50% - ${halfCut}px), calc(100% - ${sideCut}px) calc(50% + ${halfCut}px), 100% calc(50% + ${halfCut}px), 100% 100%, 0% 100%, 0% calc(50% + ${halfCut}px), ${sideCut}px calc(50% + ${halfCut}px), ${sideCut}px calc(50% - ${halfCut}px), 0% calc(50% - ${halfCut}px))`;
     } else if (shape === "round") {
       targetStrip.style.clipPath = "none";
       targetStrip.style.boxShadow = "";
       targetStrip.style.borderRadius = `${Math.max(10, Math.round(sz * 0.9))}px`;
     } else if (shape === "triangle") {
-      // Keep top/bottom vertical extent settled; vary horizontal (left/right) reach with shape size
       const hReach = Math.max(6, Math.min(44, Math.round(sz * 1.25)));
       targetStrip.style.borderRadius = "0px";
       targetStrip.style.boxShadow = "";
