@@ -392,12 +392,13 @@ function applyStripBarStyle(stripEl, sec) {
 
   if (shapeMode === "square") {
     stripEl.style.setProperty("border-radius", "0px", "important");
-    stripEl.style.setProperty("border-top", "none", "important");
-    stripEl.style.setProperty("border-bottom", "none", "important");
-    stripEl.style.setProperty("border-left", `10px solid ${edgeColor}`, "important");
-    stripEl.style.setProperty("border-right", `10px solid ${edgeColor}`, "important");
-    stripEl.style.setProperty("padding-left", `${padLeft !== null ? padLeft : 14}px`, "important");
-    stripEl.style.setProperty("padding-right", `${padRight !== null ? padRight : 14}px`, "important");
+    stripEl.style.setProperty("border", "none", "important");
+    if (padLeft !== null) {
+      stripEl.style.setProperty("padding-left", `${padLeft}px`, "important");
+    }
+    if (padRight !== null) {
+      stripEl.style.setProperty("padding-right", `${padRight}px`, "important");
+    }
   } else if (shapeMode === "round") {
     stripEl.style.setProperty("border-radius", "999px", "important");
     stripEl.style.setProperty("border-top", "none", "important");
@@ -1488,6 +1489,7 @@ function renderSections() {
     const sectionEl = document.createElement("section");
     sectionEl.className = "row-section";
     sectionEl.dataset.sectionIndex = String(sIdx);
+    sectionEl.style.overflow = "visible";
 
     const boxSizes = getEffectiveBoxSizesForSection(data, sIdx);
     const isBarHidden = Boolean(sec && sec.barHidden);
