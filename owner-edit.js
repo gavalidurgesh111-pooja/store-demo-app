@@ -843,8 +843,10 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
     if (shape === "square") {
       const bracketArmW = Math.max(8, Math.min(26, Math.round(sz * 0.7)));
       const strokeW = Math.max(2, Math.min(4, Math.round(sz / 8)));
-      const leftCol = sec.barBgColor || sec.barGradTop || "#1d4ed8";
-      const rightCol = sec.barGradBottom || "#0f766e";
+      const themeCol = typeof getActiveThemeColor === "function"
+        ? getActiveThemeColor(getWorkingStoreData())
+        : "#0f766e";
+      const bracketCol = sec.barGradTop || sec.barBgColor || themeCol;
 
       targetStrip.style.position = "relative";
       targetStrip.style.clipPath = "none";
@@ -855,11 +857,11 @@ function applyLiveStripOnlyPreview(sIdx, stripEl, sec) {
 
       const leftBracket = document.createElement("span");
       leftBracket.className = "owner-square-side-mark";
-      leftBracket.style.cssText = `position:absolute;left:0px;top:0;bottom:0;width:${bracketArmW}px;background:transparent !important;background-color:transparent !important;background-image:none !important;box-shadow:none !important;border-left:${strokeW}px solid ${leftCol};border-top:${strokeW}px solid ${leftCol};border-bottom:${strokeW}px solid ${leftCol};pointer-events:none;z-index:5;`;
+      leftBracket.style.cssText = `position:absolute;left:0px;top:0;bottom:0;width:${bracketArmW}px;background:transparent !important;background-color:transparent !important;background-image:none !important;box-shadow:none !important;border-left:${strokeW}px solid ${bracketCol};border-top:${strokeW}px solid ${bracketCol};border-bottom:${strokeW}px solid ${bracketCol};pointer-events:none;z-index:5;`;
 
       const rightBracket = document.createElement("span");
       rightBracket.className = "owner-square-side-mark";
-      rightBracket.style.cssText = `position:absolute;right:0px;top:0;bottom:0;width:${bracketArmW}px;background:transparent !important;background-color:transparent !important;background-image:none !important;box-shadow:none !important;border-right:${strokeW}px solid ${rightCol};border-top:${strokeW}px solid ${rightCol};border-bottom:${strokeW}px solid ${rightCol};pointer-events:none;z-index:5;`;
+      rightBracket.style.cssText = `position:absolute;right:0px;top:0;bottom:0;width:${bracketArmW}px;background:transparent !important;background-color:transparent !important;background-image:none !important;box-shadow:none !important;border-right:${strokeW}px solid ${bracketCol};border-top:${strokeW}px solid ${bracketCol};border-bottom:${strokeW}px solid ${bracketCol};pointer-events:none;z-index:5;`;
 
       targetStrip.appendChild(leftBracket);
       targetStrip.appendChild(rightBracket);
@@ -887,6 +889,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
   if (!sec) return;
 
   const accentHex = getEditorFixedColor();
+  const themeDefaultCol = typeof getActiveThemeColor === "function" ? getActiveThemeColor(data) : "#0f766e";
   const prevBarHeight = Number.isFinite(Number(sec.barHeight)) && Number(sec.barHeight) > 0
     ? Number(sec.barHeight)
     : 36;
@@ -908,8 +911,8 @@ function openStripHeightEditorModal(sIdx, stripEl) {
   let draftShape = prevShape;
   const draftShapeSizes = { ...prevShapeSizes };
   let draftSingleCol = prevSingleCol || "";
-  let draftTopCol = prevTopCol || prevSingleCol || "#1d4ed8";
-  let draftBotCol = prevBotCol || "#0f766e";
+  let draftTopCol = prevTopCol || prevSingleCol || themeDefaultCol;
+  let draftBotCol = prevBotCol || themeDefaultCol;
   let useTwoColors = Boolean(prevTopCol && prevBotCol);
   const spObj = {
     top: prevSpacing && Number.isFinite(Number(prevSpacing.top)) ? Number(prevSpacing.top) : 6,
