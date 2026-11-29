@@ -5,7 +5,7 @@ const MAX_OWNER_BOXES = 50;
 const MAX_INDEX_BOXES = 50;
 const MAX_COVER_SLOTS = 10;
 const MAX_TOP_ROW_BOXES = 30;
-const USER_FIXED_MINI_BOXES = 4;
+const USER_VISIBLE_ITEMS_BEFORE_PROFILE = 3;
 
 const DEFAULT_BOX_SIZES = {
   miniBox: {
@@ -629,6 +629,8 @@ function applyBoxSizeStyles() {
         box.style.setProperty("width", `${w}px`, "important");
         box.style.setProperty("min-width", `${w}px`, "important");
         box.style.setProperty("max-width", `${w}px`, "important");
+        box.style.setProperty("position", "relative", "important");
+        box.style.setProperty("z-index", "1", "important");
 
         if (sizes.miniBox.textBgTransparent) {
           box.style.setProperty("height", "auto", "important");
@@ -700,8 +702,8 @@ function applyBoxSizeStyles() {
         userProfileBox.style.setProperty("height", `${h}px`, "important");
         userProfileBox.style.setProperty("min-height", `${h}px`, "important");
         userProfileBox.style.setProperty("position", "sticky", "important");
-        userProfileBox.style.setProperty("left", "0px", "important");
-        userProfileBox.style.setProperty("z-index", "4", "important");
+        userProfileBox.style.setProperty("right", "0px", "important");
+        userProfileBox.style.setProperty("z-index", "5", "important");
         userProfileBox.style.setProperty("background", stickyBg, "important");
         userProfileBox.style.setProperty("background-color", stickyBg, "important");
         userProfileBox.style.setProperty("overflow", "hidden", "important");
@@ -1594,11 +1596,7 @@ function renderSections() {
     if (sIdx === 0) {
       const fiveRow = document.createElement("div");
       fiveRow.className = "five-boxes-row";
-      const topRowLimit = OWNER_EDIT_MODE
-        ? Math.min(MAX_TOP_ROW_BOXES, maxBoxes)
-        : USER_FIXED_MINI_BOXES;
-      const visibleTopItems = sec.items.slice(0, topRowLimit);
-      const extraOwnerItems = !OWNER_EDIT_MODE ? sec.items.slice(USER_FIXED_MINI_BOXES) : [];
+      const topRowLimit = Math.min(MAX_TOP_ROW_BOXES, maxBoxes);
 
       const buildMiniCard = (item) => {
         const cleanItemName = item.name !== undefined && item.name !== null && String(item.name).length > 0
@@ -1631,10 +1629,6 @@ function renderSections() {
         return box;
       };
 
-      visibleTopItems.forEach((item) => {
-        fiveRow.appendChild(buildMiniCard(item));
-      });
-
       const fifthBox = document.createElement("div");
       fifthBox.className = "mini-box user-photo-only-box" + (savedPhoto ? " has-photo" : "");
       fifthBox.onclick = () => {
@@ -1645,11 +1639,24 @@ function renderSections() {
         ? `<img src="${savedPhoto}" alt="User Photo" style="width:100%;height:100%;object-fit:cover;display:block;" />`
         : `<div class="user-placeholder-label">Profile</div>`;
 
-      fiveRow.appendChild(fifthBox);
+      if (OWNER_EDIT_MODE) {
+        sec.items.slice(0, topRowLimit).forEach((item) => {
+          fiveRow.appendChild(buildMiniCard(item));
+        });
+        fiveRow.appendChild(fifthBox);
+      } else {
+        const allUserItems = sec.items.slice(0, topRowLimit);
+        const initialThree = allUserItems.slice(0, USER_VISIBLE_ITEMS_BEFORE_PROFILE);
+        const hiddenBehindProfile = allUserItems.slice(USER_VISIBLE_ITEMS_BEFORE_PROFILE);
 
-      extraOwnerItems.forEach((item) => {
-        fiveRow.appendChild(buildMiniCard(item));
-      });
+        initialThree.forEach((item) => {
+          fiveRow.appendChild(buildMiniCard(item));
+        });
+        fiveRow.appendChild(fifthBox);
+        hiddenBehindProfile.forEach((item) => {
+          fiveRow.appendChild(buildMiniCard(item));
+        });
+      }
 
       sectionEl.appendChild(fiveRow);
     } else {
