@@ -700,7 +700,11 @@ function applyBoxSizeStyles() {
         fiveRow.style.setProperty("overflow-y", "hidden", "important");
         fiveRow.style.setProperty("flex-wrap", "nowrap", "important");
         fiveRow.style.setProperty("position", "relative", "important");
-        fiveRow.style.setProperty("padding-right", `${sizes.miniBox.width + 8}px`, "important");
+        if (!OWNER_EDIT_MODE) {
+          fiveRow.style.setProperty("padding-right", `${sizes.miniBox.width + 8}px`, "important");
+        } else {
+          fiveRow.style.removeProperty("padding-right");
+        }
       }
 
       secEl.querySelectorAll(".mini-box:not(.user-photo-only-box)").forEach((box, idx) => {
@@ -785,9 +789,15 @@ function applyBoxSizeStyles() {
         userProfileBox.style.setProperty("max-width", `${w}px`, "important");
         userProfileBox.style.setProperty("height", `${h}px`, "important");
         userProfileBox.style.setProperty("min-height", `${h}px`, "important");
-        userProfileBox.style.setProperty("position", "sticky", "important");
-        userProfileBox.style.setProperty("right", "0px", "important");
-        userProfileBox.style.setProperty("z-index", "25", "important");
+        if (!OWNER_EDIT_MODE) {
+          userProfileBox.style.setProperty("position", "sticky", "important");
+          userProfileBox.style.setProperty("right", "0px", "important");
+          userProfileBox.style.setProperty("z-index", "20", "important");
+        } else {
+          userProfileBox.style.setProperty("position", "relative", "important");
+          userProfileBox.style.removeProperty("right");
+          userProfileBox.style.setProperty("z-index", "1", "important");
+        }
         userProfileBox.style.setProperty("background", stickyBg, "important");
         userProfileBox.style.setProperty("background-color", stickyBg, "important");
         userProfileBox.style.setProperty("overflow", "hidden", "important");
@@ -1723,24 +1733,10 @@ function renderSections() {
         ? `<img src="${savedPhoto}" alt="User Photo" style="width:100%;height:100%;object-fit:cover;display:block;" />`
         : `<div class="user-placeholder-label">Profile</div>`;
 
-      if (OWNER_EDIT_MODE) {
-        sec.items.slice(0, topRowLimit).forEach((item) => {
-          fiveRow.appendChild(buildMiniCard(item));
-        });
-        fiveRow.appendChild(fifthBox);
-      } else {
-        const allUserItems = sec.items.slice(0, topRowLimit);
-        const initialThree = allUserItems.slice(0, USER_VISIBLE_ITEMS_BEFORE_PROFILE);
-        const hiddenBehindProfile = allUserItems.slice(USER_VISIBLE_ITEMS_BEFORE_PROFILE);
-
-        initialThree.forEach((item) => {
-          fiveRow.appendChild(buildMiniCard(item));
-        });
-        fiveRow.appendChild(fifthBox);
-        hiddenBehindProfile.forEach((item) => {
-          fiveRow.appendChild(buildMiniCard(item));
-        });
-      }
+      sec.items.slice(0, topRowLimit).forEach((item) => {
+        fiveRow.appendChild(buildMiniCard(item));
+      });
+      fiveRow.appendChild(fifthBox);
 
       sectionEl.appendChild(fiveRow);
     } else {
