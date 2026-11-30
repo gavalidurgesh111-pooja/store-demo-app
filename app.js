@@ -1695,11 +1695,8 @@ function renderSections() {
 
       const fifthBox = document.createElement("div");
       fifthBox.className = "mini-box user-photo-only-box" + (savedPhoto ? " has-photo" : "");
-      fifthBox.style.cursor = OWNER_EDIT_MODE ? "default" : "pointer";
-      fifthBox.onclick = (e) => {
+      fifthBox.onclick = () => {
         if (OWNER_EDIT_MODE) return;
-        e.preventDefault();
-        e.stopPropagation();
         openRegistrationPopup();
       };
       fifthBox.innerHTML = savedPhoto
@@ -2251,13 +2248,7 @@ function updateMainAvatarCircleUI() {
 
 function openRegistrationPopup() {
   const modal = document.getElementById("userProfileModal");
-  if (!modal) {
-    if (document.body.getAttribute("data-page") !== "profile") {
-      window.location.href = "profile.html";
-    }
-    return;
-  }
-
+  if (!modal) return;
   const up = storeData.userProfile || {};
   draftPhoto = up.photo || "";
   updateMainAvatarCircleUI();
@@ -2287,11 +2278,8 @@ function openRegistrationPopup() {
 
 function cancelRegistrationPopup() {
   clearInterval(otpCountdownInterval);
-  const modal = document.getElementById("userProfileModal");
-  if (modal) modal.classList.remove("active");
-  if (document.body.getAttribute("data-page") === "profile") {
-    window.location.href = "index.html";
-  }
+  document.getElementById("userProfileModal").classList.remove("active");
+  window.location.href = "index.html";
 }
 
 function handleAvatarCircleClick() {
@@ -2665,7 +2653,6 @@ async function handleUserPhotoUpload(event) {
       buildCartoonAvatarsGrid();
       updateMainAvatarCircleUI();
       applyBoxSizeStyles();
-      closePhotoManagerModal();
     }
   }
   event.target.value = "";
@@ -2765,12 +2752,7 @@ function saveUserProfile() {
   }
 
   saveData();
-  const profileModal = document.getElementById("userProfileModal");
-  if (profileModal) profileModal.classList.remove("active");
-  renderSections();
-  if (document.body.getAttribute("data-page") === "profile") {
-    window.location.href = "index.html";
-  }
+  window.location.href = "index.html";
 }
 
 window.addEventListener("storage", () => {
@@ -2789,11 +2771,6 @@ window.addEventListener("storage", () => {
     attachOwnerStoreEditHandlers();
   }
 });
-
-const urlParams = new URLSearchParams(window.location.search);
-if (urlParams.get("ownerEdit") === "1") {
-  setOwnerEditMode(true);
-}
 
 const currentPage = document.body.getAttribute("data-page");
 if (currentPage === "store") {
@@ -2844,7 +2821,7 @@ if (currentPage === "store") {
     overlay = document.createElement("div");
     overlay.id = POPUP_ID;
     overlay.style.cssText =
-      "display:none;position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,0.65);align-items:center;justify-content:center;padding:16px;";
+      "display:none;position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;padding:16px;";
 
     overlay.innerHTML = `
       <div style="width:100%;max-width:340px;background:#ffffff;border-radius:14px;padding:16px;box-shadow:0 12px 30px rgba(0,0,0,0.35);display:flex;flex-direction:column;gap:12px;">
