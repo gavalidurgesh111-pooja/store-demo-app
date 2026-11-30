@@ -754,14 +754,12 @@ function applyBoxSizeStyles() {
         userProfileBox.style.setProperty("height", `${h}px`, "important");
         userProfileBox.style.setProperty("min-height", `${h}px`, "important");
         userProfileBox.style.setProperty("align-self", "flex-start", "important");
-        userProfileBox.style.setProperty("position", "-webkit-sticky", "important");
-        userProfileBox.style.setProperty("position", "sticky", "important");
-        userProfileBox.style.setProperty("right", "0px", "important");
-        userProfileBox.style.setProperty("left", "auto", "important");
+        userProfileBox.style.setProperty("position", "relative", "important");
         userProfileBox.style.setProperty("z-index", "30", "important");
         userProfileBox.style.setProperty("background", stickyBg, "important");
         userProfileBox.style.setProperty("background-color", stickyBg, "important");
         userProfileBox.style.setProperty("overflow", "hidden", "important");
+        userProfileBox.style.setProperty("will-change", "transform", "important");
 
         const pImg = userProfileBox.querySelector("img");
         if (pImg) {
@@ -770,6 +768,22 @@ function applyBoxSizeStyles() {
           pImg.style.objectFit = "cover";
           pImg.style.display = "block";
           pImg.style.borderRadius = "0px";
+        }
+
+        const pinProfileToRightEdge = () => {
+          if (!fiveRow || !userProfileBox) return;
+          const visibleRightEdge = fiveRow.scrollLeft + fiveRow.clientWidth;
+          const naturalRightEdge = userProfileBox.offsetLeft + userProfileBox.offsetWidth;
+          const shiftNeeded = visibleRightEdge - naturalRightEdge;
+          const tx = shiftNeeded > 0 ? shiftNeeded : 0;
+          userProfileBox.style.transform = `translate3d(${tx}px, 0px, 0px)`;
+        };
+
+        pinProfileToRightEdge();
+        if (!fiveRow.dataset.profilePinBound) {
+          fiveRow.dataset.profilePinBound = "1";
+          fiveRow.addEventListener("scroll", pinProfileToRightEdge, { passive: true });
+          window.addEventListener("resize", pinProfileToRightEdge, { passive: true });
         }
       }
       return;
