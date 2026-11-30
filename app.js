@@ -732,21 +732,27 @@ function applyBoxSizeStyles() {
           ? "#ffffff"
           : normalizeHexColor(sizes.miniBox.bgColor, "#ffffff");
 
-        if (fiveRow) {
-          fiveRow.style.setProperty("overflow-x", "auto", "important");
-          fiveRow.style.setProperty("overflow-y", "hidden", "important");
-          fiveRow.style.setProperty("flex-wrap", "nowrap", "important");
-          fiveRow.style.setProperty("align-items", "flex-start", "important");
-          fiveRow.style.setProperty("position", "relative", "important");
+        const hostRow = secEl.querySelector(".five-boxes-row");
+        if (hostRow) {
+          hostRow.style.setProperty("display", "flex", "important");
+          hostRow.style.setProperty("flex-direction", "row", "important");
+          hostRow.style.setProperty("flex-wrap", "nowrap", "important");
+          hostRow.style.setProperty("align-items", "flex-start", "important");
+          hostRow.style.setProperty("overflow-x", "auto", "important");
+          hostRow.style.setProperty("overflow-y", "hidden", "important");
+          hostRow.style.setProperty("position", "relative", "important");
+          hostRow.style.setProperty("-webkit-overflow-scrolling", "touch", "important");
         }
 
         userProfileBox.style.setProperty("box-sizing", "border-box", "important");
         userProfileBox.style.setProperty("flex", `0 0 ${w}px`, "important");
+        userProfileBox.style.setProperty("flex-shrink", "0", "important");
         userProfileBox.style.setProperty("width", `${w}px`, "important");
         userProfileBox.style.setProperty("min-width", `${w}px`, "important");
         userProfileBox.style.setProperty("max-width", `${w}px`, "important");
         userProfileBox.style.setProperty("height", `${h}px`, "important");
         userProfileBox.style.setProperty("min-height", `${h}px`, "important");
+        userProfileBox.style.setProperty("align-self", "flex-start", "important");
         userProfileBox.style.setProperty("position", "sticky", "important");
         userProfileBox.style.setProperty("right", "0px", "important");
         userProfileBox.style.setProperty("z-index", "20", "important");
@@ -765,7 +771,7 @@ function applyBoxSizeStyles() {
       }
       return;
     }
-
+    
     secEl.querySelectorAll(".item-box").forEach((box, idx) => {
       const item = secItems[idx] || null;
       const w = sizes.productBox.width;
