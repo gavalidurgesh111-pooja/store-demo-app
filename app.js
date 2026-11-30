@@ -145,6 +145,37 @@ function applyNoTapHighlightRule() {
 
 applyNoTapHighlightRule();
 
+function applyProfilePopupSaveButtonsTheme() {
+  const styleId = "profilePopupSaveButtonsSoftThemeStyle";
+  if (document.getElementById(styleId)) return;
+
+  const st = document.createElement("style");
+  st.id = styleId;
+  st.textContent = `
+    #userProfileModal .btn-primary,
+    #permissionModal .btn-primary,
+    #photoManagerModal .btn-primary,
+    #userStylishPhotoEditorModal button[title="Save"] {
+      background: ${DEFAULT_STRIP_BG_COLOR} !important;
+      background-color: ${DEFAULT_STRIP_BG_COLOR} !important;
+      color: ${DEFAULT_STRIP_TEXT_COLOR} !important;
+      border: 1px solid #FDBA74 !important;
+    }
+    #userProfileModal .btn-primary:active,
+    #permissionModal .btn-primary:active,
+    #photoManagerModal .btn-primary:active,
+    #userStylishPhotoEditorModal button[title="Save"]:active {
+      background: ${DEFAULT_THEME_COLOR} !important;
+      background-color: ${DEFAULT_THEME_COLOR} !important;
+      color: #ffffff !important;
+      border: 1px solid ${DEFAULT_THEME_COLOR} !important;
+    }
+  `;
+  (document.head || document.documentElement).appendChild(st);
+}
+
+applyProfilePopupSaveButtonsTheme();
+
 function bindProfileButtonsGlowOnPress() {
   if (window.__profileButtonsGlowBound) return;
   window.__profileButtonsGlowBound = true;
@@ -153,7 +184,8 @@ function bindProfileButtonsGlowOnPress() {
     "#userProfileModal",
     "#permissionModal",
     "#photoManagerModal",
-    "#userStylishPhotoEditorModal"
+    "#userStylishPhotoEditorModal",
+    "#usersManagePinPopupOverlay"
   ];
 
   const glowStateMap = new WeakMap();
@@ -1237,7 +1269,7 @@ function buildInitialData() {
       barGradBottom: "",
       barShape: "default",
       barSpacing: null,
-      barHidden: false,
+      barHidden: true,
       barHeight: 36,
       customBoxSizes: null,
       customAd: null
@@ -2699,6 +2731,7 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
 
     const saveBtn = document.createElement("button");
     saveBtn.type = "button";
+    saveBtn.title = "Save";
     saveBtn.textContent = "Save";
     saveBtn.style.cssText =
       `flex:1.35;height:40px;border-radius:11px;border:1px solid #fdba74;background:${DEFAULT_STRIP_BG_COLOR};color:${DEFAULT_STRIP_TEXT_COLOR};font-size:0.88rem;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(255,99,28,0.16);`;
@@ -2971,13 +3004,13 @@ if (currentPage === "store") {
       "display:none;position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;padding:16px;";
 
     overlay.innerHTML = `
-      <div style="width:100%;max-width:340px;background:#ffffff;border-radius:14px;padding:16px;box-shadow:0 12px 30px rgba(0,0,0,0.35);display:flex;flex-direction:column;gap:12px;">
+      <div style="width:100%;max-width:340px;background:#ffffff;border:1px solid #FDBA74;border-radius:14px;padding:16px;box-shadow:0 12px 30px rgba(0,0,0,0.35);display:flex;flex-direction:column;gap:12px;">
         <div style="font-size:1rem;font-weight:700;color:#111827;">Enter PIN</div>
         <input id="${INPUT_ID}" type="password" inputmode="numeric" autocomplete="off" placeholder="Enter PIN" style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:1rem;color:#111827;box-sizing:border-box;" />
         <div id="${ERR_ID}" style="min-height:18px;font-size:0.82rem;font-weight:600;color:#dc2626;"></div>
         <div style="display:flex;justify-content:flex-end;gap:8px;">
-          <button type="button" id="usersManagePinCancelBtn" style="padding:8px 14px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;color:#334155;font-weight:600;cursor:pointer;">Cancel</button>
-          <button type="button" id="usersManagePinSubmitBtn" style="padding:8px 16px;border:none;border-radius:8px;background:#0f766e;color:#ffffff;font-weight:700;cursor:pointer;">Continue</button>
+          <button type="button" id="usersManagePinCancelBtn" style="padding:8px 14px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;color:#334155;font-weight:600;cursor:pointer;">Cancel</button>
+          <button type="button" id="usersManagePinSubmitBtn" style="padding:8px 16px;border:1px solid #FDBA74;border-radius:8px;background:${DEFAULT_STRIP_BG_COLOR};color:${DEFAULT_STRIP_TEXT_COLOR};font-weight:700;cursor:pointer;">Continue</button>
         </div>
       </div>
     `;
