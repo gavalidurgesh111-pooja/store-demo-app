@@ -123,6 +123,23 @@ let forgotRealResendCount = 0;
 let forgotTargetPhone = "";
 let forgotOtpVerifiedFlag = false;
 
+function togglePasswordVisibility(inputId, btnId) {
+  const inputEl = document.getElementById(inputId);
+  const btnEl = document.getElementById(btnId);
+  if (!inputEl) return;
+  const isHidden = inputEl.type === "password";
+  inputEl.type = isHidden ? "text" : "password";
+  if (btnEl) {
+    btnEl.textContent = isHidden ? "🙈" : "👁";
+  }
+}
+
+function setPasswordPopupVisibility(isVisible) {
+  const passBox = document.getElementById("passwordPopupBox");
+  if (!passBox) return;
+  passBox.style.display = isVisible ? "" : "none";
+}
+
 function extractIndianTenDigits(rawPhone) {
   const trimmed = String(rawPhone || "").trim();
   if (/^\+0(\D|$)/.test(trimmed)) return "";
@@ -2723,13 +2740,19 @@ function populateRegistrationFieldsFromProfile(profileObj) {
   const genEl = document.getElementById("userGender");
   const phoneEl = document.getElementById("userPhone");
   const passEl = document.getElementById("userPassword");
+  const eyeBtn = document.getElementById("toggleUserPasswordEyeBtn");
 
   if (firstEl) firstEl.value = up.firstName || "";
   if (surEl) surEl.value = up.surname || "";
   if (ageEl) ageEl.value = up.age || "";
   if (genEl) genEl.value = up.gender || "";
   if (phoneEl) phoneEl.value = up.otpVerified ? extractIndianTenDigits(up.phone || "") : "";
-  if (passEl) passEl.value = up.password || "";
+  if (passEl) {
+    passEl.type = "password";
+    passEl.value = up.password || "";
+  }
+  if (eyeBtn) eyeBtn.textContent = "👁";
+  setPasswordPopupVisibility(!up.otpVerified);
 
   syncSendOtpButtonGlowOnNumber();
 
@@ -2818,6 +2841,7 @@ function openUserLoginPopup() {
     loginPhoneEl.value = up.otpVerified ? extractIndianTenDigits(up.phone || "") : "";
   }
   if (loginPassEl) {
+    loginPassEl.type = "password";
     loginPassEl.value = "";
   }
 
@@ -3481,6 +3505,7 @@ function resetOtpOnPhoneChange() {
   againSendOtpCount = 0;
   hasSentOtpOnce = false;
   storeData.userProfile.otpVerified = false;
+  setPasswordPopupVisibility(true);
   document.getElementById("sendOtpBtn").style.display = "inline-block";
   document.getElementById("phoneVerifiedBadge").textContent = "";
   syncSendOtpButtonGlowOnNumber();
@@ -3590,6 +3615,7 @@ function verifyUserOtp() {
 
     saveData();
     setOtpStripVisibility(false);
+    setPasswordPopupVisibility(false);
     document.getElementById("sendOtpBtn").style.display = "none";
     document.getElementById("phoneVerifiedBadge").textContent = "Number Verified";
   }, 180);
