@@ -2263,7 +2263,7 @@ function openCustomTextStylePopup(config) {
         opt.value === st.fontFamily &&
         (opt.italic ? "italic" : "normal") === st.fontStyle &&
         Number(opt.weight) === Number(st.fontWeight) &&
-        Number(opt.letterSpacing) === Number(st.letterSpacing);
+        Number(o.letterSpacing) === Number(st.letterSpacing);
       ctrl.setSelected(active);
     });
     syncChooseFontBtnLabel();
@@ -3617,6 +3617,69 @@ function attachOwnerStoreEditHandlers() {
     syncStripBarCornerDesign();
   }
 }
+
+(function lockOwnerEditPageZoom() {
+  const lockId = "ownerEditPageZoomLockStyle";
+  if (!document.getElementById(lockId)) {
+    const styleEl = document.createElement("style");
+    styleEl.id = lockId;
+    styleEl.textContent = `
+      html, body {
+        touch-action: pan-x pan-y !important;
+        -ms-touch-action: pan-x pan-y !important;
+      }
+      #screenPhotoEditor,
+      #screenPhotoEditor *,
+      #userStylishPhotoEditorModal,
+      #userStylishPhotoEditorModal * {
+        touch-action: none !important;
+      }
+    `;
+    (document.head || document.documentElement).appendChild(styleEl);
+  }
+
+  let lastTouchEndTime = 0;
+  document.addEventListener(
+    "touchend",
+    (e) => {
+      if (e.target && (e.target.closest("#screenPhotoEditor") || e.target.closest("#userStylishPhotoEditorModal"))) {
+        return;
+      }
+      const now = Date.now();
+      if (now - lastTouchEndTime <= 300) {
+        e.preventDefault();
+      }
+      lastTouchEndTime = now;
+    },
+    { passive: false }
+  );
+
+  document.addEventListener(
+    "touchmove",
+    (e) => {
+      if (e.target && (e.target.closest("#screenPhotoEditor") || e.target.closest("#userStylishPhotoEditorModal"))) {
+        return;
+      }
+      if (e.touches && e.touches.length > 1) {
+        e.preventDefault();
+      }
+    },
+    { passive: false }
+  );
+
+  ["gesturestart", "gesturechange", "gestureend", "dblclick"].forEach((evName) => {
+    document.addEventListener(
+      evName,
+      (e) => {
+        if (e.target && (e.target.closest("#screenPhotoEditor") || e.target.closest("#userStylishPhotoEditorModal"))) {
+          return;
+        }
+        e.preventDefault();
+      },
+      { passive: false }
+    );
+  });
+})();
 
 if (document.body.getAttribute("data-page") === "store" && OWNER_EDIT_MODE) {
   if (!draftStoreData) initDraftStoreData();
