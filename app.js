@@ -740,10 +740,14 @@ function applyBoxSizeStyles() {
           fiveRow.style.setProperty("overflow-x", "auto", "important");
           fiveRow.style.setProperty("overflow-y", "hidden", "important");
           fiveRow.style.setProperty("position", "relative", "important");
-          fiveRow.style.setProperty("width", "100%", "important");
-          fiveRow.style.setProperty("max-width", "100%", "important");
+          fiveRow.style.setProperty("z-index", "1", "important");
           fiveRow.style.setProperty("-webkit-overflow-scrolling", "touch", "important");
         }
+
+        secEl.querySelectorAll(".mini-box:not(.user-photo-only-box)").forEach((otherBox) => {
+          otherBox.style.setProperty("position", "relative", "important");
+          otherBox.style.setProperty("z-index", "2", "important");
+        });
 
         userProfileBox.style.setProperty("box-sizing", "border-box", "important");
         userProfileBox.style.setProperty("flex", `0 0 ${w}px`, "important");
@@ -754,12 +758,12 @@ function applyBoxSizeStyles() {
         userProfileBox.style.setProperty("height", `${h}px`, "important");
         userProfileBox.style.setProperty("min-height", `${h}px`, "important");
         userProfileBox.style.setProperty("align-self", "flex-start", "important");
-        userProfileBox.style.setProperty("position", "relative", "important");
-        userProfileBox.style.setProperty("z-index", "30", "important");
+        userProfileBox.style.setProperty("position", "sticky", "important");
+        userProfileBox.style.setProperty("right", "0px", "important");
+        userProfileBox.style.setProperty("z-index", "10", "important");
         userProfileBox.style.setProperty("background", stickyBg, "important");
         userProfileBox.style.setProperty("background-color", stickyBg, "important");
         userProfileBox.style.setProperty("overflow", "hidden", "important");
-        userProfileBox.style.setProperty("will-change", "transform", "important");
 
         const pImg = userProfileBox.querySelector("img");
         if (pImg) {
@@ -768,22 +772,6 @@ function applyBoxSizeStyles() {
           pImg.style.objectFit = "cover";
           pImg.style.display = "block";
           pImg.style.borderRadius = "0px";
-        }
-
-        const pinProfileToRightEdge = () => {
-          if (!fiveRow || !userProfileBox) return;
-          const visibleRightEdge = fiveRow.scrollLeft + fiveRow.clientWidth;
-          const naturalRightEdge = userProfileBox.offsetLeft + userProfileBox.offsetWidth;
-          const shiftNeeded = visibleRightEdge - naturalRightEdge;
-          const tx = shiftNeeded > 0 ? shiftNeeded : 0;
-          userProfileBox.style.transform = `translate3d(${tx}px, 0px, 0px)`;
-        };
-
-        pinProfileToRightEdge();
-        if (!fiveRow.dataset.profilePinBound) {
-          fiveRow.dataset.profilePinBound = "1";
-          fiveRow.addEventListener("scroll", pinProfileToRightEdge, { passive: true });
-          window.addEventListener("resize", pinProfileToRightEdge, { passive: true });
         }
       }
       return;
