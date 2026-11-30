@@ -7,6 +7,10 @@ const MAX_COVER_SLOTS = 10;
 const MAX_TOP_ROW_BOXES = 30;
 const USER_VISIBLE_ITEMS_BEFORE_PROFILE = 3;
 
+const SOFT_POPUP_BTN_BG = "#FFEDE5";
+const SOFT_POPUP_BTN_TEXT = "#9A3412";
+const SOFT_POPUP_BTN_BORDER = "#FDBA74";
+
 const DEFAULT_BOX_SIZES = {
   miniBox: {
     width: 92,
@@ -141,6 +145,21 @@ function applyNoTapHighlightRule() {
 
 applyNoTapHighlightRule();
 
+function styleSoftPopupBtn(btn, isDanger = false) {
+  if (!btn) return;
+  if (isDanger) {
+    btn.style.background = "#fff5f5";
+    btn.style.backgroundColor = "#fff5f5";
+    btn.style.color = "#b91c1c";
+    btn.style.border = "1px solid #fecaca";
+  } else {
+    btn.style.background = SOFT_POPUP_BTN_BG;
+    btn.style.backgroundColor = SOFT_POPUP_BTN_BG;
+    btn.style.color = SOFT_POPUP_BTN_TEXT;
+    btn.style.border = `1px solid ${SOFT_POPUP_BTN_BORDER}`;
+  }
+}
+
 function arrangePhotoManagerButtonsAndLabels() {
   const modal = document.getElementById("photoManagerModal");
   if (!modal) return;
@@ -167,7 +186,7 @@ function arrangePhotoManagerButtonsAndLabels() {
   const uploadControl =
     (fileInput && fileInput.closest("label, button")) ||
     Array.from(modal.querySelectorAll("button, label")).find((el) =>
-      /upload/i.test(el.textContent || "")
+      /upload|change/i.test(el.textContent || "")
     );
 
   const deleteControl =
@@ -182,30 +201,38 @@ function arrangePhotoManagerButtonsAndLabels() {
       return txt === "" && el.offsetWidth > 40 && el.offsetHeight > 24 && !el.querySelector("img, input");
     });
 
-  if (uploadControl && deleteControl) {
-    let rowWrap = document.getElementById("photoManagerUploadDeleteRow");
-    if (!rowWrap) {
-      rowWrap = document.createElement("div");
-      rowWrap.id = "photoManagerUploadDeleteRow";
-      const parent = uploadControl.parentElement;
-      if (parent) {
-        parent.insertBefore(rowWrap, uploadControl);
+  if (deleteControl) {
+    deleteControl.remove();
+  }
+
+  if (uploadControl) {
+    uploadControl.style.cssText =
+      `width:100%;min-height:42px;padding:12px 12px 6px 12px;border-radius:10px;border:1px solid ${SOFT_POPUP_BTN_BORDER};background:${SOFT_POPUP_BTN_BG};background-color:${SOFT_POPUP_BTN_BG};color:${SOFT_POPUP_BTN_TEXT};font-size:0.86rem;font-weight:700;display:flex;align-items:flex-end;justify-content:center;text-align:center;cursor:pointer;box-sizing:border-box;margin:8px 0;`;
+
+    const textNode = Array.from(uploadControl.childNodes).find(
+      (n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim().length > 0
+    );
+    if (textNode) {
+      textNode.textContent = "Change Photo";
+    } else {
+      const spanChild = uploadControl.querySelector("span");
+      if (spanChild) {
+        spanChild.textContent = "Change Photo";
+        spanChild.style.paddingTop = "6px";
+      } else if (!fileInput || uploadControl === fileInput) {
+        uploadControl.textContent = "Change Photo";
       }
     }
-
-    rowWrap.style.cssText =
-      "display:flex;flex-direction:row;align-items:center;justify-content:center;gap:10px;width:100%;margin:8px 0;";
-
-    if (uploadControl.parentElement !== rowWrap) rowWrap.appendChild(uploadControl);
-    if (deleteControl.parentElement !== rowWrap) rowWrap.appendChild(deleteControl);
-
-    uploadControl.style.cssText =
-      "flex:1;min-height:42px;padding:12px 10px 6px 10px;border-radius:10px;border:1px solid #fdba74;background:#ffedd5;color:#9a3412;font-size:0.84rem;font-weight:700;display:inline-flex;align-items:flex-end;justify-content:center;text-align:center;cursor:pointer;box-sizing:border-box;margin:0;";
-
-    deleteControl.textContent = "Delete Photo";
-    deleteControl.style.cssText =
-      "flex:1;min-height:42px;padding:12px 10px 6px 10px;border-radius:10px;border:1px solid #fecaca;background:#fff5f5;color:#b91c1c;font-size:0.84rem;font-weight:700;display:inline-flex;align-items:flex-end;justify-content:center;text-align:center;cursor:pointer;box-sizing:border-box;margin:0;";
   }
+
+  modal.querySelectorAll("button").forEach((btn) => {
+    const txt = (btn.textContent || "").trim().toLowerCase();
+    if (txt === "cancel" || txt === "x") {
+      styleSoftPopupBtn(btn, true);
+    } else if (btn !== uploadControl) {
+      styleSoftPopupBtn(btn, false);
+    }
+  });
 }
 
 function getEffectiveBoxSizesForSection(data, sIdx) {
@@ -1668,9 +1695,16 @@ function renderSections() {
 
       const fifthBox = document.createElement("div");
       fifthBox.className = "mini-box user-photo-only-box" + (savedPhoto ? " has-photo" : "");
-      fifthBox.onclick = () => {
+      fifthBox.style.cursor = OWNER_EDIT_MODE ? "default" : "pointer";
+      fifthBox.onclick = (e) => {
         if (OWNER_EDIT_MODE) return;
-        window.location.href = "profile.html";
+        e.preventDefault();
+        e.stopPropagation();
+        if (document.body.getAttribute("data-page") === "store") {
+          openRegistrationPopup();
+        } else {
+          window.location.href = "index.html?openProfile=1";
+        }
       };
       fifthBox.innerHTML = savedPhoto
         ? `<img src="${savedPhoto}" alt="User Photo" style="width:100%;height:100%;object-fit:cover;display:block;" />`
@@ -2220,6 +2254,10 @@ function updateMainAvatarCircleUI() {
 }
 
 function openRegistrationPopup() {
+  if (document.body.getAttribute("data-page") !== "store") {
+    window.location.href = "index.html?openProfile=1";
+    return;
+  }
   const modal = document.getElementById("userProfileModal");
   if (!modal) return;
   const up = storeData.userProfile || {};
@@ -2251,8 +2289,8 @@ function openRegistrationPopup() {
 
 function cancelRegistrationPopup() {
   clearInterval(otpCountdownInterval);
-  document.getElementById("userProfileModal").classList.remove("active");
-  window.location.href = "index.html";
+  const modal = document.getElementById("userProfileModal");
+  if (modal) modal.classList.remove("active");
 }
 
 function handleAvatarCircleClick() {
@@ -2525,14 +2563,14 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
     cancelBtn.type = "button";
     cancelBtn.textContent = "Cancel";
     cancelBtn.style.cssText =
-      "flex:1;height:40px;border-radius:11px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:0.86rem;font-weight:700;cursor:pointer;";
+      `flex:1;height:40px;border-radius:11px;border:1px solid #fecaca;background:#fff5f5;color:#b91c1c;font-size:0.86rem;font-weight:700;cursor:pointer;`;
     cancelBtn.onclick = () => cleanup(null);
 
     const saveBtn = document.createElement("button");
     saveBtn.type = "button";
     saveBtn.textContent = "Save";
     saveBtn.style.cssText =
-      "flex:1.35;height:40px;border-radius:11px;border:1px solid #fdba74;background:#ffedd5;color:#9a3412;font-size:0.88rem;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(255,99,28,0.16);";
+      `flex:1.35;height:40px;border-radius:11px;border:1px solid ${SOFT_POPUP_BTN_BORDER};background:${SOFT_POPUP_BTN_BG};color:${SOFT_POPUP_BTN_TEXT};font-size:0.88rem;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(255,99,28,0.16);`;
     saveBtn.onclick = () => {
       if (!loadedImg) return cleanup(null);
       try {
@@ -2725,7 +2763,9 @@ function saveUserProfile() {
   }
 
   saveData();
-  window.location.href = "index.html";
+  const profileModal = document.getElementById("userProfileModal");
+  if (profileModal) profileModal.classList.remove("active");
+  renderSections();
 }
 
 window.addEventListener("storage", () => {
@@ -2754,8 +2794,11 @@ if (currentPage === "store") {
   if (OWNER_EDIT_MODE && typeof attachOwnerStoreEditHandlers === "function") {
     attachOwnerStoreEditHandlers();
   }
+  if (!OWNER_EDIT_MODE && new URLSearchParams(window.location.search).get("openProfile") === "1") {
+    openRegistrationPopup();
+  }
 } else if (currentPage === "profile") {
-  openRegistrationPopup();
+  window.location.replace("index.html?openProfile=1");
 } else if (currentPage === "owner") {
   applyBoxSizeStyles();
   let alreadyVerified = false;
