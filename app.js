@@ -141,13 +141,13 @@ function applyNoTapHighlightRule() {
 
 applyNoTapHighlightRule();
 
-function clearPhotoManagerNameLabels() {
+function arrangePhotoManagerButtonsAndLabels() {
   const modal = document.getElementById("photoManagerModal");
   if (!modal) return;
 
-  modal.querySelectorAll("h1, h2, h3, h4, h5, h6, label, p, span, button").forEach((el) => {
+  modal.querySelectorAll("h1, h2, h3, h4, h5, h6, label, p, span, button, div").forEach((el) => {
     if (el.closest("#cartoonAvatarsGrid") || el.closest("#photoManagerPreview")) return;
-    if (el.children.length > 0) return;
+    if (el.children.length > 0 && el.tagName !== "LABEL") return;
 
     const raw = (el.textContent || "").trim();
     const norm = raw.toLowerCase().replace(/\s+/g, " ");
@@ -156,19 +156,56 @@ function clearPhotoManagerNameLabels() {
       norm === "photos & avatars" ||
       norm === "photo and avatars" ||
       norm === "avatars" ||
-      norm === "avatar" ||
-      norm === "change photo"
+      norm === "avatar"
     ) {
-      if (el.tagName === "BUTTON") {
-        el.textContent = "";
-        el.setAttribute("aria-label", "");
-        el.removeAttribute("title");
-      } else {
-        el.textContent = "";
-        el.style.display = "none";
-      }
+      el.textContent = "";
+      el.style.display = "none";
     }
   });
+
+  const fileInput = modal.querySelector("input[type='file']");
+  const uploadControl =
+    (fileInput && fileInput.closest("label, button")) ||
+    Array.from(modal.querySelectorAll("button, label")).find((el) =>
+      /upload/i.test(el.textContent || "")
+    );
+
+  const deleteControl =
+    Array.from(modal.querySelectorAll("button")).find(
+      (btn) =>
+        /delete/i.test(btn.textContent || "") ||
+        (btn.getAttribute("onclick") || "").includes("deleteTempPhoto")
+    ) ||
+    Array.from(modal.querySelectorAll("button, div, span")).find((el) => {
+      if (el === uploadControl || el.contains(uploadControl) || uploadControl?.contains(el)) return false;
+      const txt = (el.textContent || "").trim();
+      return txt === "" && el.offsetWidth > 40 && el.offsetHeight > 24 && !el.querySelector("img, input");
+    });
+
+  if (uploadControl && deleteControl) {
+    let rowWrap = document.getElementById("photoManagerUploadDeleteRow");
+    if (!rowWrap) {
+      rowWrap = document.createElement("div");
+      rowWrap.id = "photoManagerUploadDeleteRow";
+      const parent = uploadControl.parentElement;
+      if (parent) {
+        parent.insertBefore(rowWrap, uploadControl);
+      }
+    }
+
+    rowWrap.style.cssText =
+      "display:flex;flex-direction:row;align-items:center;justify-content:center;gap:10px;width:100%;margin:8px 0;";
+
+    if (uploadControl.parentElement !== rowWrap) rowWrap.appendChild(uploadControl);
+    if (deleteControl.parentElement !== rowWrap) rowWrap.appendChild(deleteControl);
+
+    uploadControl.style.cssText =
+      "flex:1;min-height:42px;padding:12px 10px 6px 10px;border-radius:10px;border:1px solid #fdba74;background:#ffedd5;color:#9a3412;font-size:0.84rem;font-weight:700;display:inline-flex;align-items:flex-end;justify-content:center;text-align:center;cursor:pointer;box-sizing:border-box;margin:0;";
+
+    deleteControl.textContent = "Delete Photo";
+    deleteControl.style.cssText =
+      "flex:1;min-height:42px;padding:12px 10px 6px 10px;border-radius:10px;border:1px solid #fecaca;background:#fff5f5;color:#b91c1c;font-size:0.84rem;font-weight:700;display:inline-flex;align-items:flex-end;justify-content:center;text-align:center;cursor:pointer;box-sizing:border-box;margin:0;";
+  }
 }
 
 function getEffectiveBoxSizesForSection(data, sIdx) {
@@ -2222,12 +2259,16 @@ function handleAvatarCircleClick() {
   if (storeData.mediaPermissionGranted) {
     openPhotoManagerModal();
   } else {
+    const profileModal = document.getElementById("userProfileModal");
+    if (profileModal) profileModal.classList.remove("active");
     document.getElementById("permissionModal").classList.add("active");
   }
 }
 
 function denyMediaPermission() {
   document.getElementById("permissionModal").classList.remove("active");
+  const profileModal = document.getElementById("userProfileModal");
+  if (profileModal) profileModal.classList.add("active");
   alert("Permission denied.");
 }
 
@@ -2239,15 +2280,23 @@ function allowMediaPermission() {
 }
 
 function openPhotoManagerModal() {
+  const profileModal = document.getElementById("userProfileModal");
+  if (profileModal) profileModal.classList.remove("active");
+
   tempManagerPhoto = draftPhoto;
   renderPhotoManagerPreview();
   buildCartoonAvatarsGrid();
-  clearPhotoManagerNameLabels();
-  document.getElementById("photoManagerModal").classList.add("active");
+  arrangePhotoManagerButtonsAndLabels();
+  const managerModal = document.getElementById("photoManagerModal");
+  if (managerModal) managerModal.classList.add("active");
 }
 
 function closePhotoManagerModal() {
-  document.getElementById("photoManagerModal").classList.remove("active");
+  const managerModal = document.getElementById("photoManagerModal");
+  if (managerModal) managerModal.classList.remove("active");
+
+  const profileModal = document.getElementById("userProfileModal");
+  if (profileModal) profileModal.classList.add("active");
 }
 
 function renderPhotoManagerPreview() {
@@ -2260,7 +2309,7 @@ function renderPhotoManagerPreview() {
     preview.classList.remove("has-img");
     preview.innerHTML = `<span class="plus-sign-icon">+</span>`;
   }
-  clearPhotoManagerNameLabels();
+  arrangePhotoManagerButtonsAndLabels();
 }
 
 function buildCartoonAvatarsGrid() {
@@ -2279,7 +2328,7 @@ function buildCartoonAvatarsGrid() {
     };
     grid.appendChild(img);
   });
-  clearPhotoManagerNameLabels();
+  arrangePhotoManagerButtonsAndLabels();
 }
 
 function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
