@@ -733,34 +733,23 @@ function applyBoxSizeStyles() {
           : normalizeHexColor(sizes.miniBox.bgColor, "#ffffff");
 
         if (fiveRow) {
-          fiveRow.style.setProperty("display", "flex", "important");
-          fiveRow.style.setProperty("flex-direction", "row", "important");
-          fiveRow.style.setProperty("flex-wrap", "nowrap", "important");
-          fiveRow.style.setProperty("align-items", "flex-start", "important");
           fiveRow.style.setProperty("overflow-x", "auto", "important");
           fiveRow.style.setProperty("overflow-y", "hidden", "important");
+          fiveRow.style.setProperty("flex-wrap", "nowrap", "important");
+          fiveRow.style.setProperty("align-items", "flex-start", "important");
           fiveRow.style.setProperty("position", "relative", "important");
-          fiveRow.style.setProperty("z-index", "1", "important");
-          fiveRow.style.setProperty("-webkit-overflow-scrolling", "touch", "important");
         }
-
-        secEl.querySelectorAll(".mini-box:not(.user-photo-only-box)").forEach((otherBox) => {
-          otherBox.style.setProperty("position", "relative", "important");
-          otherBox.style.setProperty("z-index", "2", "important");
-        });
 
         userProfileBox.style.setProperty("box-sizing", "border-box", "important");
         userProfileBox.style.setProperty("flex", `0 0 ${w}px`, "important");
-        userProfileBox.style.setProperty("flex-shrink", "0", "important");
         userProfileBox.style.setProperty("width", `${w}px`, "important");
         userProfileBox.style.setProperty("min-width", `${w}px`, "important");
         userProfileBox.style.setProperty("max-width", `${w}px`, "important");
         userProfileBox.style.setProperty("height", `${h}px`, "important");
         userProfileBox.style.setProperty("min-height", `${h}px`, "important");
-        userProfileBox.style.setProperty("align-self", "flex-start", "important");
         userProfileBox.style.setProperty("position", "sticky", "important");
         userProfileBox.style.setProperty("right", "0px", "important");
-        userProfileBox.style.setProperty("z-index", "10", "important");
+        userProfileBox.style.setProperty("z-index", "20", "important");
         userProfileBox.style.setProperty("background", stickyBg, "important");
         userProfileBox.style.setProperty("background-color", stickyBg, "important");
         userProfileBox.style.setProperty("overflow", "hidden", "important");
