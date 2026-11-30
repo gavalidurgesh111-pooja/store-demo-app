@@ -790,10 +790,12 @@ function applyBoxSizeStyles() {
         userProfileBox.style.setProperty("height", `${h}px`, "important");
         userProfileBox.style.setProperty("min-height", `${h}px`, "important");
         if (!OWNER_EDIT_MODE) {
+          userProfileBox.style.setProperty("margin-left", "auto", "important");
           userProfileBox.style.setProperty("position", "sticky", "important");
           userProfileBox.style.setProperty("right", "0px", "important");
-          userProfileBox.style.setProperty("z-index", "20", "important");
+          userProfileBox.style.setProperty("z-index", "25", "important");
         } else {
+          userProfileBox.style.removeProperty("margin-left");
           userProfileBox.style.setProperty("position", "relative", "important");
           userProfileBox.style.removeProperty("right");
           userProfileBox.style.setProperty("z-index", "1", "important");
