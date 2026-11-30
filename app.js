@@ -738,8 +738,10 @@ function applyBoxSizeStyles() {
           fiveRow.style.setProperty("flex-wrap", "nowrap", "important");
           fiveRow.style.setProperty("align-items", "flex-start", "important");
           fiveRow.style.setProperty("overflow-x", "auto", "important");
-          fiveRow.style.setProperty("overflow-y", "visible", "important");
+          fiveRow.style.setProperty("overflow-y", "hidden", "important");
           fiveRow.style.setProperty("position", "relative", "important");
+          fiveRow.style.setProperty("width", "100%", "important");
+          fiveRow.style.setProperty("max-width", "100%", "important");
           fiveRow.style.setProperty("-webkit-overflow-scrolling", "touch", "important");
         }
 
@@ -754,7 +756,6 @@ function applyBoxSizeStyles() {
         userProfileBox.style.setProperty("align-self", "flex-start", "important");
         userProfileBox.style.setProperty("position", "-webkit-sticky", "important");
         userProfileBox.style.setProperty("position", "sticky", "important");
-        userProfileBox.style.setProperty("top", "0px", "important");
         userProfileBox.style.setProperty("right", "0px", "important");
         userProfileBox.style.setProperty("left", "auto", "important");
         userProfileBox.style.setProperty("z-index", "30", "important");
