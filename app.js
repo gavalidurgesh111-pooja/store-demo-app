@@ -565,11 +565,11 @@ function applyStripBarStyle(stripEl, sec) {
   const botCol = sec && sec.barGradBottom ? normalizeHexColor(sec.barGradBottom, "") : "";
   const customBg = sec && sec.barBgColor ? normalizeHexColor(sec.barBgColor, "") : "";
 
-  const fillBg = (topCol && botCol)
+  const innerFillBg = (topCol && botCol)
     ? `linear-gradient(to bottom, ${topCol} 0%, ${botCol} 100%)`
     : (customBg || DEFAULT_STRIP_BG_COLOR);
 
-  stripEl.style.setProperty("background", fillBg, "important");
+  stripEl.style.setProperty("background", innerFillBg, "important");
   stripEl.style.setProperty("background-color", topCol || customBg || DEFAULT_STRIP_BG_COLOR, "important");
 
   const stripTitleEl = stripEl.querySelector(".strip-title");
@@ -606,7 +606,7 @@ function applyStripBarStyle(stripEl, sec) {
   stripEl.style.removeProperty("clip-path");
 
   const shapeMode = (sec && sec.barShape) || "default";
-  const edgeColor = shapeMode === "default" ? (topCol || customBg || themeCol) : themeCol;
+  const edgeColor = themeCol;
 
   if (shapeMode === "square") {
     const sz = clampNum(
@@ -617,7 +617,7 @@ function applyStripBarStyle(stripEl, sec) {
     );
     const bracketArmW = Math.max(8, Math.min(26, Math.round(sz * 0.7)));
     const strokeW = Math.max(2, Math.min(4, Math.round(sz / 8)));
-    const bracketCol = topCol || customBg || themeCol;
+    const bracketCol = edgeColor;
 
     stripEl.style.setProperty("border-radius", "0px", "important");
     stripEl.style.setProperty("border", "none", "important");
@@ -683,7 +683,6 @@ function applyStripBarStyle(stripEl, sec) {
     const bwLeft = parseFloat(cs.borderLeftWidth) || 0;
     const sideW = bwLeft > 0 ? `${bwLeft}px` : "5px";
     const sideStyle = cs.borderLeftStyle && cs.borderLeftStyle !== "none" ? cs.borderLeftStyle : "solid";
-    const sideCol = cs.borderLeftColor && cs.borderLeftColor !== "rgba(0, 0, 0, 0)" ? cs.borderLeftColor : edgeColor;
 
     if (tl && tl !== "0px") {
       stripEl.style.setProperty("border-top-right-radius", tl, "important");
@@ -691,8 +690,8 @@ function applyStripBarStyle(stripEl, sec) {
     if (bl && bl !== "0px") {
       stripEl.style.setProperty("border-bottom-right-radius", bl, "important");
     }
-    stripEl.style.setProperty("border-left", `${sideW} ${sideStyle} ${sideCol}`, "important");
-    stripEl.style.setProperty("border-right", `${sideW} ${sideStyle} ${sideCol}`, "important");
+    stripEl.style.setProperty("border-left", `${sideW} ${sideStyle} ${edgeColor}`, "important");
+    stripEl.style.setProperty("border-right", `${sideW} ${sideStyle} ${edgeColor}`, "important");
 
     if (padLeft !== null) {
       stripEl.style.setProperty("padding-left", `${padLeft}px`, "important");
@@ -1269,7 +1268,7 @@ function buildInitialData() {
       barGradBottom: "",
       barShape: "default",
       barSpacing: null,
-      barHidden: true,
+      barHidden: false,
       barHeight: 36,
       customBoxSizes: null,
       customAd: null
