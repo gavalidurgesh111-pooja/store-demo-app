@@ -2058,7 +2058,8 @@ function confirmOrder() {
 
   storeData.orders.push({
     customer,
-    customerPhone: up.phone || "",
+    customerPhone: up.otpVerified ? (up.phone || "") : "",
+    otpVerified: Boolean(up.otpVerified),
     customerPhoto: up.photo || "",
     itemId: activeOrderItem.id,
     itemName: cleanItemName,
@@ -2290,7 +2291,9 @@ function renderPaginatedUsers() {
       ? `<img class="row-thumb round" src="${u.photo}" alt="${fullName}" />`
       : `<div class="row-thumb round">${fullName.charAt(0).toUpperCase()}</div>`;
 
-    const subText = isOwnerPage ? (u.phone || u.provider || "Active") : (u.provider || "");
+    const subText = isOwnerPage
+      ? (u.otpVerified && u.phone ? u.phone : (u.provider || "Active"))
+      : (u.provider || "");
     const row = document.createElement("div");
     row.className = "list-row-card";
     row.innerHTML = `
@@ -2383,13 +2386,13 @@ function renderBuyersTab() {
   if (!list) return;
   list.innerHTML = "";
 
-  const savedPhone = storeData.userProfile?.phone || "";
+  const savedPhone = storeData.userProfile?.otpVerified ? (storeData.userProfile?.phone || "") : "";
   storeData.orders.slice().reverse().forEach((o) => {
     const thumbHtml = o.customerPhoto
       ? `<img class="row-thumb round" src="${o.customerPhoto}" alt="${o.customer}" />`
       : `<div class="row-thumb round">${(o.customer || "C").charAt(0).toUpperCase()}</div>`;
 
-    const phoneLine = o.customerPhone || savedPhone;
+    const phoneLine = o.otpVerified && o.customerPhone ? o.customerPhone : savedPhone;
     const cleanItem = String(o.itemName || "").trim() || "Item";
 
     const row = document.createElement("div");
@@ -2651,7 +2654,7 @@ function openRegistrationPopup() {
   document.getElementById("userSurname").value = up.surname || "";
   document.getElementById("userAge").value = up.age || "";
   document.getElementById("userGender").value = up.gender || "";
-  document.getElementById("userPhone").value = up.phone || "";
+  document.getElementById("userPhone").value = up.otpVerified ? (up.phone || "") : "";
   syncSendOtpButtonGlowOnNumber();
 
   const otpInput = document.getElementById("userOtpInput");
@@ -3191,13 +3194,7 @@ function saveUserProfile() {
   const enteredPhone = document.getElementById("userPhone").value.trim();
   const isPhoneVerified = Boolean(prevProfile.otpVerified);
 
-  let phoneToSave = prevProfile.phone || "";
-  if (isPhoneVerified && enteredPhone) {
-    phoneToSave = enteredPhone;
-  } else if (enteredPhone && enteredPhone !== (prevProfile.phone || "")) {
-    phoneToSave = prevProfile.phone || "";
-    showDemoAlertPopup("OTP verify kiye bina number save nahi hoga.");
-  }
+  const phoneToSave = isPhoneVerified && enteredPhone ? enteredPhone : "";
 
   const updatedProfile = {
     ...prevProfile,
@@ -3208,7 +3205,7 @@ function saveUserProfile() {
     age: document.getElementById("userAge").value.trim(),
     gender: document.getElementById("userGender").value,
     phone: phoneToSave,
-    otpVerified: isPhoneVerified
+    otpVerified: isPhoneVerified && Boolean(phoneToSave)
   };
 
   storeData.userProfile = updatedProfile;
