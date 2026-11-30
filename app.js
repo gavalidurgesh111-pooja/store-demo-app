@@ -117,6 +117,28 @@ let againSendOtpCount = 0;
 let isOtpTimerRunning = false;
 let hasSentOtpOnce = false;
 
+function extractIndianTenDigits(rawPhone) {
+  const trimmed = String(rawPhone || "").trim();
+  if (/^\+0(\D|$)/.test(trimmed)) return "";
+  let digits = trimmed.replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("91")) {
+    digits = digits.slice(2);
+  }
+  return digits;
+}
+
+function isValidIndianMobileNumber(rawPhone) {
+  const digits = extractIndianTenDigits(rawPhone);
+  if (digits.length !== 10) return false;
+  if (/^0+$/.test(digits)) return false;
+  return true;
+}
+
+function formatIndianPhoneWithPrefix(rawPhone) {
+  const digits = extractIndianTenDigits(rawPhone);
+  return digits.length === 10 ? `+91 ${digits}` : "";
+}
+
 function showDemoAlertPopup(messageText) {
   const popupId = "demoCleanNoticePopupOverlay";
   const existing = document.getElementById(popupId);
@@ -157,6 +179,7 @@ function applyFreshPopupSurfaceTheme() {
   st.id = styleId;
   st.textContent = `
     #userProfileModal .modal-card,
+    #userLoginModal .modal-card,
     #permissionModal .modal-card,
     #photoManagerModal .modal-card,
     #usersManagePinPopupOverlay > div,
@@ -169,6 +192,7 @@ function applyFreshPopupSurfaceTheme() {
       color: #111827 !important;
     }
     #userProfileModal .btn-primary:not(#otpStripPopup .btn-primary):not(#sendOtpBtn),
+    #userLoginModal .btn-primary,
     #permissionModal .btn-primary,
     #photoManagerModal .btn-primary,
     #userStylishPhotoEditorModal button[title="Save"],
@@ -196,6 +220,7 @@ function applyFreshPopupSurfaceTheme() {
     #userProfileModal input,
     #userProfileModal select,
     #userProfileModal textarea,
+    #userLoginModal input,
     #usersManagePinPopupOverlay input {
       background: #FFFFFF !important;
       border: 1px solid #CBD5E1 !important;
@@ -204,6 +229,7 @@ function applyFreshPopupSurfaceTheme() {
     #userProfileModal input:focus,
     #userProfileModal select:focus,
     #userProfileModal textarea:focus,
+    #userLoginModal input:focus,
     #usersManagePinPopupOverlay input:focus {
       border-color: ${DEFAULT_THEME_COLOR} !important;
       box-shadow: 0 0 0 3px rgba(255, 99, 28, 0.14) !important;
@@ -255,6 +281,7 @@ function applyProfilePopupSaveButtonsTheme() {
   st.id = styleId;
   st.textContent = `
     #userProfileModal .btn-primary:not(#otpStripPopup .btn-primary):not(#sendOtpBtn),
+    #userLoginModal .btn-primary,
     #permissionModal .btn-primary,
     #photoManagerModal .btn-primary,
     #userStylishPhotoEditorModal button[title="Save"] {
@@ -264,6 +291,7 @@ function applyProfilePopupSaveButtonsTheme() {
       border: 1px solid #FDBA74 !important;
     }
     #userProfileModal .btn-primary:not(#otpStripPopup .btn-primary):not(#sendOtpBtn):active,
+    #userLoginModal .btn-primary:active,
     #permissionModal .btn-primary:active,
     #photoManagerModal .btn-primary:active,
     #userStylishPhotoEditorModal button[title="Save"]:active {
@@ -284,6 +312,7 @@ function bindProfileButtonsGlowOnPress() {
 
   const popupSelectors = [
     "#userProfileModal",
+    "#userLoginModal",
     "#permissionModal",
     "#photoManagerModal",
     "#userStylishPhotoEditorModal",
@@ -366,11 +395,12 @@ bindProfileButtonsGlowOnPress();
 
 function syncUserPopupBackdropScrollLock() {
   const profileActive = Boolean(document.getElementById("userProfileModal")?.classList.contains("active"));
+  const loginActive = Boolean(document.getElementById("userLoginModal")?.classList.contains("active"));
   const permActive = Boolean(document.getElementById("permissionModal")?.classList.contains("active"));
   const photoActive = Boolean(document.getElementById("photoManagerModal")?.classList.contains("active"));
   const editorActive = Boolean(document.getElementById("userStylishPhotoEditorModal"));
 
-  const shouldLock = profileActive || permActive || photoActive || editorActive;
+  const shouldLock = profileActive || loginActive || permActive || photoActive || editorActive;
   document.documentElement.style.overflow = shouldLock ? "hidden" : "";
   document.body.style.overflow = shouldLock ? "hidden" : "";
   document.body.style.touchAction = shouldLock ? "none" : "pan-x pan-y";
@@ -380,7 +410,7 @@ function bindUserPopupsScrollPrevent() {
   if (window.__userPopupsScrollPreventBound) return;
   window.__userPopupsScrollPreventBound = true;
 
-  const popupIds = ["#userProfileModal", "#permissionModal", "#photoManagerModal", "#userStylishPhotoEditorModal"];
+  const popupIds = ["#userProfileModal", "#userLoginModal", "#permissionModal", "#photoManagerModal", "#userStylishPhotoEditorModal"];
 
   document.addEventListener(
     "touchmove",
@@ -1424,6 +1454,7 @@ function buildInitialData() {
       age: "",
       gender: "",
       phone: "",
+      password: "",
       otpVerified: false,
       provider: ""
     }
@@ -2291,8 +2322,9 @@ function renderPaginatedUsers() {
       ? `<img class="row-thumb round" src="${u.photo}" alt="${fullName}" />`
       : `<div class="row-thumb round">${fullName.charAt(0).toUpperCase()}</div>`;
 
+    const formattedPhone = u.otpVerified && u.phone ? formatIndianPhoneWithPrefix(u.phone) || u.phone : "";
     const subText = isOwnerPage
-      ? (u.otpVerified && u.phone ? u.phone : (u.provider || "Active"))
+      ? (formattedPhone || u.provider || "Active")
       : (u.provider || "");
     const row = document.createElement("div");
     row.className = "list-row-card";
@@ -2386,13 +2418,18 @@ function renderBuyersTab() {
   if (!list) return;
   list.innerHTML = "";
 
-  const savedPhone = storeData.userProfile?.otpVerified ? (storeData.userProfile?.phone || "") : "";
+  const savedPhone = storeData.userProfile?.otpVerified
+    ? (formatIndianPhoneWithPrefix(storeData.userProfile?.phone) || storeData.userProfile?.phone || "")
+    : "";
   storeData.orders.slice().reverse().forEach((o) => {
     const thumbHtml = o.customerPhoto
       ? `<img class="row-thumb round" src="${o.customerPhoto}" alt="${o.customer}" />`
       : `<div class="row-thumb round">${(o.customer || "C").charAt(0).toUpperCase()}</div>`;
 
-    const phoneLine = o.otpVerified && o.customerPhone ? o.customerPhone : savedPhone;
+    const orderPhone = o.otpVerified && o.customerPhone
+      ? (formatIndianPhoneWithPrefix(o.customerPhone) || o.customerPhone)
+      : "";
+    const phoneLine = orderPhone || savedPhone;
     const cleanItem = String(o.itemName || "").trim() || "Item";
 
     const row = document.createElement("div");
@@ -2538,8 +2575,7 @@ function setSendOtpButtonGlowState(isActiveGreen) {
 function syncSendOtpButtonGlowOnNumber() {
   const phoneEl = document.getElementById("userPhone");
   if (!phoneEl) return;
-  const digits = phoneEl.value.replace(/\D/g, "");
-  setSendOtpButtonGlowState(digits.length >= 10 && !hasSentOtpOnce);
+  setSendOtpButtonGlowState(isValidIndianMobileNumber(phoneEl.value) && !hasSentOtpOnce);
 }
 
 function setVerifyOtpButtonOnState(isOn) {
@@ -2640,42 +2676,62 @@ function setOtpStripVisibility(isVisible) {
   }
 }
 
+function populateRegistrationFieldsFromProfile(profileObj) {
+  const up = profileObj || {};
+  draftPhoto = up.photo || "";
+  updateMainAvatarCircleUI();
+
+  const firstEl = document.getElementById("userFirstName");
+  const surEl = document.getElementById("userSurname");
+  const ageEl = document.getElementById("userAge");
+  const genEl = document.getElementById("userGender");
+  const phoneEl = document.getElementById("userPhone");
+  const passEl = document.getElementById("userPassword");
+
+  if (firstEl) firstEl.value = up.firstName || "";
+  if (surEl) surEl.value = up.surname || "";
+  if (ageEl) ageEl.value = up.age || "";
+  if (genEl) genEl.value = up.gender || "";
+  if (phoneEl) phoneEl.value = up.otpVerified ? extractIndianTenDigits(up.phone || "") : "";
+  if (passEl) passEl.value = up.password || "";
+
+  syncSendOtpButtonGlowOnNumber();
+
+  const sendBtn = document.getElementById("sendOtpBtn");
+  const badge = document.getElementById("phoneVerifiedBadge");
+  if (sendBtn && badge) {
+    if (up.otpVerified) {
+      sendBtn.style.display = "none";
+      badge.textContent = "Number Verified";
+    } else {
+      sendBtn.style.display = "inline-block";
+      badge.textContent = "";
+    }
+  }
+  syncSendOtpButtonState();
+}
+
 function openRegistrationPopup() {
   const modal = document.getElementById("userProfileModal");
   if (!modal) return;
   const up = storeData.userProfile || {};
-  draftPhoto = up.photo || "";
-  updateMainAvatarCircleUI();
   againSendOtpCount = 0;
   isOtpTimerRunning = false;
   hasSentOtpOnce = false;
 
-  document.getElementById("userFirstName").value = up.firstName || "";
-  document.getElementById("userSurname").value = up.surname || "";
-  document.getElementById("userAge").value = up.age || "";
-  document.getElementById("userGender").value = up.gender || "";
-  document.getElementById("userPhone").value = up.otpVerified ? (up.phone || "") : "";
-  syncSendOtpButtonGlowOnNumber();
+  populateRegistrationFieldsFromProfile(up);
 
   const otpInput = document.getElementById("userOtpInput");
-  otpInput.value = "";
-  otpInput.oninput = syncVerifyOtpButtonOnInput;
+  if (otpInput) {
+    otpInput.value = "";
+    otpInput.oninput = syncVerifyOtpButtonOnInput;
+  }
   syncVerifyOtpButtonOnInput();
 
-  document.getElementById("otpStatusMsg").textContent = "";
+  const statusEl = document.getElementById("otpStatusMsg");
+  if (statusEl) statusEl.textContent = "";
   setOtpStripVisibility(false);
   clearInterval(otpCountdownInterval);
-
-  const sendBtn = document.getElementById("sendOtpBtn");
-  const badge = document.getElementById("phoneVerifiedBadge");
-  if (up.otpVerified) {
-    sendBtn.style.display = "none";
-    badge.textContent = "Number Verified";
-  } else {
-    sendBtn.style.display = "inline-block";
-    badge.textContent = "";
-  }
-  syncSendOtpButtonState();
 
   modal.classList.add("active");
   syncUserPopupBackdropScrollLock();
@@ -2690,6 +2746,126 @@ function cancelRegistrationPopup() {
   if (document.body.getAttribute("data-page") !== "store") {
     window.location.href = "index.html";
   }
+}
+
+function openUserLoginPopup() {
+  const regModal = document.getElementById("userProfileModal");
+  if (regModal) regModal.classList.remove("active");
+
+  const loginModal = document.getElementById("userLoginModal");
+  if (!loginModal) return;
+
+  const up = storeData.userProfile || {};
+  const loginPhoneEl = document.getElementById("loginPhoneInput");
+  const loginPassEl = document.getElementById("loginPasswordInput");
+
+  if (loginPhoneEl) {
+    loginPhoneEl.value = up.otpVerified ? extractIndianTenDigits(up.phone || "") : "";
+  }
+  if (loginPassEl) {
+    loginPassEl.value = "";
+  }
+
+  loginModal.classList.add("active");
+  syncUserPopupBackdropScrollLock();
+}
+
+function closeUserLoginPopup() {
+  const loginModal = document.getElementById("userLoginModal");
+  if (loginModal) loginModal.classList.remove("active");
+
+  const regModal = document.getElementById("userProfileModal");
+  if (regModal) regModal.classList.add("active");
+  syncUserPopupBackdropScrollLock();
+}
+
+function findRegisteredUserAccount(phoneRaw, passwordRaw) {
+  const targetPhone = formatIndianPhoneWithPrefix(phoneRaw);
+  const enteredPass = String(passwordRaw || "");
+  if (!targetPhone) {
+    return { status: "invalid_phone" };
+  }
+  if (!enteredPass) {
+    return { status: "missing_password" };
+  }
+
+  const users = Array.isArray(storeData.activeUsers) ? storeData.activeUsers : [];
+  const candidates = [];
+
+  users.forEach((u) => {
+    if (u && formatIndianPhoneWithPrefix(u.phone || "") === targetPhone && u.otpVerified) {
+      candidates.push(u);
+    }
+  });
+
+  const cur = storeData.userProfile || {};
+  if (cur && formatIndianPhoneWithPrefix(cur.phone || "") === targetPhone && cur.otpVerified) {
+    candidates.push(cur);
+  }
+
+  if (candidates.length === 0) {
+    return { status: "not_registered" };
+  }
+
+  const matched = candidates.find((acc) => String(acc.password || "") === enteredPass);
+  if (!matched) {
+    return { status: "wrong_password" };
+  }
+
+  return { status: "ok", account: matched };
+}
+
+function submitUserLogin() {
+  const phoneEl = document.getElementById("loginPhoneInput");
+  const passEl = document.getElementById("loginPasswordInput");
+  const phoneVal = phoneEl ? phoneEl.value.trim() : "";
+  const passVal = passEl ? passEl.value : "";
+
+  const result = findRegisteredUserAccount(phoneVal, passVal);
+  if (result.status === "invalid_phone") {
+    showDemoAlertPopup("Enter valid 10-digit mobile number");
+    return;
+  }
+  if (result.status === "missing_password") {
+    showDemoAlertPopup("Enter password");
+    return;
+  }
+  if (result.status === "not_registered") {
+    showDemoAlertPopup("Number is not registered");
+    return;
+  }
+  if (result.status === "wrong_password") {
+    showDemoAlertPopup("Incorrect password");
+    return;
+  }
+
+  const acc = result.account || {};
+  const restoredProfile = {
+    fixedRegistration: true,
+    photo: acc.photo || "",
+    firstName: acc.firstName || "",
+    surname: acc.surname || "",
+    age: acc.age || "",
+    gender: acc.gender || "",
+    phone: formatIndianPhoneWithPrefix(acc.phone || phoneVal),
+    password: acc.password || passVal,
+    otpVerified: true,
+    provider: acc.provider || ""
+  };
+
+  storeData.userProfile = restoredProfile;
+  saveData();
+
+  const loginModal = document.getElementById("userLoginModal");
+  if (loginModal) loginModal.classList.remove("active");
+
+  populateRegistrationFieldsFromProfile(restoredProfile);
+  const regModal = document.getElementById("userProfileModal");
+  if (regModal) regModal.classList.add("active");
+  syncUserPopupBackdropScrollLock();
+
+  renderSections();
+  applyBoxSizeStyles();
 }
 
 function handleAvatarCircleClick() {
@@ -3094,6 +3270,13 @@ function applyPhotoSelection() {
 
 function resetOtpOnPhoneChange() {
   if (isOtpTimerRunning) return;
+  const phoneEl = document.getElementById("userPhone");
+  if (phoneEl) {
+    const cleaned = extractIndianTenDigits(phoneEl.value).slice(0, 10);
+    if (phoneEl.value !== cleaned) {
+      phoneEl.value = cleaned;
+    }
+  }
   againSendOtpCount = 0;
   hasSentOtpOnce = false;
   storeData.userProfile.otpVerified = false;
@@ -3127,9 +3310,9 @@ function startOtpTimer(seconds = 30) {
 
 function sendOtpForNumber() {
   if (isOtpTimerRunning || hasSentOtpOnce) return;
-  const digits = document.getElementById("userPhone").value.replace(/\D/g, "");
-  if (digits.length < 10) {
-    showDemoAlertPopup("Please enter a valid mobile number first");
+  const rawPhone = document.getElementById("userPhone").value;
+  if (!isValidIndianMobileNumber(rawPhone)) {
+    showDemoAlertPopup("Please enter a valid 10-digit mobile number (+91)");
     return;
   }
 
@@ -3146,9 +3329,9 @@ function sendOtpForNumber() {
 
 function againSendOtpForNumber() {
   if (isOtpTimerRunning) return;
-  const digits = document.getElementById("userPhone").value.replace(/\D/g, "");
-  if (digits.length < 10) {
-    showDemoAlertPopup("Please enter a valid mobile number first");
+  const rawPhone = document.getElementById("userPhone").value;
+  if (!isValidIndianMobileNumber(rawPhone)) {
+    showDemoAlertPopup("Please enter a valid 10-digit mobile number (+91)");
     return;
   }
 
@@ -3192,9 +3375,11 @@ function socialRegister(provider) {
 function saveUserProfile() {
   const prevProfile = storeData.userProfile || {};
   const enteredPhone = document.getElementById("userPhone").value.trim();
-  const isPhoneVerified = Boolean(prevProfile.otpVerified);
+  const isPhoneVerified = Boolean(prevProfile.otpVerified) && isValidIndianMobileNumber(enteredPhone);
+  const passEl = document.getElementById("userPassword");
+  const enteredPassword = passEl ? passEl.value : (prevProfile.password || "");
 
-  const phoneToSave = isPhoneVerified && enteredPhone ? enteredPhone : "";
+  const phoneToSave = isPhoneVerified ? formatIndianPhoneWithPrefix(enteredPhone) : "";
 
   const updatedProfile = {
     ...prevProfile,
@@ -3205,16 +3390,23 @@ function saveUserProfile() {
     age: document.getElementById("userAge").value.trim(),
     gender: document.getElementById("userGender").value,
     phone: phoneToSave,
+    password: enteredPassword || (isPhoneVerified ? prevProfile.password || "" : ""),
     otpVerified: isPhoneVerified && Boolean(phoneToSave)
   };
 
   storeData.userProfile = updatedProfile;
-  const existingIdx = storeData.activeUsers.findIndex((u) => u.key === "fixed-user-registration");
-  const entry = { key: "fixed-user-registration", ...updatedProfile };
-  if (existingIdx >= 0) {
-    storeData.activeUsers[existingIdx] = entry;
-  } else {
-    storeData.activeUsers.unshift(entry);
+
+  if (updatedProfile.otpVerified && updatedProfile.phone) {
+    const accKey = `user-${updatedProfile.phone}`;
+    const existingIdx = storeData.activeUsers.findIndex(
+      (u) => u.key === accKey || formatIndianPhoneWithPrefix(u.phone || "") === updatedProfile.phone
+    );
+    const entry = { key: accKey, ...updatedProfile };
+    if (existingIdx >= 0) {
+      storeData.activeUsers[existingIdx] = entry;
+    } else {
+      storeData.activeUsers.unshift(entry);
+    }
   }
 
   saveData();
