@@ -732,59 +732,57 @@ function applyBoxSizeStyles() {
           ? "#ffffff"
           : normalizeHexColor(sizes.miniBox.bgColor, "#ffffff");
 
-        if (fiveRow) {
-          fiveRow.style.setProperty("display", "flex", "important");
-          fiveRow.style.setProperty("flex-direction", "row", "important");
-          fiveRow.style.setProperty("flex-wrap", "nowrap", "important");
-          fiveRow.style.setProperty("align-items", "flex-start", "important");
-          fiveRow.style.setProperty("overflow-x", "auto", "important");
-          fiveRow.style.setProperty("overflow-y", "hidden", "important");
-          fiveRow.style.setProperty("position", "relative", "important");
-          fiveRow.style.setProperty("-webkit-overflow-scrolling", "touch", "important");
-        }
+       if (fiveRow) {
+         fiveRow.style.setProperty("display", "flex", "important");
+         fiveRow.style.setProperty("flex-direction", "row", "important");
+         fiveRow.style.setProperty("flex-wrap", "nowrap", "important");
+         fiveRow.style.setProperty("align-items", "flex-start", "important");
+         fiveRow.style.setProperty("overflow-x", "auto", "important");
+         fiveRow.style.setProperty("overflow-y", "hidden", "important");
+         fiveRow.style.setProperty("position", "relative", "important");
+         fiveRow.style.setProperty("-webkit-overflow-scrolling", "touch", "important");
+       }
 
-        userProfileBox.style.setProperty("box-sizing", "border-box", "important");
-        userProfileBox.style.setProperty("flex", `0 0 ${w}px`, "important");
-        userProfileBox.style.setProperty("flex-shrink", "0", "important");
-        userProfileBox.style.setProperty("width", `${w}px`, "important");
-        userProfileBox.style.setProperty("min-width", `${w}px`, "important");
-        userProfileBox.style.setProperty("max-width", `${w}px`, "important");
-        userProfileBox.style.setProperty("height", `${h}px`, "important");
-        userProfileBox.style.setProperty("min-height", `${h}px`, "important");
-        userProfileBox.style.setProperty("align-self", "flex-start", "important");
-        userProfileBox.style.setProperty("position", "relative", "important");
-        userProfileBox.style.setProperty("z-index", "30", "important");
-        userProfileBox.style.setProperty("background", stickyBg, "important");
-        userProfileBox.style.setProperty("background-color", stickyBg, "important");
-        userProfileBox.style.setProperty("overflow", "hidden", "important");
-        userProfileBox.style.setProperty("will-change", "transform", "important");
+         userProfileBox.style.setProperty("box-sizing", "border-box", "important");
+         userProfileBox.style.setProperty("flex", `0 0 ${w}px`, "important");
+         userProfileBox.style.setProperty("flex-shrink", "0", "important");
+         userProfileBox.style.setProperty("width", `${w}px`, "important");
+         userProfileBox.style.setProperty("min-width", `${w}px`, "important");
+         userProfileBox.style.setProperty("max-width", `${w}px`, "important");
+         userProfileBox.style.setProperty("height", `${h}px`, "important");
+         userProfileBox.style.setProperty("min-height", `${h}px`, "important");
+         userProfileBox.style.setProperty("align-self", "flex-start", "important");
+         userProfileBox.style.setProperty("position", "relative", "important");
+         userProfileBox.style.setProperty("z-index", "30", "important");
+         userProfileBox.style.setProperty("background", stickyBg, "important");
+         userProfileBox.style.setProperty("background-color", stickyBg, "important");
+         userProfileBox.style.setProperty("overflow", "hidden", "important");
+         userProfileBox.style.setProperty("will-change", "transform", "important");
 
-        const pImg = userProfileBox.querySelector("img");
-        if (pImg) {
-          pImg.style.width = "100%";
-          pImg.style.height = "100%";
-          pImg.style.objectFit = "cover";
-          pImg.style.display = "block";
-          pImg.style.borderRadius = "0px";
-        }
+       const pImg = userProfileBox.querySelector("img");
+       if (pImg) {
+         pImg.style.width = "100%";
+         pImg.style.height = "100%";
+         pImg.style.objectFit = "cover";
+         pImg.style.display = "block";
+         pImg.style.borderRadius = "0px";
+      }
 
-        const pinProfileToRightEdge = () => {
-          if (!fiveRow || !userProfileBox) return;
-          const visibleRightEdge = fiveRow.scrollLeft + fiveRow.clientWidth;
-          const naturalRightEdge = userProfileBox.offsetLeft + userProfileBox.offsetWidth;
-          const shiftNeeded = visibleRightEdge - naturalRightEdge;
-          const tx = shiftNeeded > 0 ? shiftNeeded : 0;
-          userProfileBox.style.transform = `translate3d(${tx}px, 0px, 0px)`;
-        };
+         const pinProfileToRightEdge = () => {
+         if (!fiveRow || !userProfileBox) return;
+         // Yahan apne exact expected behavior ke hisab se tx set karein
+         const tx = 0;
+         userProfileBox.style.transform = `translate3d(${tx}px, 0px, 0px)`;
+       };
 
         pinProfileToRightEdge();
-        if (!fiveRow.dataset.profilePinBound) {
-          fiveRow.dataset.profilePinBound = "1";
-          fiveRow.addEventListener("scroll", pinProfileToRightEdge, { passive: true });
-          window.addEventListener("resize", pinProfileToRightEdge, { passive: true });
-        }
-      }
-      return;
+        if (fiveRow && !fiveRow.dataset.profilePinBound) {
+        fiveRow.dataset.profilePinBound = "1";
+        fiveRow.addEventListener("scroll", pinProfileToRightEdge, { passive: true });
+        window.addEventListener("resize", pinProfileToRightEdge, { passive: true });
+       }
+     }
+
     }
     
     secEl.querySelectorAll(".item-box").forEach((box, idx) => {
