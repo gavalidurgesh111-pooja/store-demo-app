@@ -745,6 +745,7 @@ function applyBoxSizeStyles() {
           pImg.style.maxWidth = "100%";
           pImg.style.maxHeight = "100%";
           pImg.style.objectFit = "cover";
+          pImg.style.objectPosition = "center";
           pImg.style.display = "block";
           pImg.style.borderRadius = "0px";
           pImg.style.transform = "none";
@@ -1703,7 +1704,7 @@ function renderSections() {
         }
       };
       fifthBox.innerHTML = savedPhoto
-        ? `<img src="${savedPhoto}" alt="User Photo" style="width:100%;height:100%;object-fit:cover;display:block;transform:none;" />`
+        ? `<img src="${savedPhoto}" alt="User Photo" style="width:100%;height:100%;object-fit:cover;object-position:center;display:block;transform:none;" />`
         : `<div class="user-placeholder-label">Profile</div>`;
 
       sec.items.slice(0, topRowLimit).forEach((item) => {
@@ -2234,7 +2235,7 @@ function updateMainAvatarCircleUI() {
   if (!trigger) return;
   if (draftPhoto) {
     trigger.classList.add("has-img");
-    trigger.innerHTML = `<img src="${draftPhoto}" alt="" style="width:100%;height:100%;object-fit:cover;transform:none;" />`;
+    trigger.innerHTML = `<img src="${draftPhoto}" alt="" style="width:100%;height:100%;object-fit:cover;object-position:center;transform:none;" />`;
   } else {
     trigger.classList.remove("has-img");
     trigger.innerHTML = `<span class="plus-sign-icon">+</span>`;
@@ -2329,7 +2330,7 @@ function renderPhotoManagerPreview() {
   if (!preview) return;
   if (tempManagerPhoto) {
     preview.classList.add("has-img");
-    preview.innerHTML = `<img src="${tempManagerPhoto}" alt="" style="width:100%;height:100%;object-fit:cover;transform:none;" />`;
+    preview.innerHTML = `<img src="${tempManagerPhoto}" alt="" style="width:100%;height:100%;object-fit:cover;object-position:center;transform:none;" />`;
   } else {
     preview.classList.remove("has-img");
     preview.innerHTML = `<span class="plus-sign-icon">+</span>`;
@@ -2435,9 +2436,14 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
 
       if (rw >= boxRect.width) {
         nextLeftRel = Math.max(boxRightRel - rw, Math.min(boxLeftRel, nextLeftRel));
+      } else {
+        nextLeftRel = boxLeftRel + (boxRect.width - rw) / 2;
       }
+
       if (rh >= boxRect.height) {
         nextTopRel = Math.max(boxBottomRel - rh, Math.min(boxTopRel, nextTopRel));
+      } else {
+        nextTopRel = boxTopRel + (boxRect.height - rh) / 2;
       }
 
       offX = nextLeftRel - bLeft;
@@ -2562,13 +2568,10 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
     saveBtn.onclick = () => {
       if (!loadedImg) return cleanup(null);
       try {
-        const sizes = normalizeBoxSizes(getWorkingStoreData().boxSizes);
-        const boxW = Math.max(64, Number(sizes.miniBox.width) || 92);
-        const boxH = Math.max(90, Number(sizes.miniBox.height) || 122);
-
+        const finalSize = Math.max(240, Number(outSize) || 400);
         const canvas = document.createElement("canvas");
-        canvas.width = Math.max(outSize, boxW * 4);
-        canvas.height = Math.max(outSize, boxH * 4);
+        canvas.width = finalSize;
+        canvas.height = finalSize;
         const ctx = canvas.getContext("2d");
 
         const pRect = imgEl.getBoundingClientRect();
@@ -2580,11 +2583,11 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
 
         const sx = Math.max(0, ((bRect.left - pRect.left) / rw) * natW);
         const sy = Math.max(0, ((bRect.top - pRect.top) / rh) * natH);
-        const sw = Math.min(natW - sx, (bRect.width / rw) * natW);
-        const sh = Math.min(natH - sy, (bRect.height / rh) * natH);
+        const sw = Math.max(1, Math.min(natW - sx, (bRect.width / rw) * natW));
+        const sh = Math.max(1, Math.min(natH - sy, (bRect.height / rh) * natH));
 
-        ctx.drawImage(loadedImg, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
-        cleanup(canvas.toDataURL("image/jpeg", 0.85));
+        ctx.drawImage(loadedImg, sx, sy, sw, sh, 0, 0, finalSize, finalSize);
+        cleanup(canvas.toDataURL("image/jpeg", 0.88));
       } catch (err) {
         cleanup(dataUrl);
       }
