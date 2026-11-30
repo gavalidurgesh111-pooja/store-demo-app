@@ -1700,11 +1700,7 @@ function renderSections() {
         if (OWNER_EDIT_MODE) return;
         e.preventDefault();
         e.stopPropagation();
-        if (document.body.getAttribute("data-page") === "store") {
-          openRegistrationPopup();
-        } else {
-          window.location.href = "index.html?openProfile=1";
-        }
+        openRegistrationPopup();
       };
       fifthBox.innerHTML = savedPhoto
         ? `<img src="${savedPhoto}" alt="User Photo" style="width:100%;height:100%;object-fit:cover;display:block;" />`
@@ -2794,6 +2790,11 @@ window.addEventListener("storage", () => {
   }
 });
 
+const urlParams = new URLSearchParams(window.location.search);
+if (urlParams.get("ownerEdit") === "1") {
+  setOwnerEditMode(true);
+}
+
 const currentPage = document.body.getAttribute("data-page");
 if (currentPage === "store") {
   if (OWNER_EDIT_MODE && !draftStoreData) initDraftStoreData();
@@ -2802,9 +2803,6 @@ if (currentPage === "store") {
   applyBoxSizeStyles();
   if (OWNER_EDIT_MODE && typeof attachOwnerStoreEditHandlers === "function") {
     attachOwnerStoreEditHandlers();
-  }
-  if (!OWNER_EDIT_MODE && new URLSearchParams(window.location.search).get("openProfile") === "1") {
-    openRegistrationPopup();
   }
 } else if (currentPage === "profile") {
   openRegistrationPopup();
