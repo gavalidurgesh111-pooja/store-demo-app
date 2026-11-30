@@ -141,6 +141,89 @@ function applyNoTapHighlightRule() {
 
 applyNoTapHighlightRule();
 
+function bindProfileButtonsGlowOnPress() {
+  if (window.__profileButtonsGlowBound) return;
+  window.__profileButtonsGlowBound = true;
+
+  const popupSelectors = [
+    "#userProfileModal",
+    "#permissionModal",
+    "#photoManagerModal",
+    "#userStylishPhotoEditorModal"
+  ];
+
+  const glowStateMap = new WeakMap();
+
+  function getGlowColorForButton(btn) {
+    const cs = window.getComputedStyle(btn);
+    const bg = cs.backgroundColor;
+    if (bg && bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent") {
+      return bg;
+    }
+    const borderCol = cs.borderTopColor;
+    if (borderCol && borderCol !== "rgba(0, 0, 0, 0)" && borderCol !== "transparent") {
+      return borderCol;
+    }
+    return "#ff631c";
+  }
+
+  function activateButtonGlow(btn) {
+    if (!btn || glowStateMap.has(btn)) return;
+    const prev = {
+      boxShadow: btn.style.boxShadow,
+      filter: btn.style.filter,
+      transform: btn.style.transform,
+      transition: btn.style.transition
+    };
+    glowStateMap.set(btn, prev);
+
+    const glowCol = getGlowColorForButton(btn);
+    btn.style.transition = "transform 90ms ease, filter 90ms ease, box-shadow 90ms ease";
+    btn.style.filter = "brightness(1.12) saturate(1.25)";
+    btn.style.boxShadow = `0 0 14px ${glowCol}, 0 0 24px ${glowCol}`;
+    btn.style.transform = "scale(0.97)";
+  }
+
+  function releaseButtonGlow(btn) {
+    if (!btn || !glowStateMap.has(btn)) return;
+    const prev = glowStateMap.get(btn);
+    glowStateMap.delete(btn);
+
+    btn.style.boxShadow = prev.boxShadow;
+    btn.style.filter = prev.filter;
+    btn.style.transform = prev.transform;
+    setTimeout(() => {
+      if (!glowStateMap.has(btn)) {
+        btn.style.transition = prev.transition;
+      }
+    }, 100);
+  }
+
+  function findProfilePopupButton(target) {
+    if (!target || typeof target.closest !== "function") return null;
+    const inPopup = popupSelectors.some((sel) => Boolean(target.closest(sel)));
+    if (!inPopup) return null;
+    return target.closest("button, .social-round-btn, .btn-primary, .btn-secondary, .btn-danger");
+  }
+
+  document.addEventListener("pointerdown", (e) => {
+    const btn = findProfilePopupButton(e.target);
+    if (btn) activateButtonGlow(btn);
+  }, true);
+
+  const releaseAll = () => {
+    document.querySelectorAll("button, .social-round-btn, .btn-primary, .btn-secondary, .btn-danger").forEach((b) => {
+      if (glowStateMap.has(b)) releaseButtonGlow(b);
+    });
+  };
+
+  document.addEventListener("pointerup", releaseAll, true);
+  document.addEventListener("pointercancel", releaseAll, true);
+  window.addEventListener("blur", releaseAll);
+}
+
+bindProfileButtonsGlowOnPress();
+
 function syncUserPopupBackdropScrollLock() {
   const profileActive = Boolean(document.getElementById("userProfileModal")?.classList.contains("active"));
   const permActive = Boolean(document.getElementById("permissionModal")?.classList.contains("active"));
