@@ -104,9 +104,12 @@
         </div>
       </div>
 
-      <div class="field">
+      <div class="field" id="passwordPopupBox">
         <label>Password</label>
-        <input type="password" id="userPassword" placeholder="Set password" autocomplete="new-password" />
+        <div style="display:flex;align-items:center;gap:6px;">
+          <input type="password" id="userPassword" placeholder="Set password" autocomplete="new-password" style="flex:1;" />
+          <button type="button" id="toggleUserPasswordEyeBtn" class="btn-secondary btn-compact" title="Show/Hide Password" onclick="togglePasswordVisibility('userPassword', 'toggleUserPasswordEyeBtn')" style="padding:8px 10px;line-height:1;">👁</button>
+        </div>
       </div>
 
       <div class="social-auth-row">
