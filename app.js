@@ -305,6 +305,7 @@ function bindProfileButtonsGlowOnPress() {
 
   function activateButtonGlow(btn) {
     if (!btn || glowStateMap.has(btn)) return;
+    if (btn.id === "sendOtpBtn" || btn.id === "verifyOtpBtn" || btn.id === "againSendOtpBtn") return;
     const prev = {
       boxShadow: btn.style.boxShadow,
       filter: btn.style.filter,
@@ -2505,8 +2506,8 @@ function setSendOtpButtonGlowState(isActiveGreen) {
     sendBtn.style.setProperty("background-color", "#16A34A", "important");
     sendBtn.style.setProperty("color", "#FFFFFF", "important");
     sendBtn.style.setProperty("border", "1px solid #15803D", "important");
-    sendBtn.style.setProperty("box-shadow", "0 0 14px #16A34A, 0 0 24px rgba(22, 163, 74, 0.7)", "important");
-    sendBtn.style.setProperty("filter", "brightness(1.08)", "important");
+    sendBtn.style.setProperty("box-shadow", "none", "important");
+    sendBtn.style.setProperty("filter", "none", "important");
   } else {
     sendBtn.classList.remove("otp-ready-on");
     sendBtn.style.setProperty("background", DEFAULT_STRIP_BG_COLOR, "important");
@@ -2540,7 +2541,8 @@ function flashOtpButtonGreenOn(btn) {
   btn.style.setProperty("background-color", "#16A34A", "important");
   btn.style.setProperty("color", "#FFFFFF", "important");
   btn.style.setProperty("border", "1px solid #15803D", "important");
-  btn.style.setProperty("box-shadow", "0 0 14px #16A34A", "important");
+  btn.style.setProperty("box-shadow", "none", "important");
+  btn.style.setProperty("filter", "none", "important");
   btn.style.setProperty("transform", "scale(0.97)", "important");
 }
 
@@ -2552,6 +2554,7 @@ function resetVerifyOtpButtonStyle() {
   btn.style.setProperty("color", "#166534", "important");
   btn.style.setProperty("border", "1px solid #86EFAC", "important");
   btn.style.removeProperty("box-shadow");
+  btn.style.removeProperty("filter");
   btn.style.removeProperty("transform");
 }
 
@@ -2570,6 +2573,7 @@ function resetAgainSendOtpButtonStyle() {
   btn.style.setProperty("color", "#166534", "important");
   btn.style.setProperty("border", "1px solid #86EFAC", "important");
   btn.style.removeProperty("box-shadow");
+  btn.style.removeProperty("filter");
   btn.style.removeProperty("transform");
 }
 
