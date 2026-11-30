@@ -1696,7 +1696,11 @@ function renderSections() {
       fifthBox.className = "mini-box user-photo-only-box" + (savedPhoto ? " has-photo" : "");
       fifthBox.onclick = () => {
         if (OWNER_EDIT_MODE) return;
-        window.location.href = "profile.html";
+        if (document.body.getAttribute("data-page") === "store" && document.getElementById("userProfileModal")) {
+          openRegistrationPopup();
+        } else {
+          window.location.href = "profile.html";
+        }
       };
       fifthBox.innerHTML = savedPhoto
         ? `<img src="${savedPhoto}" alt="User Photo" style="width:100%;height:100%;object-fit:cover;display:block;transform:none;" />`
@@ -2269,8 +2273,11 @@ function openRegistrationPopup() {
 
 function cancelRegistrationPopup() {
   clearInterval(otpCountdownInterval);
-  document.getElementById("userProfileModal").classList.remove("active");
-  window.location.href = "index.html";
+  const modal = document.getElementById("userProfileModal");
+  if (modal) modal.classList.remove("active");
+  if (document.body.getAttribute("data-page") !== "store") {
+    window.location.href = "index.html";
+  }
 }
 
 function handleAvatarCircleClick() {
@@ -2744,7 +2751,14 @@ function saveUserProfile() {
   }
 
   saveData();
-  window.location.href = "index.html";
+  if (document.body.getAttribute("data-page") === "store") {
+    const modal = document.getElementById("userProfileModal");
+    if (modal) modal.classList.remove("active");
+    renderSections();
+    applyBoxSizeStyles();
+  } else {
+    window.location.href = "index.html";
+  }
 }
 
 window.addEventListener("storage", () => {
