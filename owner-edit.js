@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V101");
+Console.log("OWNER_EDIT_COMPLETE_V101");
 
 const FIXED_EDITOR_COLOR = "#FF631C";
 const SOFT_POPUP_BTN_BG = "#FFEDE5";
@@ -2885,8 +2885,7 @@ function bindCoverEditorEvents() {
     if (!rawImageObj) return;
     if (e.touches.length === 2 && pinchStartDist > 0) {
       e.preventDefault();
-      const dist = getTouchDistance(e.touches[0], e.touches[1]);
-      setEditorZoomAroundCenter(pinchStartScale * (dist / pinchStartDist));
+      setEditorZoomAroundCenter(pinchStartScale * (getTouchDistance(e.touches[0], e.touches[1]) / pinchStartDist));
     }
   }, { passive: false });
 
