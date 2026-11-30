@@ -2804,6 +2804,63 @@ if (currentPage === "store") {
   }
 }
 
+function lockProfilePhotoControlsAndClearView() {
+  const modal = document.getElementById("photoManagerModal");
+  if (modal) {
+    const controls = Array.from(modal.querySelectorAll("button, label"));
+    const uploadMatches = controls.filter((el) =>
+      /upload\s*photo|change\s*photo/i.test((el.textContent || "").trim())
+    );
+    if (uploadMatches.length > 1) {
+      uploadMatches[0].textContent = "Upload Photo";
+      uploadMatches.slice(1).forEach((extraEl) => {
+        extraEl.style.setProperty("display", "none", "important");
+      });
+    } else if (uploadMatches.length === 1) {
+      uploadMatches[0].textContent = "Upload Photo";
+    }
+  }
+
+  const avatarStrip = document.getElementById("cartoonAvatarsGrid");
+  if (avatarStrip) {
+    avatarStrip.style.setProperty("display", "flex", "important");
+    avatarStrip.style.setProperty("flex-direction", "row", "important");
+    avatarStrip.style.setProperty("flex-wrap", "nowrap", "important");
+    avatarStrip.style.setProperty("overflow-x", "auto", "important");
+    avatarStrip.style.setProperty("overflow-y", "hidden", "important");
+    avatarStrip.style.setProperty("max-width", "100%", "important");
+    avatarStrip.style.setProperty("-webkit-overflow-scrolling", "touch", "important");
+    avatarStrip.querySelectorAll("img").forEach((avImg) => {
+      avImg.style.setProperty("flex", "0 0 auto", "important");
+      avImg.style.setProperty("transform", "none", "important");
+    });
+  }
+
+  document.querySelectorAll(".mini-box.user-photo-only-box img").forEach((pImg) => {
+    pImg.style.setProperty("width", "100%", "important");
+    pImg.style.setProperty("height", "100%", "important");
+    pImg.style.setProperty("max-width", "100%", "important");
+    pImg.style.setProperty("max-height", "100%", "important");
+    pImg.style.setProperty("object-fit", "cover", "important");
+    pImg.style.setProperty("transform", "none", "important");
+    pImg.style.setProperty("scale", "1", "important");
+  });
+}
+
+(function hookProfilePhotoCleanBehavior() {
+  const runSync = () => lockProfilePhotoControlsAndClearView();
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", runSync);
+  } else {
+    runSync();
+  }
+  const observer = new MutationObserver(runSync);
+  observer.observe(document.body || document.documentElement, {
+    childList: true,
+    subtree: true
+  });
+})();
+
 (function attachUsersManagePinPopup() {
   const PIN_VALUE = typeof OWNER_PIN !== "undefined" ? OWNER_PIN : "1234";
   const POPUP_ID = "usersManagePinPopupOverlay";
