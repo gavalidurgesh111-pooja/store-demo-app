@@ -115,6 +115,7 @@ const DEFAULT_SECTION_TITLES = Array.from({ length: 15 }, () => "Name");
 
 let againSendOtpCount = 0;
 let isOtpTimerRunning = false;
+let hasSentOtpOnce = false;
 
 function showDemoAlertPopup(messageText) {
   const popupId = "demoCleanNoticePopupOverlay";
@@ -2501,7 +2502,7 @@ function updateMainAvatarCircleUI() {
 function syncSendOtpButtonState() {
   const sendBtn = document.getElementById("sendOtpBtn");
   if (!sendBtn) return;
-  const shouldDisable = Boolean(isOtpTimerRunning);
+  const shouldDisable = Boolean(isOtpTimerRunning || hasSentOtpOnce);
   sendBtn.disabled = shouldDisable;
   sendBtn.style.opacity = shouldDisable ? "0.6" : "1";
   sendBtn.style.cursor = shouldDisable ? "not-allowed" : "pointer";
@@ -2511,7 +2512,7 @@ function setSendOtpButtonGlowState(isActiveGreen) {
   const sendBtn = document.getElementById("sendOtpBtn");
   if (!sendBtn) return;
 
-  if (isActiveGreen) {
+  if (isActiveGreen && !hasSentOtpOnce) {
     sendBtn.classList.add("otp-ready-on");
     sendBtn.style.setProperty("background", "#16A34A", "important");
     sendBtn.style.setProperty("background-color", "#16A34A", "important");
@@ -2535,7 +2536,7 @@ function syncSendOtpButtonGlowOnNumber() {
   const phoneEl = document.getElementById("userPhone");
   if (!phoneEl) return;
   const digits = phoneEl.value.replace(/\D/g, "");
-  setSendOtpButtonGlowState(digits.length >= 10);
+  setSendOtpButtonGlowState(digits.length >= 10 && !hasSentOtpOnce);
 }
 
 function setVerifyOtpButtonOnState(isOn) {
@@ -2644,6 +2645,7 @@ function openRegistrationPopup() {
   updateMainAvatarCircleUI();
   againSendOtpCount = 0;
   isOtpTimerRunning = false;
+  hasSentOtpOnce = false;
 
   document.getElementById("userFirstName").value = up.firstName || "";
   document.getElementById("userSurname").value = up.surname || "";
@@ -3090,6 +3092,7 @@ function applyPhotoSelection() {
 function resetOtpOnPhoneChange() {
   if (isOtpTimerRunning) return;
   againSendOtpCount = 0;
+  hasSentOtpOnce = false;
   storeData.userProfile.otpVerified = false;
   document.getElementById("sendOtpBtn").style.display = "inline-block";
   document.getElementById("phoneVerifiedBadge").textContent = "";
@@ -3120,13 +3123,14 @@ function startOtpTimer(seconds = 30) {
 }
 
 function sendOtpForNumber() {
-  if (isOtpTimerRunning) return;
+  if (isOtpTimerRunning || hasSentOtpOnce) return;
   const digits = document.getElementById("userPhone").value.replace(/\D/g, "");
   if (digits.length < 10) {
     showDemoAlertPopup("Please enter a valid mobile number first");
     return;
   }
 
+  hasSentOtpOnce = true;
   setSendOtpButtonGlowState(false);
 
   againSendOtpCount = 0;
@@ -3161,7 +3165,6 @@ function againSendOtpForNumber() {
 }
 
 function verifyUserOtp() {
-  if (isOtpTimerRunning) return;
   const code = document.getElementById("userOtpInput").value.trim();
   if (code.length < 4) return;
   const verifyBtn = document.getElementById("verifyOtpBtn");
@@ -3169,6 +3172,7 @@ function verifyUserOtp() {
   flashOtpButtonGreenOn(verifyBtn);
   clearInterval(otpCountdownInterval);
   isOtpTimerRunning = false;
+  syncSendOtpButtonState();
   setTimeout(() => {
     storeData.userProfile.otpVerified = true;
     setOtpStripVisibility(false);
