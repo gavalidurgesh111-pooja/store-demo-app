@@ -81,8 +81,9 @@
 
       <div class="field">
         <label>Mobile Number</label>
-        <div class="phone-line-row">
-          <input type="tel" id="userPhone" placeholder="Enter mobile number" oninput="resetOtpOnPhoneChange()" />
+        <div class="phone-line-row" style="display:flex;align-items:center;gap:6px;">
+          <span style="padding:9px 10px;border:1px solid #CBD5E1;border-radius:8px;background:#F8FAFC;color:#111827;font-weight:700;font-size:0.9rem;user-select:none;">+91</span>
+          <input type="tel" id="userPhone" maxlength="10" inputmode="numeric" placeholder="10-digit mobile number" oninput="resetOtpOnPhoneChange()" style="flex:1;" />
           <button type="button" id="sendOtpBtn" class="btn-primary btn-compact" onclick="sendOtpForNumber()">Send</button>
         </div>
         <div id="phoneVerifiedBadge" class="verified-badge"></div>
