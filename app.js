@@ -113,6 +113,37 @@ const CARTOON_AVATARS = [
 
 const DEFAULT_SECTION_TITLES = Array.from({ length: 15 }, () => "Name");
 
+function showDemoAlertPopup(messageText) {
+  const popupId = "demoCleanNoticePopupOverlay";
+  const existing = document.getElementById(popupId);
+  if (existing) existing.remove();
+
+  const overlay = document.createElement("div");
+  overlay.id = popupId;
+  overlay.style.cssText =
+    "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;padding:16px;";
+
+  const box = document.createElement("div");
+  box.style.cssText =
+    `width:100%;max-width:320px;background:#ffffff;border:1px solid ${DEFAULT_STRIP_BG_COLOR === "#FFEDE5" ? "#FDBA74" : "#cbd5e1"};border-radius:14px;padding:16px;box-shadow:0 12px 30px rgba(15,23,42,0.28);display:flex;flex-direction:column;gap:14px;text-align:center;`;
+
+  const msg = document.createElement("div");
+  msg.textContent = String(messageText || "");
+  msg.style.cssText = "font-size:0.94rem;font-weight:700;color:#111827;line-height:1.4;";
+
+  const okBtn = document.createElement("button");
+  okBtn.type = "button";
+  okBtn.textContent = "OK";
+  okBtn.style.cssText =
+    `align-self:center;min-width:92px;padding:8px 18px;border-radius:9px;border:1px solid #FDBA74;background:${DEFAULT_STRIP_BG_COLOR};color:${DEFAULT_STRIP_TEXT_COLOR};font-size:0.86rem;font-weight:800;cursor:pointer;`;
+  okBtn.onclick = () => overlay.remove();
+
+  box.appendChild(msg);
+  box.appendChild(okBtn);
+  overlay.appendChild(box);
+  document.body.appendChild(overlay);
+}
+
 function applyNoTapHighlightRule() {
   const styleId = "storeNoTapHighlightGlobalStyle";
   if (document.getElementById(styleId)) return;
@@ -185,7 +216,8 @@ function bindProfileButtonsGlowOnPress() {
     "#permissionModal",
     "#photoManagerModal",
     "#userStylishPhotoEditorModal",
-    "#usersManagePinPopupOverlay"
+    "#usersManagePinPopupOverlay",
+    "#demoCleanNoticePopupOverlay"
   ];
 
   const glowStateMap = new WeakMap();
@@ -2862,7 +2894,7 @@ function startOtpTimer(seconds = 30) {
 function sendOtpForNumber() {
   const digits = document.getElementById("userPhone").value.replace(/\D/g, "");
   if (digits.length < 10) {
-    alert("Please enter a valid mobile number first.");
+    showDemoAlertPopup("Please enter a valid mobile number first");
     return;
   }
 
@@ -2887,11 +2919,7 @@ function verifyUserOtp() {
 
 function socialRegister(provider) {
   storeData.userProfile.provider = provider;
-  if (!draftPhoto) {
-    draftPhoto = CARTOON_AVATARS[0];
-    updateMainAvatarCircleUI();
-  }
-  alert(`${provider} selected. Tap Save to apply.`);
+  showDemoAlertPopup("Demo Account");
 }
 
 function saveUserProfile() {
