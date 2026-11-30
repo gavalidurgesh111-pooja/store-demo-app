@@ -740,16 +740,8 @@ function applyBoxSizeStyles() {
           fiveRow.style.setProperty("overflow-x", "auto", "important");
           fiveRow.style.setProperty("overflow-y", "hidden", "important");
           fiveRow.style.setProperty("position", "relative", "important");
-          fiveRow.style.setProperty("width", "100%", "important");
-          fiveRow.style.setProperty("max-width", "100%", "important");
           fiveRow.style.setProperty("-webkit-overflow-scrolling", "touch", "important");
         }
-
-        secEl.querySelectorAll(".mini-box:not(.user-photo-only-box)").forEach((b) => {
-          b.style.setProperty("margin-right", "-12px", "important");
-          b.style.setProperty("position", "relative", "important");
-          b.style.setProperty("z-index", "1", "important");
-        });
 
         userProfileBox.style.setProperty("box-sizing", "border-box", "important");
         userProfileBox.style.setProperty("flex", `0 0 ${w}px`, "important");
