@@ -3187,15 +3187,28 @@ function socialRegister(provider) {
 }
 
 function saveUserProfile() {
+  const prevProfile = storeData.userProfile || {};
+  const enteredPhone = document.getElementById("userPhone").value.trim();
+  const isPhoneVerified = Boolean(prevProfile.otpVerified);
+
+  let phoneToSave = prevProfile.phone || "";
+  if (isPhoneVerified && enteredPhone) {
+    phoneToSave = enteredPhone;
+  } else if (enteredPhone && enteredPhone !== (prevProfile.phone || "")) {
+    phoneToSave = prevProfile.phone || "";
+    showDemoAlertPopup("OTP verify kiye bina number save nahi hoga.");
+  }
+
   const updatedProfile = {
-    ...storeData.userProfile,
+    ...prevProfile,
     fixedRegistration: true,
     photo: draftPhoto,
     firstName: document.getElementById("userFirstName").value.trim(),
     surname: document.getElementById("userSurname").value.trim(),
     age: document.getElementById("userAge").value.trim(),
     gender: document.getElementById("userGender").value,
-    phone: document.getElementById("userPhone").value.trim()
+    phone: phoneToSave,
+    otpVerified: isPhoneVerified
   };
 
   storeData.userProfile = updatedProfile;
