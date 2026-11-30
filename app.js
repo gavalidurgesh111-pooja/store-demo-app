@@ -121,11 +121,12 @@ function showDemoAlertPopup(messageText) {
   const overlay = document.createElement("div");
   overlay.id = popupId;
   overlay.style.cssText =
-    "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;padding:16px;";
+    "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.42);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;";
 
   const box = document.createElement("div");
+  box.className = "fresh-popup-surface";
   box.style.cssText =
-    `width:100%;max-width:320px;background:#ffffff;border:1px solid ${DEFAULT_STRIP_BG_COLOR === "#FFEDE5" ? "#FDBA74" : "#cbd5e1"};border-radius:14px;padding:16px;box-shadow:0 12px 30px rgba(15,23,42,0.28);display:flex;flex-direction:column;gap:14px;text-align:center;`;
+    "width:100%;max-width:320px;background:linear-gradient(180deg,#FFFFFF 0%,#FFFBF7 100%);border:1px solid #FDBA74;border-radius:16px;padding:18px 16px;box-shadow:0 16px 36px rgba(15,23,42,0.18);display:flex;flex-direction:column;gap:14px;text-align:center;";
 
   const msg = document.createElement("div");
   msg.textContent = String(messageText || "");
@@ -135,7 +136,7 @@ function showDemoAlertPopup(messageText) {
   okBtn.type = "button";
   okBtn.textContent = "OK";
   okBtn.style.cssText =
-    `align-self:center;min-width:92px;padding:8px 18px;border-radius:9px;border:1px solid #FDBA74;background:${DEFAULT_STRIP_BG_COLOR};color:${DEFAULT_STRIP_TEXT_COLOR};font-size:0.86rem;font-weight:800;cursor:pointer;`;
+    `align-self:center;min-width:96px;padding:8px 18px;border-radius:10px;border:1px solid #FDBA74;background:${DEFAULT_STRIP_BG_COLOR};color:${DEFAULT_STRIP_TEXT_COLOR};font-size:0.86rem;font-weight:800;cursor:pointer;`;
   okBtn.onclick = () => overlay.remove();
 
   box.appendChild(msg);
@@ -143,6 +144,53 @@ function showDemoAlertPopup(messageText) {
   overlay.appendChild(box);
   document.body.appendChild(overlay);
 }
+
+function applyFreshPopupSurfaceTheme() {
+  const styleId = "freshProfessionalPopupsSurfaceStyle";
+  if (document.getElementById(styleId)) return;
+
+  const st = document.createElement("style");
+  st.id = styleId;
+  st.textContent = `
+    #userProfileModal,
+    #permissionModal,
+    #photoManagerModal {
+      background: rgba(15, 23, 42, 0.42) !important;
+      backdrop-filter: blur(4px) !important;
+      -webkit-backdrop-filter: blur(4px) !important;
+    }
+    #userProfileModal .modal-card,
+    #permissionModal .modal-card,
+    #photoManagerModal .modal-card,
+    #usersManagePinPopupOverlay > div,
+    #userStylishPhotoEditorModal > div {
+      background: linear-gradient(180deg, #FFFFFF 0%, #FFFBF7 100%) !important;
+      border: 1px solid #F1E5DC !important;
+      border-radius: 18px !important;
+      box-shadow: 0 18px 42px rgba(15, 23, 42, 0.16) !important;
+      color: #111827 !important;
+    }
+    #userProfileModal input,
+    #userProfileModal select,
+    #userProfileModal textarea,
+    #usersManagePinPopupOverlay input {
+      background: #FFFFFF !important;
+      border: 1px solid #E2E8F0 !important;
+      color: #111827 !important;
+    }
+    #userProfileModal input:focus,
+    #userProfileModal select:focus,
+    #userProfileModal textarea:focus,
+    #usersManagePinPopupOverlay input:focus {
+      border-color: ${DEFAULT_THEME_COLOR} !important;
+      box-shadow: 0 0 0 3px rgba(255, 99, 28, 0.14) !important;
+      outline: none !important;
+    }
+  `;
+  (document.head || document.documentElement).appendChild(st);
+}
+
+applyFreshPopupSurfaceTheme();
 
 function applyNoTapHighlightRule() {
   const styleId = "storeNoTapHighlightGlobalStyle";
@@ -2559,12 +2607,12 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
     const modal = document.createElement("div");
     modal.id = "userStylishPhotoEditorModal";
     modal.style.cssText =
-      "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:14px;touch-action:none;";
+      "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.52);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:14px;touch-action:none;";
     syncUserPopupBackdropScrollLock();
 
     const card = document.createElement("div");
     card.style.cssText =
-      "width:100%;max-width:356px;background:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 20px 44px rgba(15,23,42,0.38);border:1px solid #e2e8f0;display:flex;flex-direction:column;touch-action:none;";
+      "width:100%;max-width:356px;background:linear-gradient(180deg,#FFFFFF 0%,#FFFBF7 100%);border-radius:20px;overflow:hidden;box-shadow:0 20px 44px rgba(15,23,42,0.28);border:1px solid #F1E5DC;display:flex;flex-direction:column;touch-action:none;";
 
     const canvasArea = document.createElement("div");
     canvasArea.style.cssText =
@@ -3021,16 +3069,16 @@ if (currentPage === "store") {
     overlay = document.createElement("div");
     overlay.id = POPUP_ID;
     overlay.style.cssText =
-      "display:none;position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;padding:16px;";
+      "display:none;position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,0.42);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;";
 
     overlay.innerHTML = `
-      <div style="width:100%;max-width:340px;background:#ffffff;border:1px solid #FDBA74;border-radius:14px;padding:16px;box-shadow:0 12px 30px rgba(0,0,0,0.35);display:flex;flex-direction:column;gap:12px;">
+      <div style="width:100%;max-width:340px;background:linear-gradient(180deg,#FFFFFF 0%,#FFFBF7 100%);border:1px solid #F1E5DC;border-radius:18px;padding:18px 16px;box-shadow:0 18px 42px rgba(15,23,42,0.16);display:flex;flex-direction:column;gap:12px;">
         <div style="font-size:1rem;font-weight:700;color:#111827;">Enter PIN</div>
-        <input id="${INPUT_ID}" type="password" inputmode="numeric" autocomplete="off" placeholder="Enter PIN" style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:1rem;color:#111827;box-sizing:border-box;" />
+        <input id="${INPUT_ID}" type="password" inputmode="numeric" autocomplete="off" placeholder="Enter PIN" style="width:100%;padding:10px 12px;border:1px solid #E2E8F0;border-radius:10px;font-size:1rem;color:#111827;background:#FFFFFF;box-sizing:border-box;" />
         <div id="${ERR_ID}" style="min-height:18px;font-size:0.82rem;font-weight:600;color:#dc2626;"></div>
         <div style="display:flex;justify-content:flex-end;gap:8px;">
-          <button type="button" id="usersManagePinCancelBtn" style="padding:8px 14px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;color:#334155;font-weight:600;cursor:pointer;">Cancel</button>
-          <button type="button" id="usersManagePinSubmitBtn" style="padding:8px 16px;border:1px solid #FDBA74;border-radius:8px;background:${DEFAULT_STRIP_BG_COLOR};color:${DEFAULT_STRIP_TEXT_COLOR};font-weight:700;cursor:pointer;">Continue</button>
+          <button type="button" id="usersManagePinCancelBtn" style="padding:8px 14px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;color:#334155;font-weight:600;cursor:pointer;">Cancel</button>
+          <button type="button" id="usersManagePinSubmitBtn" style="padding:8px 16px;border:1px solid #FDBA74;border-radius:10px;background:${DEFAULT_STRIP_BG_COLOR};color:${DEFAULT_STRIP_TEXT_COLOR};font-weight:700;cursor:pointer;">Continue</button>
         </div>
       </div>
     `;
