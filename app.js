@@ -145,66 +145,71 @@ function arrangePhotoManagerButtonsAndLabels() {
   const modal = document.getElementById("photoManagerModal");
   if (!modal) return;
 
-  modal.querySelectorAll("h1, h2, h3, h4, h5, h6, label, p, span, button, div").forEach((el) => {
-    if (el.closest("#cartoonAvatarsGrid") || el.closest("#photoManagerPreview")) return;
-    if (el.children.length > 0 && el.tagName !== "LABEL") return;
-
-    const raw = (el.textContent || "").trim();
-    const norm = raw.toLowerCase().replace(/\s+/g, " ");
-    if (
-      norm === "photo & avatars" ||
-      norm === "photos & avatars" ||
-      norm === "photo and avatars" ||
-      norm === "avatars" ||
-      norm === "avatar"
-    ) {
-      el.textContent = "";
-      el.style.display = "none";
-    }
+  const uploadButtons = Array.from(modal.querySelectorAll("button, label")).filter((el) => {
+    if (el.closest("#cartoonAvatarsGrid") || el.closest("#photoManagerPreview")) return false;
+    const txt = (el.textContent || "").trim().toLowerCase();
+    const onclickAttr = (el.getAttribute("onclick") || "").toLowerCase();
+    return (
+      txt === "upload photo" ||
+      txt === "change photo" ||
+      /upload\s*photo|change\s*photo/.test(txt) ||
+      onclickAttr.includes("userphotoinput")
+    );
   });
 
-  const fileInput = modal.querySelector("input[type='file']");
-  const uploadControl =
-    (fileInput && fileInput.closest("label, button")) ||
-    Array.from(modal.querySelectorAll("button, label")).find((el) =>
-      /upload/i.test(el.textContent || "")
-    );
-
-  const deleteControl =
-    Array.from(modal.querySelectorAll("button")).find(
-      (btn) =>
-        /delete/i.test(btn.textContent || "") ||
-        (btn.getAttribute("onclick") || "").includes("deleteTempPhoto")
-    ) ||
-    Array.from(modal.querySelectorAll("button, div, span")).find((el) => {
-      if (el === uploadControl || el.contains(uploadControl) || uploadControl?.contains(el)) return false;
-      const txt = (el.textContent || "").trim();
-      return txt === "" && el.offsetWidth > 40 && el.offsetHeight > 24 && !el.querySelector("img, input");
+  const keepUploadBtn = uploadButtons[0] || null;
+  if (keepUploadBtn) {
+    keepUploadBtn.textContent = "Upload Photo";
+    keepUploadBtn.style.removeProperty("display");
+    uploadButtons.slice(1).forEach((dupBtn) => {
+      dupBtn.style.setProperty("display", "none", "important");
+      dupBtn.remove();
     });
+  }
 
-  if (uploadControl && deleteControl) {
+  const deleteControl = Array.from(modal.querySelectorAll("button")).find(
+    (btn) =>
+      /delete/i.test(btn.textContent || "") ||
+      (btn.getAttribute("onclick") || "").includes("deleteTempPhoto")
+  );
+
+  if (keepUploadBtn && deleteControl) {
     let rowWrap = document.getElementById("photoManagerUploadDeleteRow");
     if (!rowWrap) {
       rowWrap = document.createElement("div");
       rowWrap.id = "photoManagerUploadDeleteRow";
-      const parent = uploadControl.parentElement;
+      const parent = keepUploadBtn.parentElement;
       if (parent) {
-        parent.insertBefore(rowWrap, uploadControl);
+        parent.insertBefore(rowWrap, keepUploadBtn);
       }
     }
 
     rowWrap.style.cssText =
       "display:flex;flex-direction:row;align-items:center;justify-content:center;gap:10px;width:100%;margin:8px 0;";
 
-    if (uploadControl.parentElement !== rowWrap) rowWrap.appendChild(uploadControl);
+    if (keepUploadBtn.parentElement !== rowWrap) rowWrap.appendChild(keepUploadBtn);
     if (deleteControl.parentElement !== rowWrap) rowWrap.appendChild(deleteControl);
 
-    uploadControl.style.cssText =
-      "flex:1;min-height:42px;padding:12px 10px 6px 10px;border-radius:10px;border:1px solid #fdba74;background:#ffedd5;color:#9a3412;font-size:0.84rem;font-weight:700;display:inline-flex;align-items:flex-end;justify-content:center;text-align:center;cursor:pointer;box-sizing:border-box;margin:0;";
+    keepUploadBtn.style.cssText =
+      "flex:1;min-height:42px;padding:10px;border-radius:10px;border:1px solid #fdba74;background:#ffedd5;color:#9a3412;font-size:0.84rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;box-sizing:border-box;margin:0;";
 
     deleteControl.textContent = "Delete Photo";
     deleteControl.style.cssText =
-      "flex:1;min-height:42px;padding:12px 10px 6px 10px;border-radius:10px;border:1px solid #fecaca;background:#fff5f5;color:#b91c1c;font-size:0.84rem;font-weight:700;display:inline-flex;align-items:flex-end;justify-content:center;text-align:center;cursor:pointer;box-sizing:border-box;margin:0;";
+      "flex:1;min-height:42px;padding:10px;border-radius:10px;border:1px solid #fecaca;background:#fff5f5;color:#b91c1c;font-size:0.84rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;box-sizing:border-box;margin:0;";
+  }
+
+  const avatarStrip = document.getElementById("cartoonAvatarsGrid");
+  if (avatarStrip) {
+    avatarStrip.style.setProperty("display", "flex", "important");
+    avatarStrip.style.setProperty("flex-direction", "row", "important");
+    avatarStrip.style.setProperty("flex-wrap", "nowrap", "important");
+    avatarStrip.style.setProperty("align-items", "center", "important");
+    avatarStrip.style.setProperty("gap", "8px", "important");
+    avatarStrip.style.setProperty("overflow-x", "auto", "important");
+    avatarStrip.style.setProperty("overflow-y", "hidden", "important");
+    avatarStrip.style.setProperty("width", "100%", "important");
+    avatarStrip.style.setProperty("max-width", "100%", "important");
+    avatarStrip.style.setProperty("-webkit-overflow-scrolling", "touch", "important");
   }
 }
 
@@ -753,9 +758,12 @@ function applyBoxSizeStyles() {
         if (pImg) {
           pImg.style.width = "100%";
           pImg.style.height = "100%";
+          pImg.style.maxWidth = "100%";
+          pImg.style.maxHeight = "100%";
           pImg.style.objectFit = "cover";
           pImg.style.display = "block";
           pImg.style.borderRadius = "0px";
+          pImg.style.transform = "none";
         }
 
         if (topRowWrapper && fiveRow) {
@@ -1707,7 +1715,7 @@ function renderSections() {
         window.location.href = "profile.html";
       };
       fifthBox.innerHTML = savedPhoto
-        ? `<img src="${savedPhoto}" alt="User Photo" style="width:100%;height:100%;object-fit:cover;display:block;" />`
+        ? `<img src="${savedPhoto}" alt="User Photo" style="width:100%;height:100%;object-fit:cover;display:block;transform:none;" />`
         : `<div class="user-placeholder-label">Profile</div>`;
 
       sec.items.slice(0, topRowLimit).forEach((item) => {
@@ -2238,7 +2246,7 @@ function updateMainAvatarCircleUI() {
   if (!trigger) return;
   if (draftPhoto) {
     trigger.classList.add("has-img");
-    trigger.innerHTML = `<img src="${draftPhoto}" alt="" />`;
+    trigger.innerHTML = `<img src="${draftPhoto}" alt="" style="width:100%;height:100%;object-fit:cover;transform:none;" />`;
   } else {
     trigger.classList.remove("has-img");
     trigger.innerHTML = `<span class="plus-sign-icon">+</span>`;
@@ -2330,7 +2338,7 @@ function renderPhotoManagerPreview() {
   if (!preview) return;
   if (tempManagerPhoto) {
     preview.classList.add("has-img");
-    preview.innerHTML = `<img src="${tempManagerPhoto}" alt="" />`;
+    preview.innerHTML = `<img src="${tempManagerPhoto}" alt="" style="width:100%;height:100%;object-fit:cover;transform:none;" />`;
   } else {
     preview.classList.remove("has-img");
     preview.innerHTML = `<span class="plus-sign-icon">+</span>`;
@@ -2347,6 +2355,8 @@ function buildCartoonAvatarsGrid() {
     img.src = url;
     img.alt = "";
     img.className = "avatar-choice" + (tempManagerPhoto === url ? " selected" : "");
+    img.style.flex = "0 0 auto";
+    img.style.transform = "none";
     img.onclick = () => {
       tempManagerPhoto = url;
       renderPhotoManagerPreview();
@@ -2803,63 +2813,6 @@ if (currentPage === "store") {
     if (pinModal) pinModal.classList.add("active");
   }
 }
-
-function lockProfilePhotoControlsAndClearView() {
-  const modal = document.getElementById("photoManagerModal");
-  if (modal) {
-    const controls = Array.from(modal.querySelectorAll("button, label"));
-    const uploadMatches = controls.filter((el) =>
-      /upload\s*photo|change\s*photo/i.test((el.textContent || "").trim())
-    );
-    if (uploadMatches.length > 1) {
-      uploadMatches[0].textContent = "Upload Photo";
-      uploadMatches.slice(1).forEach((extraEl) => {
-        extraEl.style.setProperty("display", "none", "important");
-      });
-    } else if (uploadMatches.length === 1) {
-      uploadMatches[0].textContent = "Upload Photo";
-    }
-  }
-
-  const avatarStrip = document.getElementById("cartoonAvatarsGrid");
-  if (avatarStrip) {
-    avatarStrip.style.setProperty("display", "flex", "important");
-    avatarStrip.style.setProperty("flex-direction", "row", "important");
-    avatarStrip.style.setProperty("flex-wrap", "nowrap", "important");
-    avatarStrip.style.setProperty("overflow-x", "auto", "important");
-    avatarStrip.style.setProperty("overflow-y", "hidden", "important");
-    avatarStrip.style.setProperty("max-width", "100%", "important");
-    avatarStrip.style.setProperty("-webkit-overflow-scrolling", "touch", "important");
-    avatarStrip.querySelectorAll("img").forEach((avImg) => {
-      avImg.style.setProperty("flex", "0 0 auto", "important");
-      avImg.style.setProperty("transform", "none", "important");
-    });
-  }
-
-  document.querySelectorAll(".mini-box.user-photo-only-box img").forEach((pImg) => {
-    pImg.style.setProperty("width", "100%", "important");
-    pImg.style.setProperty("height", "100%", "important");
-    pImg.style.setProperty("max-width", "100%", "important");
-    pImg.style.setProperty("max-height", "100%", "important");
-    pImg.style.setProperty("object-fit", "cover", "important");
-    pImg.style.setProperty("transform", "none", "important");
-    pImg.style.setProperty("scale", "1", "important");
-  });
-}
-
-(function hookProfilePhotoCleanBehavior() {
-  const runSync = () => lockProfilePhotoControlsAndClearView();
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", runSync);
-  } else {
-    runSync();
-  }
-  const observer = new MutationObserver(runSync);
-  observer.observe(document.body || document.documentElement, {
-    childList: true,
-    subtree: true
-  });
-})();
 
 (function attachUsersManagePinPopup() {
   const PIN_VALUE = typeof OWNER_PIN !== "undefined" ? OWNER_PIN : "1234";
