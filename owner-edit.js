@@ -126,8 +126,6 @@ function showBottomSavedPopup(message = "Saved Successfully") {
 }
 
 function removeOwnerStoreEditUI() {
-  document.body.classList.remove("owner-edit-active-view");
-  document.body.removeAttribute("data-owner-view");
   const bar = document.getElementById("ownerLiveSaveBar");
   if (bar) bar.remove();
   const bottomBar = document.getElementById("ownerBottomRowControls");
@@ -2887,7 +2885,8 @@ function bindCoverEditorEvents() {
     if (!rawImageObj) return;
     if (e.touches.length === 2 && pinchStartDist > 0) {
       e.preventDefault();
-      setEditorZoomAroundCenter(pinchStartScale * (getTouchDistance(e.touches[0], e.touches[1]) / pinchStartDist));
+      const dist = getTouchDistance(e.touches[0], e.touches[1]);
+      setEditorZoomAroundCenter(pinchStartScale * (dist / pinchStartDist));
     }
   }, { passive: false });
 
@@ -3320,9 +3319,6 @@ function attachOwnerStoreEditHandlers() {
   const data = getWorkingStoreData();
   removeOwnerStoreEditUI();
 
-  document.body.classList.add("owner-edit-active-view");
-  document.body.setAttribute("data-owner-view", "edit");
-
   const fixedEditorColor = getEditorFixedColor();
 
   const bar = document.createElement("div");
@@ -3334,7 +3330,7 @@ function attachOwnerStoreEditHandlers() {
   topRow.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;";
 
   const info = document.createElement("span");
-  info.textContent = "Owner Edit Page";
+  info.textContent = "Store Editor (Draft Mode)";
   info.style.cssText = "font-size:0.82rem;font-weight:700;letter-spacing:0.2px;";
 
   const primaryActions = document.createElement("div");
