@@ -141,6 +141,47 @@ function applyNoTapHighlightRule() {
 
 applyNoTapHighlightRule();
 
+function syncUserPopupBackdropScrollLock() {
+  const profileActive = Boolean(document.getElementById("userProfileModal")?.classList.contains("active"));
+  const permActive = Boolean(document.getElementById("permissionModal")?.classList.contains("active"));
+  const photoActive = Boolean(document.getElementById("photoManagerModal")?.classList.contains("active"));
+  const editorActive = Boolean(document.getElementById("userStylishPhotoEditorModal"));
+
+  const shouldLock = profileActive || permActive || photoActive || editorActive;
+  document.documentElement.style.overflow = shouldLock ? "hidden" : "";
+  document.body.style.overflow = shouldLock ? "hidden" : "";
+  document.body.style.touchAction = shouldLock ? "none" : "pan-x pan-y";
+}
+
+function bindUserPopupsScrollPrevent() {
+  if (window.__userPopupsScrollPreventBound) return;
+  window.__userPopupsScrollPreventBound = true;
+
+  const popupIds = ["#userProfileModal", "#permissionModal", "#photoManagerModal", "#userStylishPhotoEditorModal"];
+
+  document.addEventListener(
+    "touchmove",
+    (e) => {
+      const hitPopup = popupIds.some((sel) => e.target && e.target.closest(sel));
+      if (!hitPopup) return;
+      e.preventDefault();
+    },
+    { passive: false }
+  );
+
+  document.addEventListener(
+    "wheel",
+    (e) => {
+      const hitPopup = popupIds.some((sel) => e.target && e.target.closest(sel));
+      if (!hitPopup) return;
+      e.preventDefault();
+    },
+    { passive: false }
+  );
+}
+
+bindUserPopupsScrollPrevent();
+
 function arrangePhotoManagerButtonsAndLabels() {
   const modal = document.getElementById("photoManagerModal");
   if (!modal) return;
@@ -2270,12 +2311,14 @@ function openRegistrationPopup() {
   }
 
   modal.classList.add("active");
+  syncUserPopupBackdropScrollLock();
 }
 
 function cancelRegistrationPopup() {
   clearInterval(otpCountdownInterval);
   const modal = document.getElementById("userProfileModal");
   if (modal) modal.classList.remove("active");
+  syncUserPopupBackdropScrollLock();
   if (document.body.getAttribute("data-page") !== "store") {
     window.location.href = "index.html";
   }
@@ -2288,6 +2331,7 @@ function handleAvatarCircleClick() {
     const profileModal = document.getElementById("userProfileModal");
     if (profileModal) profileModal.classList.remove("active");
     document.getElementById("permissionModal").classList.add("active");
+    syncUserPopupBackdropScrollLock();
   }
 }
 
@@ -2295,6 +2339,7 @@ function denyMediaPermission() {
   document.getElementById("permissionModal").classList.remove("active");
   const profileModal = document.getElementById("userProfileModal");
   if (profileModal) profileModal.classList.add("active");
+  syncUserPopupBackdropScrollLock();
   alert("Permission denied.");
 }
 
@@ -2315,6 +2360,7 @@ function openPhotoManagerModal() {
   arrangePhotoManagerButtonsAndLabels();
   const managerModal = document.getElementById("photoManagerModal");
   if (managerModal) managerModal.classList.add("active");
+  syncUserPopupBackdropScrollLock();
 }
 
 function closePhotoManagerModal() {
@@ -2323,6 +2369,7 @@ function closePhotoManagerModal() {
 
   const profileModal = document.getElementById("userProfileModal");
   if (profileModal) profileModal.classList.add("active");
+  syncUserPopupBackdropScrollLock();
 }
 
 function renderPhotoManagerPreview() {
@@ -2368,11 +2415,12 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
     const modal = document.createElement("div");
     modal.id = "userStylishPhotoEditorModal";
     modal.style.cssText =
-      "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:14px;";
+      "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:14px;touch-action:none;";
+    syncUserPopupBackdropScrollLock();
 
     const card = document.createElement("div");
     card.style.cssText =
-      "width:100%;max-width:356px;background:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 20px 44px rgba(15,23,42,0.38);border:1px solid #e2e8f0;display:flex;flex-direction:column;";
+      "width:100%;max-width:356px;background:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 20px 44px rgba(15,23,42,0.38);border:1px solid #e2e8f0;display:flex;flex-direction:column;touch-action:none;";
 
     const canvasArea = document.createElement("div");
     canvasArea.style.cssText =
@@ -2413,6 +2461,7 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
 
     const cleanup = (resultVal) => {
       modal.remove();
+      syncUserPopupBackdropScrollLock();
       resolve(resultVal);
     };
 
@@ -2757,6 +2806,7 @@ function saveUserProfile() {
   if (document.body.getAttribute("data-page") === "store") {
     const modal = document.getElementById("userProfileModal");
     if (modal) modal.classList.remove("active");
+    syncUserPopupBackdropScrollLock();
     renderSections();
     applyBoxSizeStyles();
   } else {
