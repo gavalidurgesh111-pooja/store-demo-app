@@ -126,6 +126,8 @@ function showBottomSavedPopup(message = "Saved Successfully") {
 }
 
 function removeOwnerStoreEditUI() {
+  document.body.classList.remove("owner-edit-active-view");
+  document.body.removeAttribute("data-owner-view");
   const bar = document.getElementById("ownerLiveSaveBar");
   if (bar) bar.remove();
   const bottomBar = document.getElementById("ownerBottomRowControls");
@@ -3318,6 +3320,9 @@ function attachOwnerStoreEditHandlers() {
   const data = getWorkingStoreData();
   removeOwnerStoreEditUI();
 
+  document.body.classList.add("owner-edit-active-view");
+  document.body.setAttribute("data-owner-view", "edit");
+
   const fixedEditorColor = getEditorFixedColor();
 
   const bar = document.createElement("div");
@@ -3329,7 +3334,7 @@ function attachOwnerStoreEditHandlers() {
   topRow.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;";
 
   const info = document.createElement("span");
-  info.textContent = "Store Editor (Draft Mode)";
+  info.textContent = "Owner Edit Page";
   info.style.cssText = "font-size:0.82rem;font-weight:700;letter-spacing:0.2px;";
 
   const primaryActions = document.createElement("div");
@@ -3616,14 +3621,6 @@ function attachOwnerStoreEditHandlers() {
     syncStripBarCornerDesign();
   }
 }
-
-function refreshOwnerEditFast() {
-  if (!OWNER_EDIT_MODE || document.body.getAttribute("data-page") === "owner") return;
-  if (typeof renderHeader === "function") renderHeader();
-  if (typeof renderSections === "function") renderSections();
-  attachOwnerStoreEditHandlers();
-}
-window.refreshOwnerEditFast = refreshOwnerEditFast;
 
 if (document.body.getAttribute("data-page") === "store" && OWNER_EDIT_MODE) {
   if (!draftStoreData) initDraftStoreData();
