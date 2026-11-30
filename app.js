@@ -745,6 +745,11 @@ function applyBoxSizeStyles() {
           fiveRow.style.setProperty("-webkit-overflow-scrolling", "touch", "important");
         }
 
+        secEl.querySelectorAll(".mini-box:not(.user-photo-only-box)").forEach((otherBox) => {
+          otherBox.style.setProperty("position", "relative", "important");
+          otherBox.style.setProperty("z-index", "1", "important");
+        });
+
         userProfileBox.style.setProperty("box-sizing", "border-box", "important");
         userProfileBox.style.setProperty("flex", `0 0 ${w}px`, "important");
         userProfileBox.style.setProperty("flex-shrink", "0", "important");
