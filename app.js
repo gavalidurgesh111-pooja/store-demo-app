@@ -725,23 +725,13 @@ function applyBoxSizeStyles() {
       });
 
       const userProfileBox = secEl.querySelector(".mini-box.user-photo-only-box");
+      const topRowWrapper = secEl.querySelector(".top-row-pinned-layout");
       if (userProfileBox) {
         const w = sizes.miniBox.width;
         const h = sizes.miniBox.height;
         const stickyBg = sizes.miniBox.textBgTransparent
           ? "#ffffff"
           : normalizeHexColor(sizes.miniBox.bgColor, "#ffffff");
-
-        if (fiveRow) {
-          fiveRow.style.setProperty("display", "flex", "important");
-          fiveRow.style.setProperty("flex-direction", "row", "important");
-          fiveRow.style.setProperty("flex-wrap", "nowrap", "important");
-          fiveRow.style.setProperty("align-items", "flex-start", "important");
-          fiveRow.style.setProperty("overflow-x", "auto", "important");
-          fiveRow.style.setProperty("overflow-y", "hidden", "important");
-          fiveRow.style.setProperty("position", "relative", "important");
-          fiveRow.style.setProperty("-webkit-overflow-scrolling", "touch", "important");
-        }
 
         userProfileBox.style.setProperty("box-sizing", "border-box", "important");
         userProfileBox.style.setProperty("flex", `0 0 ${w}px`, "important");
@@ -757,7 +747,7 @@ function applyBoxSizeStyles() {
         userProfileBox.style.setProperty("background", stickyBg, "important");
         userProfileBox.style.setProperty("background-color", stickyBg, "important");
         userProfileBox.style.setProperty("overflow", "hidden", "important");
-        userProfileBox.style.setProperty("will-change", "transform", "important");
+        userProfileBox.style.setProperty("transform", "none", "important");
 
         const pImg = userProfileBox.querySelector("img");
         if (pImg) {
@@ -768,25 +758,36 @@ function applyBoxSizeStyles() {
           pImg.style.borderRadius = "0px";
         }
 
-        const pinProfileToRightEdge = () => {
-          if (!fiveRow || !userProfileBox) return;
-          const visibleRightEdge = fiveRow.scrollLeft + fiveRow.clientWidth;
-          const naturalRightEdge = userProfileBox.offsetLeft + userProfileBox.offsetWidth;
-          const shiftNeeded = visibleRightEdge - naturalRightEdge;
-          const tx = shiftNeeded > 0 ? shiftNeeded : 0;
-          userProfileBox.style.transform = `translate3d(${tx}px, 0px, 0px)`;
-        };
+        if (topRowWrapper && fiveRow) {
+          const rowStyle = window.getComputedStyle(fiveRow);
+          const gapPx = parseFloat(rowStyle.columnGap || rowStyle.gap) || 8;
+          const threeBoxesWidth = (w * USER_VISIBLE_ITEMS_BEFORE_PROFILE) + (gapPx * (USER_VISIBLE_ITEMS_BEFORE_PROFILE - 1));
 
-        pinProfileToRightEdge();
-        if (fiveRow && !fiveRow.dataset.profilePinBound) {
-          fiveRow.dataset.profilePinBound = "1";
-          fiveRow.addEventListener("scroll", pinProfileToRightEdge, { passive: true });
-          window.addEventListener("resize", pinProfileToRightEdge, { passive: true });
+          topRowWrapper.style.setProperty("display", "flex", "important");
+          topRowWrapper.style.setProperty("flex-direction", "row", "important");
+          topRowWrapper.style.setProperty("flex-wrap", "nowrap", "important");
+          topRowWrapper.style.setProperty("align-items", "flex-start", "important");
+          topRowWrapper.style.setProperty("justify-content", "space-between", "important");
+          topRowWrapper.style.setProperty("gap", `${gapPx}px`, "important");
+          topRowWrapper.style.setProperty("width", "100%", "important");
+          topRowWrapper.style.setProperty("overflow", "hidden", "important");
+
+          fiveRow.style.setProperty("display", "flex", "important");
+          fiveRow.style.setProperty("flex-direction", "row", "important");
+          fiveRow.style.setProperty("flex-wrap", "nowrap", "important");
+          fiveRow.style.setProperty("align-items", "flex-start", "important");
+          fiveRow.style.setProperty("flex", `0 1 ${threeBoxesWidth}px`, "important");
+          fiveRow.style.setProperty("max-width", `${threeBoxesWidth}px`, "important");
+          fiveRow.style.setProperty("min-width", "0", "important");
+          fiveRow.style.setProperty("overflow-x", "auto", "important");
+          fiveRow.style.setProperty("overflow-y", "hidden", "important");
+          fiveRow.style.setProperty("-webkit-overflow-scrolling", "touch", "important");
+          fiveRow.style.setProperty("scrollbar-width", "none", "important");
         }
       }
       return;
     }
-    
+
     secEl.querySelectorAll(".item-box").forEach((box, idx) => {
       const item = secItems[idx] || null;
       const w = sizes.productBox.width;
@@ -1661,6 +1662,9 @@ function renderSections() {
     }
 
     if (sIdx === 0) {
+      const topRowWrapper = document.createElement("div");
+      topRowWrapper.className = "top-row-pinned-layout";
+
       const fiveRow = document.createElement("div");
       fiveRow.className = "five-boxes-row";
       const topRowLimit = Math.min(MAX_TOP_ROW_BOXES, maxBoxes);
@@ -1706,26 +1710,18 @@ function renderSections() {
         ? `<img src="${savedPhoto}" alt="User Photo" style="width:100%;height:100%;object-fit:cover;display:block;" />`
         : `<div class="user-placeholder-label">Profile</div>`;
 
+      sec.items.slice(0, topRowLimit).forEach((item) => {
+        fiveRow.appendChild(buildMiniCard(item));
+      });
+
       if (OWNER_EDIT_MODE) {
-        sec.items.slice(0, topRowLimit).forEach((item) => {
-          fiveRow.appendChild(buildMiniCard(item));
-        });
         fiveRow.appendChild(fifthBox);
+        sectionEl.appendChild(fiveRow);
       } else {
-        const allUserItems = sec.items.slice(0, topRowLimit);
-        const initialThree = allUserItems.slice(0, USER_VISIBLE_ITEMS_BEFORE_PROFILE);
-        const hiddenBehindProfile = allUserItems.slice(USER_VISIBLE_ITEMS_BEFORE_PROFILE);
-
-        initialThree.forEach((item) => {
-          fiveRow.appendChild(buildMiniCard(item));
-        });
-        fiveRow.appendChild(fifthBox);
-        hiddenBehindProfile.forEach((item) => {
-          fiveRow.appendChild(buildMiniCard(item));
-        });
+        topRowWrapper.appendChild(fiveRow);
+        topRowWrapper.appendChild(fifthBox);
+        sectionEl.appendChild(topRowWrapper);
       }
-
-      sectionEl.appendChild(fiveRow);
     } else {
       const scrollEl = document.createElement("div");
       scrollEl.className = "scroll-row";
