@@ -1,4 +1,4 @@
-Const STORAGE_KEY = "storeOwnerModularV3";
+const STORAGE_KEY = "storeOwnerModularV3";
 const OWNER_PIN = "1234";
 
 const MAX_OWNER_BOXES = 50;
