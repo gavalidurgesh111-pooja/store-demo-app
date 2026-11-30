@@ -1,4 +1,4 @@
-const STORAGE_KEY = "storeOwnerModularV3";
+Const STORAGE_KEY = "storeOwnerModularV3";
 const OWNER_PIN = "1234";
 
 const MAX_OWNER_BOXES = 50;
@@ -6,6 +6,10 @@ const MAX_INDEX_BOXES = 50;
 const MAX_COVER_SLOTS = 10;
 const MAX_TOP_ROW_BOXES = 30;
 const USER_VISIBLE_ITEMS_BEFORE_PROFILE = 3;
+
+const SOFT_POPUP_BTN_BG = "#FFEDE5";
+const SOFT_POPUP_BTN_TEXT = "#9A3412";
+const SOFT_POPUP_BTN_BORDER = "#FDBA74";
 
 const DEFAULT_BOX_SIZES = {
   miniBox: {
@@ -122,6 +126,10 @@ function applyNoTapHighlightRule() {
       -webkit-user-select: none !important;
       user-select: none !important;
     }
+    html, body {
+      touch-action: pan-x pan-y !important;
+      overscroll-behavior-x: none !important;
+    }
     input, textarea, select, [contenteditable="true"] {
       -webkit-user-select: text !important;
       user-select: text !important;
@@ -137,6 +145,24 @@ function applyNoTapHighlightRule() {
     }
   `;
   (document.head || document.documentElement).appendChild(styleEl);
+
+  if (!window.__storePinchZoomBlocked) {
+    window.__storePinchZoomBlocked = true;
+    document.addEventListener("touchmove", (e) => {
+      if (e.touches && e.touches.length > 1) {
+        if (e.target && e.target.closest("#screenPhotoEditor, #userStylishPhotoEditorModal")) return;
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    document.addEventListener("gesturestart", (e) => {
+      e.preventDefault();
+    }, { passive: false });
+
+    document.addEventListener("gesturechange", (e) => {
+      e.preventDefault();
+    }, { passive: false });
+  }
 }
 
 applyNoTapHighlightRule();
@@ -167,7 +193,7 @@ function arrangePhotoManagerButtonsAndLabels() {
   const uploadControl =
     (fileInput && fileInput.closest("label, button")) ||
     Array.from(modal.querySelectorAll("button, label")).find((el) =>
-      /upload/i.test(el.textContent || "")
+      /upload|change/i.test(el.textContent || "")
     );
 
   const deleteControl =
@@ -182,30 +208,50 @@ function arrangePhotoManagerButtonsAndLabels() {
       return txt === "" && el.offsetWidth > 40 && el.offsetHeight > 24 && !el.querySelector("img, input");
     });
 
-  if (uploadControl && deleteControl) {
-    let rowWrap = document.getElementById("photoManagerUploadDeleteRow");
-    if (!rowWrap) {
-      rowWrap = document.createElement("div");
-      rowWrap.id = "photoManagerUploadDeleteRow";
-      const parent = uploadControl.parentElement;
-      if (parent) {
-        parent.insertBefore(rowWrap, uploadControl);
+  if (deleteControl) {
+    deleteControl.remove();
+  }
+
+  const rowWrap = document.getElementById("photoManagerUploadDeleteRow");
+  if (rowWrap) {
+    rowWrap.remove();
+  }
+
+  if (uploadControl) {
+    uploadControl.style.cssText =
+      "width:100%;min-height:42px;padding:12px 12px 6px 12px;border-radius:10px;border:1px solid #fdba74;background:#ffedd5;color:#9a3412;font-size:0.86rem;font-weight:700;display:flex;align-items:flex-end;justify-content:center;text-align:center;cursor:pointer;box-sizing:border-box;margin:8px 0;";
+
+    const textNode = Array.from(uploadControl.childNodes).find(
+      (n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim().length > 0
+    );
+    if (textNode) {
+      textNode.textContent = "Change Photo";
+    } else {
+      const spanChild = uploadControl.querySelector("span");
+      if (spanChild) {
+        spanChild.textContent = "Change Photo";
+        spanChild.style.paddingTop = "6px";
+      } else if (!fileInput || uploadControl === fileInput) {
+        uploadControl.textContent = "Change Photo";
       }
     }
-
-    rowWrap.style.cssText =
-      "display:flex;flex-direction:row;align-items:center;justify-content:center;gap:10px;width:100%;margin:8px 0;";
-
-    if (uploadControl.parentElement !== rowWrap) rowWrap.appendChild(uploadControl);
-    if (deleteControl.parentElement !== rowWrap) rowWrap.appendChild(deleteControl);
-
-    uploadControl.style.cssText =
-      "flex:1;min-height:42px;padding:12px 10px 6px 10px;border-radius:10px;border:1px solid #fdba74;background:#ffedd5;color:#9a3412;font-size:0.84rem;font-weight:700;display:inline-flex;align-items:flex-end;justify-content:center;text-align:center;cursor:pointer;box-sizing:border-box;margin:0;";
-
-    deleteControl.textContent = "Delete Photo";
-    deleteControl.style.cssText =
-      "flex:1;min-height:42px;padding:12px 10px 6px 10px;border-radius:10px;border:1px solid #fecaca;background:#fff5f5;color:#b91c1c;font-size:0.84rem;font-weight:700;display:inline-flex;align-items:flex-end;justify-content:center;text-align:center;cursor:pointer;box-sizing:border-box;margin:0;";
   }
+
+  modal.querySelectorAll("button").forEach((btn) => {
+    if (btn === uploadControl || (uploadControl && uploadControl.contains(btn))) return;
+    const txt = (btn.textContent || "").trim().toLowerCase();
+    if (txt === "cancel" || txt === "x") {
+      btn.style.background = "#fff5f5";
+      btn.style.backgroundColor = "#fff5f5";
+      btn.style.color = "#b91c1c";
+      btn.style.border = "1px solid #fecaca";
+    } else {
+      btn.style.background = "#ffedd5";
+      btn.style.backgroundColor = "#ffedd5";
+      btn.style.color = "#9a3412";
+      btn.style.border = "1px solid #fdba74";
+    }
+  });
 }
 
 function getEffectiveBoxSizesForSection(data, sIdx) {
@@ -740,7 +786,7 @@ function applyBoxSizeStyles() {
         userProfileBox.style.setProperty("min-height", `${h}px`, "important");
         userProfileBox.style.setProperty("position", "sticky", "important");
         userProfileBox.style.setProperty("right", "0px", "important");
-        userProfileBox.style.setProperty("z-index", "5", "important");
+        userProfileBox.style.setProperty("z-index", "15", "important");
         userProfileBox.style.setProperty("background", stickyBg, "important");
         userProfileBox.style.setProperty("background-color", stickyBg, "important");
         userProfileBox.style.setProperty("overflow", "hidden", "important");
@@ -2525,7 +2571,7 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
     cancelBtn.type = "button";
     cancelBtn.textContent = "Cancel";
     cancelBtn.style.cssText =
-      "flex:1;height:40px;border-radius:11px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:0.86rem;font-weight:700;cursor:pointer;";
+      "flex:1;height:40px;border-radius:11px;border:1px solid #fecaca;background:#fff5f5;color:#b91c1c;font-size:0.86rem;font-weight:700;cursor:pointer;";
     cancelBtn.onclick = () => cleanup(null);
 
     const saveBtn = document.createElement("button");
