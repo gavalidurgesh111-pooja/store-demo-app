@@ -3617,6 +3617,14 @@ function attachOwnerStoreEditHandlers() {
   }
 }
 
+function refreshOwnerEditFast() {
+  if (!OWNER_EDIT_MODE || document.body.getAttribute("data-page") === "owner") return;
+  if (typeof renderHeader === "function") renderHeader();
+  if (typeof renderSections === "function") renderSections();
+  attachOwnerStoreEditHandlers();
+}
+window.refreshOwnerEditFast = refreshOwnerEditFast;
+
 if (document.body.getAttribute("data-page") === "store" && OWNER_EDIT_MODE) {
   if (!draftStoreData) initDraftStoreData();
   renderHeader();
