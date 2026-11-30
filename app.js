@@ -2501,8 +2501,7 @@ function updateMainAvatarCircleUI() {
 function syncSendOtpButtonState() {
   const sendBtn = document.getElementById("sendOtpBtn");
   if (!sendBtn) return;
-  const hasAgainSendOption = Boolean(document.getElementById("againSendOtpBtn"));
-  const shouldDisable = hasAgainSendOption || isOtpTimerRunning;
+  const shouldDisable = Boolean(isOtpTimerRunning);
   sendBtn.disabled = shouldDisable;
   sendBtn.style.opacity = shouldDisable ? "0.6" : "1";
   sendBtn.style.cursor = shouldDisable ? "not-allowed" : "pointer";
@@ -3121,7 +3120,6 @@ function startOtpTimer(seconds = 30) {
 }
 
 function sendOtpForNumber() {
-  if (document.getElementById("againSendOtpBtn")) return;
   if (isOtpTimerRunning) return;
   const digits = document.getElementById("userPhone").value.replace(/\D/g, "");
   if (digits.length < 10) {
@@ -3163,6 +3161,7 @@ function againSendOtpForNumber() {
 }
 
 function verifyUserOtp() {
+  if (isOtpTimerRunning) return;
   const code = document.getElementById("userOtpInput").value.trim();
   if (code.length < 4) return;
   const verifyBtn = document.getElementById("verifyOtpBtn");
