@@ -560,22 +560,17 @@ function applyStripBarStyle(stripEl, sec) {
   if (!stripEl) return;
 
   const data = getWorkingStoreData();
-  const themeCol = getActiveThemeColor(data);
+  const edgeColor = getActiveThemeColor(data);
   const topCol = sec && sec.barGradTop ? normalizeHexColor(sec.barGradTop, "") : "";
   const botCol = sec && sec.barGradBottom ? normalizeHexColor(sec.barGradBottom, "") : "";
   const customBg = sec && sec.barBgColor ? normalizeHexColor(sec.barBgColor, "") : "";
 
   const innerFillBg = (topCol && botCol)
     ? `linear-gradient(to bottom, ${topCol} 0%, ${botCol} 100%)`
-    : (customBg || DEFAULT_STRIP_BG_COLOR);
+    : (customBg || "transparent");
 
   stripEl.style.setProperty("background", innerFillBg, "important");
-  stripEl.style.setProperty("background-color", topCol || customBg || DEFAULT_STRIP_BG_COLOR, "important");
-
-  const stripTitleEl = stripEl.querySelector(".strip-title");
-  if (stripTitleEl && (!sec || !sec.titleStyle)) {
-    stripTitleEl.style.setProperty("color", DEFAULT_STRIP_TEXT_COLOR, "important");
-  }
+  stripEl.style.setProperty("background-color", topCol || customBg || "transparent", "important");
 
   if (sec && Number.isFinite(Number(sec.barHeight)) && Number(sec.barHeight) > 0) {
     const h = clampNum(sec.barHeight, 24, 80, 36);
@@ -606,7 +601,6 @@ function applyStripBarStyle(stripEl, sec) {
   stripEl.style.removeProperty("clip-path");
 
   const shapeMode = (sec && sec.barShape) || "default";
-  const edgeColor = themeCol;
 
   if (shapeMode === "square") {
     const sz = clampNum(
@@ -617,7 +611,6 @@ function applyStripBarStyle(stripEl, sec) {
     );
     const bracketArmW = Math.max(8, Math.min(26, Math.round(sz * 0.7)));
     const strokeW = Math.max(2, Math.min(4, Math.round(sz / 8)));
-    const bracketCol = edgeColor;
 
     stripEl.style.setProperty("border-radius", "0px", "important");
     stripEl.style.setProperty("border", "none", "important");
@@ -636,11 +629,11 @@ function applyStripBarStyle(stripEl, sec) {
 
     const leftBracket = document.createElement("span");
     leftBracket.className = "owner-square-side-mark";
-    leftBracket.style.cssText = `position:absolute;left:0px;top:0;bottom:0;width:${bracketArmW}px;background:transparent !important;background-color:transparent !important;background-image:none !important;box-shadow:none !important;border-left:${strokeW}px solid ${bracketCol};border-top:${strokeW}px solid ${bracketCol};border-bottom:${strokeW}px solid ${bracketCol};pointer-events:none;z-index:5;`;
+    leftBracket.style.cssText = `position:absolute;left:0px;top:0;bottom:0;width:${bracketArmW}px;background:transparent !important;background-color:transparent !important;background-image:none !important;box-shadow:none !important;border-left:${strokeW}px solid ${edgeColor};border-top:${strokeW}px solid ${edgeColor};border-bottom:${strokeW}px solid ${edgeColor};pointer-events:none;z-index:5;`;
 
     const rightBracket = document.createElement("span");
     rightBracket.className = "owner-square-side-mark";
-    rightBracket.style.cssText = `position:absolute;right:0px;top:0;bottom:0;width:${bracketArmW}px;background:transparent !important;background-color:transparent !important;background-image:none !important;box-shadow:none !important;border-right:${strokeW}px solid ${bracketCol};border-top:${strokeW}px solid ${bracketCol};border-bottom:${strokeW}px solid ${bracketCol};pointer-events:none;z-index:5;`;
+    rightBracket.style.cssText = `position:absolute;right:0px;top:0;bottom:0;width:${bracketArmW}px;background:transparent !important;background-color:transparent !important;background-image:none !important;box-shadow:none !important;border-right:${strokeW}px solid ${edgeColor};border-top:${strokeW}px solid ${edgeColor};border-bottom:${strokeW}px solid ${edgeColor};pointer-events:none;z-index:5;`;
 
     stripEl.appendChild(leftBracket);
     stripEl.appendChild(rightBracket);
@@ -1262,8 +1255,8 @@ function buildInitialData() {
     return {
       title,
       items,
-      titleStyle: { color: DEFAULT_STRIP_TEXT_COLOR, fontSize: 16, fontWeight: 700 },
-      barBgColor: DEFAULT_STRIP_BG_COLOR,
+      titleStyle: null,
+      barBgColor: "",
       barGradTop: "",
       barGradBottom: "",
       barShape: "default",
@@ -1805,7 +1798,7 @@ function renderSections() {
       applyTextStyleToElement(stripTitleEl, sec.titleStyle, {
         fontSize: 16,
         fontWeight: 700,
-        color: DEFAULT_STRIP_TEXT_COLOR
+        color: "#111827"
       });
       applyStripBarStyle(stripEl, sec);
       sectionEl.appendChild(stripEl);
