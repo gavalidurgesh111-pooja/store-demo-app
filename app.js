@@ -718,8 +718,8 @@ function applyBoxSizeStyles() {
             nameEl.style.setProperty("box-shadow", "none", "important");
           }
         }
-       const userProfileBox = secEl.querySelector(".mini-box.user-photo-only-box");
-       if (userProfileBox) {
+        const userProfileBox = secEl.querySelector(".mini-box.user-photo-only-box");
+        if (userProfileBox) {
         const w = sizes.miniBox.width;
         const h = sizes.miniBox.height;
         const stickyBg = sizes.miniBox.textBgTransparent
