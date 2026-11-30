@@ -7,10 +7,6 @@ const MAX_COVER_SLOTS = 10;
 const MAX_TOP_ROW_BOXES = 30;
 const USER_VISIBLE_ITEMS_BEFORE_PROFILE = 3;
 
-const SOFT_POPUP_BTN_BG = "#FFEDE5";
-const SOFT_POPUP_BTN_TEXT = "#9A3412";
-const SOFT_POPUP_BTN_BORDER = "#FDBA74";
-
 const DEFAULT_BOX_SIZES = {
   miniBox: {
     width: 92,
@@ -126,9 +122,6 @@ function applyNoTapHighlightRule() {
       -webkit-user-select: none !important;
       user-select: none !important;
     }
-    html, body {
-      touch-action: pan-x pan-y !important;
-    }
     input, textarea, select, [contenteditable="true"] {
       -webkit-user-select: text !important;
       user-select: text !important;
@@ -144,24 +137,6 @@ function applyNoTapHighlightRule() {
     }
   `;
   (document.head || document.documentElement).appendChild(styleEl);
-
-  if (!window.__storePinchZoomBlocked) {
-    window.__storePinchZoomBlocked = true;
-    document.addEventListener("touchmove", (e) => {
-      if (e.touches && e.touches.length > 1) {
-        if (e.target && e.target.closest("#screenPhotoEditor, #userStylishPhotoEditorModal")) return;
-        e.preventDefault();
-      }
-    }, { passive: false });
-
-    document.addEventListener("gesturestart", (e) => {
-      e.preventDefault();
-    }, { passive: false });
-
-    document.addEventListener("gesturechange", (e) => {
-      e.preventDefault();
-    }, { passive: false });
-  }
 }
 
 applyNoTapHighlightRule();
@@ -189,82 +164,48 @@ function arrangePhotoManagerButtonsAndLabels() {
   });
 
   const fileInput = modal.querySelector("input[type='file']");
-  const allUploadMatches = Array.from(modal.querySelectorAll("button, label")).filter((el) =>
-    /upload|change/i.test(el.textContent || "") || (fileInput && el.contains(fileInput))
-  );
-
-  const primaryChangeBtn = (fileInput && fileInput.closest("label, button")) || allUploadMatches[0] || null;
-
-  allUploadMatches.forEach((el) => {
-    if (el !== primaryChangeBtn && !primaryChangeBtn?.contains(el) && !el.contains(primaryChangeBtn)) {
-      el.remove();
-    }
-  });
-
-  let deleteBtn = Array.from(modal.querySelectorAll("button")).find(
-    (btn) =>
-      btn !== primaryChangeBtn &&
-      (/delete/i.test(btn.textContent || "") ||
-        (btn.getAttribute("onclick") || "").includes("deleteTempPhoto"))
-  );
-
-  if (!deleteBtn && primaryChangeBtn && primaryChangeBtn.parentElement) {
-    deleteBtn = document.createElement("button");
-    deleteBtn.type = "button";
-    deleteBtn.onclick = () => deleteTempPhoto();
-  }
-
-  let actionRow = document.getElementById("photoManagerActionRow");
-  if (!actionRow && primaryChangeBtn && primaryChangeBtn.parentElement) {
-    actionRow = document.createElement("div");
-    actionRow.id = "photoManagerActionRow";
-    actionRow.style.cssText =
-      "display:flex;gap:8px;width:100%;margin:8px 0;align-items:center;box-sizing:border-box;";
-    primaryChangeBtn.parentElement.insertBefore(actionRow, primaryChangeBtn);
-  }
-
-  const sharedBtnCss =
-    `flex:1;width:50%;height:38px;min-height:38px;max-height:38px;padding:0 10px;border-radius:10px;border:1px solid ${SOFT_POPUP_BTN_BORDER};background:${SOFT_POPUP_BTN_BG};background-color:${SOFT_POPUP_BTN_BG};color:${SOFT_POPUP_BTN_TEXT};font-size:0.84rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;box-sizing:border-box;margin:0;`;
-
-  if (primaryChangeBtn) {
-    primaryChangeBtn.style.cssText = sharedBtnCss;
-    const textNode = Array.from(primaryChangeBtn.childNodes).find(
-      (n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim().length > 0
+  const uploadControl =
+    (fileInput && fileInput.closest("label, button")) ||
+    Array.from(modal.querySelectorAll("button, label")).find((el) =>
+      /upload/i.test(el.textContent || "")
     );
-    if (textNode) {
-      textNode.textContent = "Change Photo";
-    } else {
-      const spanChild = primaryChangeBtn.querySelector("span");
-      if (spanChild) {
-        spanChild.textContent = "Change Photo";
-      } else if (!fileInput || primaryChangeBtn === fileInput) {
-        primaryChangeBtn.textContent = "Change Photo";
+
+  const deleteControl =
+    Array.from(modal.querySelectorAll("button")).find(
+      (btn) =>
+        /delete/i.test(btn.textContent || "") ||
+        (btn.getAttribute("onclick") || "").includes("deleteTempPhoto")
+    ) ||
+    Array.from(modal.querySelectorAll("button, div, span")).find((el) => {
+      if (el === uploadControl || el.contains(uploadControl) || uploadControl?.contains(el)) return false;
+      const txt = (el.textContent || "").trim();
+      return txt === "" && el.offsetWidth > 40 && el.offsetHeight > 24 && !el.querySelector("img, input");
+    });
+
+  if (uploadControl && deleteControl) {
+    let rowWrap = document.getElementById("photoManagerUploadDeleteRow");
+    if (!rowWrap) {
+      rowWrap = document.createElement("div");
+      rowWrap.id = "photoManagerUploadDeleteRow";
+      const parent = uploadControl.parentElement;
+      if (parent) {
+        parent.insertBefore(rowWrap, uploadControl);
       }
     }
-    if (actionRow) actionRow.appendChild(primaryChangeBtn);
-  }
 
-  if (deleteBtn) {
-    deleteBtn.textContent = "Delete Photo";
-    deleteBtn.style.cssText = sharedBtnCss;
-    if (actionRow) actionRow.appendChild(deleteBtn);
-  }
+    rowWrap.style.cssText =
+      "display:flex;flex-direction:row;align-items:center;justify-content:center;gap:10px;width:100%;margin:8px 0;";
 
-  modal.querySelectorAll("button").forEach((btn) => {
-    if (btn === primaryChangeBtn || (primaryChangeBtn && primaryChangeBtn.contains(btn)) || btn === deleteBtn) return;
-    const txt = (btn.textContent || "").trim().toLowerCase();
-    if (txt === "cancel" || txt === "x") {
-      btn.style.background = "#fff5f5";
-      btn.style.backgroundColor = "#fff5f5";
-      btn.style.color = "#b91c1c";
-      btn.style.border = "1px solid #fecaca";
-    } else {
-      btn.style.background = SOFT_POPUP_BTN_BG;
-      btn.style.backgroundColor = SOFT_POPUP_BTN_BG;
-      btn.style.color = SOFT_POPUP_BTN_TEXT;
-      btn.style.border = `1px solid ${SOFT_POPUP_BTN_BORDER}`;
-    }
-  });
+    if (uploadControl.parentElement !== rowWrap) rowWrap.appendChild(uploadControl);
+    if (deleteControl.parentElement !== rowWrap) rowWrap.appendChild(deleteControl);
+
+    uploadControl.style.cssText =
+      "flex:1;min-height:42px;padding:12px 10px 6px 10px;border-radius:10px;border:1px solid #fdba74;background:#ffedd5;color:#9a3412;font-size:0.84rem;font-weight:700;display:inline-flex;align-items:flex-end;justify-content:center;text-align:center;cursor:pointer;box-sizing:border-box;margin:0;";
+
+    deleteControl.textContent = "Delete Photo";
+    deleteControl.style.cssText =
+      "flex:1;min-height:42px;padding:12px 10px 6px 10px;border-radius:10px;border:1px solid #fecaca;background:#fff5f5;color:#b91c1c;font-size:0.84rem;font-weight:700;display:inline-flex;align-items:flex-end;justify-content:center;text-align:center;cursor:pointer;box-sizing:border-box;margin:0;";
+  }
 }
 
 function getEffectiveBoxSizesForSection(data, sIdx) {
@@ -711,14 +652,8 @@ function applyBoxSizeStyles() {
       const fiveRow = secEl.querySelector(".five-boxes-row");
       if (fiveRow) {
         fiveRow.style.setProperty("overflow-x", "auto", "important");
-        fiveRow.style.setProperty("overflow-y", "hidden", "important");
         fiveRow.style.setProperty("flex-wrap", "nowrap", "important");
         fiveRow.style.setProperty("position", "relative", "important");
-        if (!OWNER_EDIT_MODE) {
-          fiveRow.style.setProperty("padding-right", `${sizes.miniBox.width + 8}px`, "important");
-        } else {
-          fiveRow.style.removeProperty("padding-right");
-        }
       }
 
       secEl.querySelectorAll(".mini-box:not(.user-photo-only-box)").forEach((box, idx) => {
@@ -803,17 +738,9 @@ function applyBoxSizeStyles() {
         userProfileBox.style.setProperty("max-width", `${w}px`, "important");
         userProfileBox.style.setProperty("height", `${h}px`, "important");
         userProfileBox.style.setProperty("min-height", `${h}px`, "important");
-        if (!OWNER_EDIT_MODE) {
-          userProfileBox.style.setProperty("margin-left", "auto", "important");
-          userProfileBox.style.setProperty("position", "sticky", "important");
-          userProfileBox.style.setProperty("right", "0px", "important");
-          userProfileBox.style.setProperty("z-index", "25", "important");
-        } else {
-          userProfileBox.style.removeProperty("margin-left");
-          userProfileBox.style.setProperty("position", "relative", "important");
-          userProfileBox.style.removeProperty("right");
-          userProfileBox.style.setProperty("z-index", "1", "important");
-        }
+        userProfileBox.style.setProperty("position", "sticky", "important");
+        userProfileBox.style.setProperty("right", "0px", "important");
+        userProfileBox.style.setProperty("z-index", "5", "important");
         userProfileBox.style.setProperty("background", stickyBg, "important");
         userProfileBox.style.setProperty("background-color", stickyBg, "important");
         userProfileBox.style.setProperty("overflow", "hidden", "important");
@@ -1749,14 +1676,24 @@ function renderSections() {
         ? `<img src="${savedPhoto}" alt="User Photo" style="width:100%;height:100%;object-fit:cover;display:block;" />`
         : `<div class="user-placeholder-label">Profile</div>`;
 
-      const miniItemsToShow = OWNER_EDIT_MODE
-        ? sec.items.slice(0, topRowLimit)
-        : sec.items.slice(0, Math.min(3, topRowLimit));
+      if (OWNER_EDIT_MODE) {
+        sec.items.slice(0, topRowLimit).forEach((item) => {
+          fiveRow.appendChild(buildMiniCard(item));
+        });
+        fiveRow.appendChild(fifthBox);
+      } else {
+        const allUserItems = sec.items.slice(0, topRowLimit);
+        const initialThree = allUserItems.slice(0, USER_VISIBLE_ITEMS_BEFORE_PROFILE);
+        const hiddenBehindProfile = allUserItems.slice(USER_VISIBLE_ITEMS_BEFORE_PROFILE);
 
-      miniItemsToShow.forEach((item) => {
-        fiveRow.appendChild(buildMiniCard(item));
-      });
-      fiveRow.appendChild(fifthBox);
+        initialThree.forEach((item) => {
+          fiveRow.appendChild(buildMiniCard(item));
+        });
+        fiveRow.appendChild(fifthBox);
+        hiddenBehindProfile.forEach((item) => {
+          fiveRow.appendChild(buildMiniCard(item));
+        });
+      }
 
       sectionEl.appendChild(fiveRow);
     } else {
@@ -2588,14 +2525,14 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
     cancelBtn.type = "button";
     cancelBtn.textContent = "Cancel";
     cancelBtn.style.cssText =
-      "flex:1;height:40px;border-radius:11px;border:1px solid #fecaca;background:#fff5f5;color:#b91c1c;font-size:0.86rem;font-weight:700;cursor:pointer;";
+      "flex:1;height:40px;border-radius:11px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:0.86rem;font-weight:700;cursor:pointer;";
     cancelBtn.onclick = () => cleanup(null);
 
     const saveBtn = document.createElement("button");
     saveBtn.type = "button";
     saveBtn.textContent = "Save";
     saveBtn.style.cssText =
-      `flex:1.35;height:40px;border-radius:11px;border:1px solid ${SOFT_POPUP_BTN_BORDER};background:${SOFT_POPUP_BTN_BG};color:${SOFT_POPUP_BTN_TEXT};font-size:0.88rem;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(255,99,28,0.16);`;
+      "flex:1.35;height:40px;border-radius:11px;border:1px solid #fdba74;background:#ffedd5;color:#9a3412;font-size:0.88rem;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(255,99,28,0.16);";
     saveBtn.onclick = () => {
       if (!loadedImg) return cleanup(null);
       try {
@@ -2857,7 +2794,7 @@ if (currentPage === "store") {
     overlay = document.createElement("div");
     overlay.id = POPUP_ID;
     overlay.style.cssText =
-      "display:none;position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,0.65);align-items:center;justify-content:center;padding:16px;";
+      "display:none;position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;padding:16px;";
 
     overlay.innerHTML = `
       <div style="width:100%;max-width:340px;background:#ffffff;border-radius:14px;padding:16px;box-shadow:0 12px 30px rgba(0,0,0,0.35);display:flex;flex-direction:column;gap:12px;">
