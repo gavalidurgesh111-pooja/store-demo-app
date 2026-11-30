@@ -1,4 +1,4 @@
-const STORAGE_KEY = "storeOwnerModularV3";
+Const STORAGE_KEY = "storeOwnerModularV3";
 const OWNER_PIN = "1234";
 
 const MAX_OWNER_BOXES = 50;
@@ -1697,7 +1697,7 @@ function renderSections() {
       fifthBox.className = "mini-box user-photo-only-box" + (savedPhoto ? " has-photo" : "");
       fifthBox.onclick = () => {
         if (OWNER_EDIT_MODE) return;
-        openRegistrationPopup();
+        window.location.href = "profile.html";
       };
       fifthBox.innerHTML = savedPhoto
         ? `<img src="${savedPhoto}" alt="User Photo" style="width:100%;height:100%;object-fit:cover;display:block;" />`
