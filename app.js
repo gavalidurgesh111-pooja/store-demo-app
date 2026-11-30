@@ -2254,12 +2254,14 @@ function updateMainAvatarCircleUI() {
 }
 
 function openRegistrationPopup() {
-  if (document.body.getAttribute("data-page") !== "store") {
-    window.location.href = "index.html?openProfile=1";
+  const modal = document.getElementById("userProfileModal");
+  if (!modal) {
+    if (document.body.getAttribute("data-page") !== "profile") {
+      window.location.href = "profile.html";
+    }
     return;
   }
-  const modal = document.getElementById("userProfileModal");
-  if (!modal) return;
+
   const up = storeData.userProfile || {};
   draftPhoto = up.photo || "";
   updateMainAvatarCircleUI();
@@ -2291,6 +2293,9 @@ function cancelRegistrationPopup() {
   clearInterval(otpCountdownInterval);
   const modal = document.getElementById("userProfileModal");
   if (modal) modal.classList.remove("active");
+  if (document.body.getAttribute("data-page") === "profile") {
+    window.location.href = "index.html";
+  }
 }
 
 function handleAvatarCircleClick() {
@@ -2664,6 +2669,7 @@ async function handleUserPhotoUpload(event) {
       buildCartoonAvatarsGrid();
       updateMainAvatarCircleUI();
       applyBoxSizeStyles();
+      closePhotoManagerModal();
     }
   }
   event.target.value = "";
@@ -2766,6 +2772,9 @@ function saveUserProfile() {
   const profileModal = document.getElementById("userProfileModal");
   if (profileModal) profileModal.classList.remove("active");
   renderSections();
+  if (document.body.getAttribute("data-page") === "profile") {
+    window.location.href = "index.html";
+  }
 }
 
 window.addEventListener("storage", () => {
@@ -2798,7 +2807,7 @@ if (currentPage === "store") {
     openRegistrationPopup();
   }
 } else if (currentPage === "profile") {
-  window.location.replace("index.html?openProfile=1");
+  openRegistrationPopup();
 } else if (currentPage === "owner") {
   applyBoxSizeStyles();
   let alreadyVerified = false;
@@ -2837,7 +2846,7 @@ if (currentPage === "store") {
     overlay = document.createElement("div");
     overlay.id = POPUP_ID;
     overlay.style.cssText =
-      "display:none;position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;padding:16px;";
+      "display:none;position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,0.65);align-items:center;justify-content:center;padding:16px;";
 
     overlay.innerHTML = `
       <div style="width:100%;max-width:340px;background:#ffffff;border-radius:14px;padding:16px;box-shadow:0 12px 30px rgba(0,0,0,0.35);display:flex;flex-direction:column;gap:12px;">
