@@ -2498,6 +2498,16 @@ function updateMainAvatarCircleUI() {
   }
 }
 
+function syncSendOtpButtonState() {
+  const sendBtn = document.getElementById("sendOtpBtn");
+  if (!sendBtn) return;
+  const hasAgainSendOption = Boolean(document.getElementById("againSendOtpBtn"));
+  const shouldDisable = hasAgainSendOption || isOtpTimerRunning;
+  sendBtn.disabled = shouldDisable;
+  sendBtn.style.opacity = shouldDisable ? "0.6" : "1";
+  sendBtn.style.cursor = shouldDisable ? "not-allowed" : "pointer";
+}
+
 function setSendOtpButtonGlowState(isActiveGreen) {
   const sendBtn = document.getElementById("sendOtpBtn");
   if (!sendBtn) return;
@@ -2519,6 +2529,7 @@ function setSendOtpButtonGlowState(isActiveGreen) {
     sendBtn.style.removeProperty("box-shadow");
     sendBtn.style.removeProperty("filter");
   }
+  syncSendOtpButtonState();
 }
 
 function syncSendOtpButtonGlowOnNumber() {
@@ -2531,6 +2542,10 @@ function syncSendOtpButtonGlowOnNumber() {
 function setVerifyOtpButtonOnState(isOn) {
   const btn = document.getElementById("verifyOtpBtn");
   if (!btn) return;
+  btn.disabled = !isOn;
+  btn.style.cursor = isOn ? "pointer" : "not-allowed";
+  btn.style.opacity = isOn ? "1" : "0.65";
+
   if (isOn) {
     btn.classList.add("otp-verify-on");
     btn.style.setProperty("background", "#16A34A", "important");
@@ -2541,6 +2556,9 @@ function setVerifyOtpButtonOnState(isOn) {
     btn.style.setProperty("filter", "none", "important");
   } else {
     resetVerifyOtpButtonStyle();
+    btn.disabled = true;
+    btn.style.cursor = "not-allowed";
+    btn.style.opacity = "0.65";
   }
 }
 
@@ -2558,6 +2576,7 @@ function setAgainSendOtpVisibility(isVisible) {
   if (isVisible) {
     resetAgainSendOtpButtonStyle();
   }
+  syncSendOtpButtonState();
 }
 
 function flashOtpButtonGreenOn(btn) {
@@ -2609,7 +2628,7 @@ function setOtpStripVisibility(isVisible) {
   if (isVisible) {
     strip.classList.add("active");
     strip.style.display = "flex";
-    resetVerifyOtpButtonStyle();
+    syncVerifyOtpButtonOnInput();
     setAgainSendOtpVisibility(false);
   } else {
     strip.classList.remove("active");
@@ -2652,6 +2671,7 @@ function openRegistrationPopup() {
     sendBtn.style.display = "inline-block";
     badge.textContent = "";
   }
+  syncSendOtpButtonState();
 
   modal.classList.add("active");
   syncUserPopupBackdropScrollLock();
@@ -3080,6 +3100,7 @@ function resetOtpOnPhoneChange() {
 function startOtpTimer(seconds = 30) {
   clearInterval(otpCountdownInterval);
   isOtpTimerRunning = true;
+  syncSendOtpButtonState();
   let left = seconds;
   const timerEl = document.getElementById("otpTimerText");
   timerEl.textContent = `${left}s`;
@@ -3100,6 +3121,7 @@ function startOtpTimer(seconds = 30) {
 }
 
 function sendOtpForNumber() {
+  if (document.getElementById("againSendOtpBtn")) return;
   if (isOtpTimerRunning) return;
   const digits = document.getElementById("userPhone").value.replace(/\D/g, "");
   if (digits.length < 10) {
@@ -3141,23 +3163,19 @@ function againSendOtpForNumber() {
 }
 
 function verifyUserOtp() {
-  if (isOtpTimerRunning) return;
   const code = document.getElementById("userOtpInput").value.trim();
+  if (code.length < 4) return;
   const verifyBtn = document.getElementById("verifyOtpBtn");
 
-  if (code.length >= 4) {
-    flashOtpButtonGreenOn(verifyBtn);
-    clearInterval(otpCountdownInterval);
-    isOtpTimerRunning = false;
-    setTimeout(() => {
-      storeData.userProfile.otpVerified = true;
-      setOtpStripVisibility(false);
-      document.getElementById("sendOtpBtn").style.display = "none";
-      document.getElementById("phoneVerifiedBadge").textContent = "Number Verified";
-    }, 180);
-  } else {
-    document.getElementById("otpStatusMsg").textContent = "Please enter OTP";
-  }
+  flashOtpButtonGreenOn(verifyBtn);
+  clearInterval(otpCountdownInterval);
+  isOtpTimerRunning = false;
+  setTimeout(() => {
+    storeData.userProfile.otpVerified = true;
+    setOtpStripVisibility(false);
+    document.getElementById("sendOtpBtn").style.display = "none";
+    document.getElementById("phoneVerifiedBadge").textContent = "Number Verified";
+  }, 180);
 }
 
 function socialRegister(provider) {
