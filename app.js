@@ -114,6 +114,7 @@ const CARTOON_AVATARS = [
 const DEFAULT_SECTION_TITLES = Array.from({ length: 15 }, () => "Name");
 
 let againSendOtpCount = 0;
+let isOtpTimerRunning = false;
 
 function showDemoAlertPopup(messageText) {
   const popupId = "demoCleanNoticePopupOverlay";
@@ -166,7 +167,7 @@ function applyFreshPopupSurfaceTheme() {
       background-image: none !important;
       color: #111827 !important;
     }
-    #userProfileModal .btn-primary:not(#otpStripPopup .btn-primary),
+    #userProfileModal .btn-primary:not(#otpStripPopup .btn-primary):not(#sendOtpBtn),
     #permissionModal .btn-primary,
     #photoManagerModal .btn-primary,
     #userStylishPhotoEditorModal button[title="Save"],
@@ -178,6 +179,7 @@ function applyFreshPopupSurfaceTheme() {
       color: ${DEFAULT_STRIP_TEXT_COLOR} !important;
       border: 1px solid #FDBA74 !important;
     }
+    #sendOtpBtn,
     #otpStripPopup .btn-primary {
       background: #DCFCE7 !important;
       background-color: #DCFCE7 !important;
@@ -251,7 +253,7 @@ function applyProfilePopupSaveButtonsTheme() {
   const st = document.createElement("style");
   st.id = styleId;
   st.textContent = `
-    #userProfileModal .btn-primary:not(#otpStripPopup .btn-primary),
+    #userProfileModal .btn-primary:not(#otpStripPopup .btn-primary):not(#sendOtpBtn),
     #permissionModal .btn-primary,
     #photoManagerModal .btn-primary,
     #userStylishPhotoEditorModal button[title="Save"] {
@@ -260,7 +262,7 @@ function applyProfilePopupSaveButtonsTheme() {
       color: ${DEFAULT_STRIP_TEXT_COLOR} !important;
       border: 1px solid #FDBA74 !important;
     }
-    #userProfileModal .btn-primary:not(#otpStripPopup .btn-primary):active,
+    #userProfileModal .btn-primary:not(#otpStripPopup .btn-primary):not(#sendOtpBtn):active,
     #permissionModal .btn-primary:active,
     #photoManagerModal .btn-primary:active,
     #userStylishPhotoEditorModal button[title="Save"]:active {
@@ -2510,10 +2512,10 @@ function setSendOtpButtonGlowState(isActiveGreen) {
     sendBtn.style.setProperty("filter", "none", "important");
   } else {
     sendBtn.classList.remove("otp-ready-on");
-    sendBtn.style.setProperty("background", DEFAULT_STRIP_BG_COLOR, "important");
-    sendBtn.style.setProperty("background-color", DEFAULT_STRIP_BG_COLOR, "important");
-    sendBtn.style.setProperty("color", DEFAULT_STRIP_TEXT_COLOR, "important");
-    sendBtn.style.setProperty("border", "1px solid #FDBA74", "important");
+    sendBtn.style.setProperty("background", "#DCFCE7", "important");
+    sendBtn.style.setProperty("background-color", "#DCFCE7", "important");
+    sendBtn.style.setProperty("color", "#166534", "important");
+    sendBtn.style.setProperty("border", "1px solid #86EFAC", "important");
     sendBtn.style.removeProperty("box-shadow");
     sendBtn.style.removeProperty("filter");
   }
@@ -2524,6 +2526,29 @@ function syncSendOtpButtonGlowOnNumber() {
   if (!phoneEl) return;
   const digits = phoneEl.value.replace(/\D/g, "");
   setSendOtpButtonGlowState(digits.length >= 10);
+}
+
+function setVerifyOtpButtonOnState(isOn) {
+  const btn = document.getElementById("verifyOtpBtn");
+  if (!btn) return;
+  if (isOn) {
+    btn.classList.add("otp-verify-on");
+    btn.style.setProperty("background", "#16A34A", "important");
+    btn.style.setProperty("background-color", "#16A34A", "important");
+    btn.style.setProperty("color", "#FFFFFF", "important");
+    btn.style.setProperty("border", "1px solid #15803D", "important");
+    btn.style.setProperty("box-shadow", "none", "important");
+    btn.style.setProperty("filter", "none", "important");
+  } else {
+    resetVerifyOtpButtonStyle();
+  }
+}
+
+function syncVerifyOtpButtonOnInput() {
+  const otpEl = document.getElementById("userOtpInput");
+  if (!otpEl) return;
+  const code = otpEl.value.trim();
+  setVerifyOtpButtonOnState(code.length >= 4);
 }
 
 function setAgainSendOtpVisibility(isVisible) {
@@ -2549,6 +2574,7 @@ function flashOtpButtonGreenOn(btn) {
 function resetVerifyOtpButtonStyle() {
   const btn = document.getElementById("verifyOtpBtn");
   if (!btn) return;
+  btn.classList.remove("otp-verify-on");
   btn.style.setProperty("background", "#DCFCE7", "important");
   btn.style.setProperty("background-color", "#DCFCE7", "important");
   btn.style.setProperty("color", "#166534", "important");
@@ -2599,6 +2625,7 @@ function openRegistrationPopup() {
   draftPhoto = up.photo || "";
   updateMainAvatarCircleUI();
   againSendOtpCount = 0;
+  isOtpTimerRunning = false;
 
   document.getElementById("userFirstName").value = up.firstName || "";
   document.getElementById("userSurname").value = up.surname || "";
@@ -2606,7 +2633,12 @@ function openRegistrationPopup() {
   document.getElementById("userGender").value = up.gender || "";
   document.getElementById("userPhone").value = up.phone || "";
   syncSendOtpButtonGlowOnNumber();
-  document.getElementById("userOtpInput").value = "";
+
+  const otpInput = document.getElementById("userOtpInput");
+  otpInput.value = "";
+  otpInput.oninput = syncVerifyOtpButtonOnInput;
+  syncVerifyOtpButtonOnInput();
+
   document.getElementById("otpStatusMsg").textContent = "";
   setOtpStripVisibility(false);
   clearInterval(otpCountdownInterval);
@@ -2627,6 +2659,7 @@ function openRegistrationPopup() {
 
 function cancelRegistrationPopup() {
   clearInterval(otpCountdownInterval);
+  isOtpTimerRunning = false;
   const modal = document.getElementById("userProfileModal");
   if (modal) modal.classList.remove("active");
   syncUserPopupBackdropScrollLock();
@@ -3036,6 +3069,7 @@ function applyPhotoSelection() {
 }
 
 function resetOtpOnPhoneChange() {
+  if (isOtpTimerRunning) return;
   againSendOtpCount = 0;
   storeData.userProfile.otpVerified = false;
   document.getElementById("sendOtpBtn").style.display = "inline-block";
@@ -3045,6 +3079,7 @@ function resetOtpOnPhoneChange() {
 
 function startOtpTimer(seconds = 30) {
   clearInterval(otpCountdownInterval);
+  isOtpTimerRunning = true;
   let left = seconds;
   const timerEl = document.getElementById("otpTimerText");
   timerEl.textContent = `${left}s`;
@@ -3054,6 +3089,7 @@ function startOtpTimer(seconds = 30) {
     left -= 1;
     if (left <= 0) {
       clearInterval(otpCountdownInterval);
+      isOtpTimerRunning = false;
       timerEl.textContent = "0s";
       document.getElementById("otpStatusMsg").textContent = "Time expired.";
       setAgainSendOtpVisibility(true);
@@ -3064,6 +3100,7 @@ function startOtpTimer(seconds = 30) {
 }
 
 function sendOtpForNumber() {
+  if (isOtpTimerRunning) return;
   const digits = document.getElementById("userPhone").value.replace(/\D/g, "");
   if (digits.length < 10) {
     showDemoAlertPopup("Please enter a valid mobile number first");
@@ -3074,12 +3111,14 @@ function sendOtpForNumber() {
 
   againSendOtpCount = 0;
   document.getElementById("userOtpInput").value = "";
+  syncVerifyOtpButtonOnInput();
   document.getElementById("otpStatusMsg").textContent = "OTP sent (Demo OTP: 1234)";
   setOtpStripVisibility(true);
   startOtpTimer(30);
 }
 
 function againSendOtpForNumber() {
+  if (isOtpTimerRunning) return;
   const digits = document.getElementById("userPhone").value.replace(/\D/g, "");
   if (digits.length < 10) {
     showDemoAlertPopup("Please enter a valid mobile number first");
@@ -3095,18 +3134,21 @@ function againSendOtpForNumber() {
     }
     setAgainSendOtpVisibility(false);
     document.getElementById("userOtpInput").value = "";
+    syncVerifyOtpButtonOnInput();
     document.getElementById("otpStatusMsg").textContent = "OTP sent (Demo OTP: 1234)";
     startOtpTimer(30);
   }, 180);
 }
 
 function verifyUserOtp() {
+  if (isOtpTimerRunning) return;
   const code = document.getElementById("userOtpInput").value.trim();
   const verifyBtn = document.getElementById("verifyOtpBtn");
 
   if (code.length >= 4) {
     flashOtpButtonGreenOn(verifyBtn);
     clearInterval(otpCountdownInterval);
+    isOtpTimerRunning = false;
     setTimeout(() => {
       storeData.userProfile.otpVerified = true;
       setOtpStripVisibility(false);
