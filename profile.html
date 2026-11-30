@@ -60,16 +60,19 @@
         </div>
         <div id="phoneVerifiedBadge" class="verified-badge"></div>
 
-        <div class="otp-strip-popup" id="otpStripPopup" style="display:none;flex-direction:column;gap:8px;padding:10px;border:1px solid #FDBA74;border-radius:10px;background:#FFFFFF;margin-top:8px;">
-          <div class="otp-strip-header" style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;font-weight:700;color:#9A3412;">
-            <span>Enter OTP</span>
+        <div class="otp-strip-popup" id="otpStripPopup" style="display:none;flex-direction:column;gap:8px;padding:10px;border:1px solid #7DD3FC;border-radius:10px;background:#F0F9FF;margin-top:8px;">
+          <div class="otp-strip-header" style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;font-weight:700;color:#0369A1;">
+            <span>OTP Verification</span>
             <span id="otpTimerText">30s</span>
           </div>
           <div class="otp-strip-row" style="display:flex;gap:8px;align-items:center;">
             <input type="text" id="userOtpInput" maxlength="6" placeholder="Enter OTP" style="flex:1;" />
-            <button type="button" class="btn-primary btn-compact" onclick="verifyUserOtp()">Verify</button>
+            <button type="button" id="verifyOtpBtn" class="btn-primary btn-compact" onclick="verifyUserOtp()">Verify</button>
           </div>
-          <div id="otpStatusMsg" class="otp-status-text" style="font-size:0.78rem;font-weight:600;color:#334155;"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div id="otpStatusMsg" class="otp-status-text" style="font-size:0.78rem;font-weight:600;color:#0369A1;"></div>
+            <button type="button" id="againSendOtpBtn" class="btn-compact" onclick="againSendOtpForNumber()">Again Send OTP</button>
+          </div>
         </div>
       </div>
 
