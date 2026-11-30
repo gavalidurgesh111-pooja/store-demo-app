@@ -2946,3 +2946,70 @@ if (currentPage === "store") {
     true
   );
 })();
+
+(function lockPageZoomForUserOwnerAndEdit() {
+  const pageName = document.body ? document.body.getAttribute("data-page") : "";
+  const isTargetPage = pageName === "store" || pageName === "profile" || pageName === "owner" || Boolean(window.OWNER_EDIT_MODE);
+  if (!isTargetPage) return;
+
+  let vp = document.querySelector('meta[name="viewport"]');
+  if (!vp) {
+    vp = document.createElement("meta");
+    vp.name = "viewport";
+    document.head.appendChild(vp);
+  }
+  vp.setAttribute("content", "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no");
+
+  const zoomStyleId = "storePageZoomLockStyle";
+  if (!document.getElementById(zoomStyleId)) {
+    const st = document.createElement("style");
+    st.id = zoomStyleId;
+    st.textContent = `
+      html, body {
+        touch-action: pan-x pan-y !important;
+        -ms-touch-action: pan-x pan-y !important;
+      }
+      #userStylishPhotoEditorModal,
+      #userStylishPhotoEditorModal * {
+        touch-action: none !important;
+      }
+    `;
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  let lastTouchEnd = 0;
+  document.addEventListener(
+    "touchend",
+    (e) => {
+      if (e.target && e.target.closest("#userStylishPhotoEditorModal")) return;
+      const now = Date.now();
+      if (now - lastTouchEnd <= 300) {
+        e.preventDefault();
+      }
+      lastTouchEnd = now;
+    },
+    { passive: false }
+  );
+
+  document.addEventListener(
+    "touchmove",
+    (e) => {
+      if (e.target && e.target.closest("#userStylishPhotoEditorModal")) return;
+      if (e.touches && e.touches.length > 1) {
+        e.preventDefault();
+      }
+    },
+    { passive: false }
+  );
+
+  ["gesturestart", "gesturechange", "gestureend", "dblclick"].forEach((evName) => {
+    document.addEventListener(
+      evName,
+      (e) => {
+        if (e.target && e.target.closest("#userStylishPhotoEditorModal")) return;
+        e.preventDefault();
+      },
+      { passive: false }
+    );
+  });
+})();
