@@ -160,9 +160,7 @@ function arrangePhotoManagerButtonsAndLabels() {
   const keepUploadBtn = uploadButtons[0] || null;
   if (keepUploadBtn) {
     keepUploadBtn.textContent = "Upload Photo";
-    keepUploadBtn.style.removeProperty("display");
     uploadButtons.slice(1).forEach((dupBtn) => {
-      dupBtn.style.setProperty("display", "none", "important");
       dupBtn.remove();
     });
   }
@@ -185,7 +183,7 @@ function arrangePhotoManagerButtonsAndLabels() {
     }
 
     rowWrap.style.cssText =
-      "display:flex;flex-direction:row;align-items:center;justify-content:center;gap:10px;width:100%;margin:8px 0;";
+      "display:flex;flex-direction:row;align-items:stretch;justify-content:space-between;gap:10px;width:100%;margin:8px 0;";
 
     if (keepUploadBtn.parentElement !== rowWrap) rowWrap.appendChild(keepUploadBtn);
     if (deleteControl.parentElement !== rowWrap) rowWrap.appendChild(deleteControl);
@@ -196,20 +194,6 @@ function arrangePhotoManagerButtonsAndLabels() {
     deleteControl.textContent = "Delete Photo";
     deleteControl.style.cssText =
       "flex:1;min-height:42px;padding:10px;border-radius:10px;border:1px solid #fecaca;background:#fff5f5;color:#b91c1c;font-size:0.84rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;box-sizing:border-box;margin:0;";
-  }
-
-  const avatarStrip = document.getElementById("cartoonAvatarsGrid");
-  if (avatarStrip) {
-    avatarStrip.style.setProperty("display", "flex", "important");
-    avatarStrip.style.setProperty("flex-direction", "row", "important");
-    avatarStrip.style.setProperty("flex-wrap", "nowrap", "important");
-    avatarStrip.style.setProperty("align-items", "center", "important");
-    avatarStrip.style.setProperty("gap", "8px", "important");
-    avatarStrip.style.setProperty("overflow-x", "auto", "important");
-    avatarStrip.style.setProperty("overflow-y", "hidden", "important");
-    avatarStrip.style.setProperty("width", "100%", "important");
-    avatarStrip.style.setProperty("max-width", "100%", "important");
-    avatarStrip.style.setProperty("-webkit-overflow-scrolling", "touch", "important");
   }
 }
 
@@ -2355,7 +2339,6 @@ function buildCartoonAvatarsGrid() {
     img.src = url;
     img.alt = "";
     img.className = "avatar-choice" + (tempManagerPhoto === url ? " selected" : "");
-    img.style.flex = "0 0 auto";
     img.style.transform = "none";
     img.onclick = () => {
       tempManagerPhoto = url;
