@@ -121,12 +121,12 @@ function showDemoAlertPopup(messageText) {
   const overlay = document.createElement("div");
   overlay.id = popupId;
   overlay.style.cssText =
-    "position:fixed;inset:0;z-index:99999;background:transparent;display:flex;align-items:center;justify-content:center;padding:16px;";
+    "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.52);display:flex;align-items:center;justify-content:center;padding:16px;";
 
   const box = document.createElement("div");
   box.className = "fresh-popup-surface";
   box.style.cssText =
-    "width:100%;max-width:320px;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;padding:18px 16px;box-shadow:0 16px 36px rgba(15,23,42,0.18);display:flex;flex-direction:column;gap:14px;text-align:center;";
+    "width:100%;max-width:320px;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;padding:18px 16px;box-shadow:0 16px 36px rgba(15,23,42,0.22);display:flex;flex-direction:column;gap:14px;text-align:center;";
 
   const msg = document.createElement("div");
   msg.textContent = String(messageText || "");
@@ -152,40 +152,17 @@ function applyFreshPopupSurfaceTheme() {
   const st = document.createElement("style");
   st.id = styleId;
   st.textContent = `
-    #userProfileModal,
-    #permissionModal,
-    #photoManagerModal,
-    #userStylishPhotoEditorModal,
-    #usersManagePinPopupOverlay,
-    #demoCleanNoticePopupOverlay {
-      background: #FFFFFF !important;
-      background-color: #FFFFFF !important;
-      background-image: none !important;
-      backdrop-filter: none !important;
-      -webkit-backdrop-filter: none !important;
-    }
     #userProfileModal .modal-card,
-    #userProfileModal .modal-card *,
     #permissionModal .modal-card,
-    #permissionModal .modal-card *,
     #photoManagerModal .modal-card,
-    #photoManagerModal .modal-card *,
     #usersManagePinPopupOverlay > div,
+    #demoCleanNoticePopupOverlay > div,
     #userStylishPhotoEditorModal > div,
     #userStylishPhotoEditorModal .editor-bottom-bar {
       background: #FFFFFF !important;
       background-color: #FFFFFF !important;
       background-image: none !important;
       color: #111827 !important;
-    }
-    #userProfileModal .modal-card,
-    #permissionModal .modal-card,
-    #photoManagerModal .modal-card,
-    #usersManagePinPopupOverlay > div,
-    #userStylishPhotoEditorModal > div {
-      border: 1px solid #E2E8F0 !important;
-      border-radius: 18px !important;
-      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.1) !important;
     }
     #userProfileModal .btn-primary,
     #permissionModal .btn-primary,
@@ -2642,16 +2619,16 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
     const modal = document.createElement("div");
     modal.id = "userStylishPhotoEditorModal";
     modal.style.cssText =
-      "position:fixed;inset:0;z-index:99999;background:#FFFFFF;display:flex;align-items:center;justify-content:center;padding:14px;touch-action:none;";
+      "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:14px;touch-action:none;";
     syncUserPopupBackdropScrollLock();
 
     const card = document.createElement("div");
     card.style.cssText =
-      "width:100%;max-width:356px;background:#FFFFFF;border-radius:20px;overflow:hidden;box-shadow:0 12px 32px rgba(15,23,42,0.12);border:1px solid #E2E8F0;display:flex;flex-direction:column;touch-action:none;";
+      "width:100%;max-width:356px;background:#FFFFFF;border-radius:20px;overflow:hidden;box-shadow:0 20px 44px rgba(15,23,42,0.38);border:1px solid #e2e8f0;display:flex;flex-direction:column;touch-action:none;";
 
     const canvasArea = document.createElement("div");
     canvasArea.style.cssText =
-      "width:100%;height:264px;position:relative;overflow:hidden;touch-action:none;background:#FFFFFF;display:flex;align-items:center;justify-content:center;";
+      "width:100%;height:264px;position:relative;overflow:hidden;touch-action:none;background:radial-gradient(circle at center,#334155 0%,#0f172a 100%);display:flex;align-items:center;justify-content:center;";
 
     const imgEl = document.createElement("img");
     imgEl.alt = "";
@@ -2663,7 +2640,7 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
 
     const frameBox = document.createElement("div");
     frameBox.style.cssText =
-      `width:${frameSize}px;height:${frameSize}px;border-radius:50%;border:2.5px solid #FF631C;box-shadow:0 0 0 9999px rgba(255, 255, 255, 0.78);position:relative;pointer-events:none;z-index:10;`;
+      `width:${frameSize}px;height:${frameSize}px;border-radius:50%;border:2.5px solid #ffffff;box-shadow:0 0 0 9999px rgba(2,6,23,0.62),0 0 0 1px rgba(255,255,255,0.28);position:relative;pointer-events:none;z-index:10;`;
 
     canvasArea.appendChild(imgEl);
     canvasArea.appendChild(frameBox);
@@ -3105,16 +3082,16 @@ if (currentPage === "store") {
     overlay = document.createElement("div");
     overlay.id = POPUP_ID;
     overlay.style.cssText =
-      "display:none;position:fixed;inset:0;z-index:99998;background:#FFFFFF;display:flex;align-items:center;justify-content:center;padding:16px;";
+      "display:none;position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;padding:16px;";
 
     overlay.innerHTML = `
-      <div style="width:100%;max-width:340px;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:18px;padding:18px 16px;box-shadow:0 12px 32px rgba(15,23,42,0.1);display:flex;flex-direction:column;gap:12px;">
+      <div style="width:100%;max-width:340px;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:14px;padding:16px;box-shadow:0 12px 30px rgba(0,0,0,0.35);display:flex;flex-direction:column;gap:12px;">
         <div style="font-size:1rem;font-weight:700;color:#111827;">Enter PIN</div>
-        <input id="${INPUT_ID}" type="password" inputmode="numeric" autocomplete="off" placeholder="Enter PIN" style="width:100%;padding:10px 12px;border:1px solid #E2E8F0;border-radius:10px;font-size:1rem;color:#111827;background:#FFFFFF;box-sizing:border-box;" />
+        <input id="${INPUT_ID}" type="password" inputmode="numeric" autocomplete="off" placeholder="Enter PIN" style="width:100%;padding:10px 12px;border:1px solid #CBD5E1;border-radius:8px;font-size:1rem;color:#111827;background:#FFFFFF;box-sizing:border-box;" />
         <div id="${ERR_ID}" style="min-height:18px;font-size:0.82rem;font-weight:600;color:#dc2626;"></div>
         <div style="display:flex;justify-content:flex-end;gap:8px;">
-          <button type="button" id="usersManagePinCancelBtn" style="padding:8px 14px;border:1px solid #cbd5e1;border-radius:10px;background:#ffffff;color:#334155;font-weight:600;cursor:pointer;">Cancel</button>
-          <button type="button" id="usersManagePinSubmitBtn" style="padding:8px 16px;border:1px solid #FDBA74;border-radius:10px;background:${DEFAULT_STRIP_BG_COLOR};color:${DEFAULT_STRIP_TEXT_COLOR};font-weight:700;cursor:pointer;">Continue</button>
+          <button type="button" id="usersManagePinCancelBtn" style="padding:8px 14px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;color:#334155;font-weight:600;cursor:pointer;">Cancel</button>
+          <button type="button" id="usersManagePinSubmitBtn" style="padding:8px 16px;border:1px solid #FDBA74;border-radius:8px;background:${DEFAULT_STRIP_BG_COLOR};color:${DEFAULT_STRIP_TEXT_COLOR};font-weight:700;cursor:pointer;">Continue</button>
         </div>
       </div>
     `;
