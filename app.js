@@ -2487,6 +2487,18 @@ function updateMainAvatarCircleUI() {
   }
 }
 
+function setOtpStripVisibility(isVisible) {
+  const strip = document.getElementById("otpStripPopup");
+  if (!strip) return;
+  if (isVisible) {
+    strip.classList.add("active");
+    strip.style.display = "flex";
+  } else {
+    strip.classList.remove("active");
+    strip.style.display = "none";
+  }
+}
+
 function openRegistrationPopup() {
   const modal = document.getElementById("userProfileModal");
   if (!modal) return;
@@ -2501,7 +2513,7 @@ function openRegistrationPopup() {
   document.getElementById("userPhone").value = up.phone || "";
   document.getElementById("userOtpInput").value = "";
   document.getElementById("otpStatusMsg").textContent = "";
-  document.getElementById("otpStripPopup").classList.remove("active");
+  setOtpStripVisibility(false);
   clearInterval(otpCountdownInterval);
 
   const sendBtn = document.getElementById("sendOtpBtn");
@@ -2961,7 +2973,7 @@ function sendOtpForNumber() {
 
   document.getElementById("userOtpInput").value = "";
   document.getElementById("otpStatusMsg").textContent = "OTP sent (Demo OTP: 1234)";
-  document.getElementById("otpStripPopup").classList.add("active");
+  setOtpStripVisibility(true);
   startOtpTimer(30);
 }
 
@@ -2970,7 +2982,7 @@ function verifyUserOtp() {
   if (code.length >= 4) {
     clearInterval(otpCountdownInterval);
     storeData.userProfile.otpVerified = true;
-    document.getElementById("otpStripPopup").classList.remove("active");
+    setOtpStripVisibility(false);
     document.getElementById("sendOtpBtn").style.display = "none";
     document.getElementById("phoneVerifiedBadge").textContent = "Number Verified";
   } else {
