@@ -7,6 +7,10 @@ const MAX_COVER_SLOTS = 10;
 const MAX_TOP_ROW_BOXES = 30;
 const USER_VISIBLE_ITEMS_BEFORE_PROFILE = 3;
 
+const DEFAULT_THEME_COLOR = "#FF631C";
+const DEFAULT_STRIP_BG_COLOR = "#FFEDE5";
+const DEFAULT_STRIP_TEXT_COLOR = "#9A3412";
+
 const DEFAULT_BOX_SIZES = {
   miniBox: {
     width: 92,
@@ -19,12 +23,12 @@ const DEFAULT_BOX_SIZES = {
     textBgTransparent: false
   },
   productBox: {
-    width: 150,
-    height: 215,
-    imgHeight: 125,
-    fontSize: 14,
+    width: 118,
+    height: 168,
+    imgHeight: 96,
+    fontSize: 13,
     bgColor: "#ffffff",
-    priceFontSize: 13,
+    priceFontSize: 12,
     priceColor: "#111827",
     textBgTransparent: false
   }
@@ -164,7 +168,7 @@ function bindProfileButtonsGlowOnPress() {
     if (borderCol && borderCol !== "rgba(0, 0, 0, 0)" && borderCol !== "transparent") {
       return borderCol;
     }
-    return "#ff631c";
+    return DEFAULT_THEME_COLOR;
   }
 
   function activateButtonGlow(btn) {
@@ -313,7 +317,7 @@ function arrangePhotoManagerButtonsAndLabels() {
     if (deleteControl.parentElement !== rowWrap) rowWrap.appendChild(deleteControl);
 
     keepUploadBtn.style.cssText =
-      "flex:1;min-height:42px;padding:10px;border-radius:10px;border:1px solid #fdba74;background:#ffedd5;color:#9a3412;font-size:0.84rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;box-sizing:border-box;margin:0;";
+      `flex:1;min-height:42px;padding:10px;border-radius:10px;border:1px solid #fdba74;background:${DEFAULT_STRIP_BG_COLOR};color:${DEFAULT_STRIP_TEXT_COLOR};font-size:0.84rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;box-sizing:border-box;margin:0;`;
 
     deleteControl.textContent = "Delete Photo";
     deleteControl.style.cssText =
@@ -517,7 +521,7 @@ function getActiveThemeColor(data) {
   if (/^#[0-9a-fA-F]{6}$/.test(cssVar)) {
     return cssVar;
   }
-  return "#0f766e";
+  return DEFAULT_THEME_COLOR;
 }
 
 function applyStripBarStyle(stripEl, sec) {
@@ -531,13 +535,14 @@ function applyStripBarStyle(stripEl, sec) {
 
   const fillBg = (topCol && botCol)
     ? `linear-gradient(to bottom, ${topCol} 0%, ${botCol} 100%)`
-    : (customBg || "");
+    : (customBg || DEFAULT_STRIP_BG_COLOR);
 
-  if (fillBg) {
-    stripEl.style.setProperty("background", fillBg, "important");
-    if (topCol || customBg) {
-      stripEl.style.setProperty("background-color", topCol || customBg, "important");
-    }
+  stripEl.style.setProperty("background", fillBg, "important");
+  stripEl.style.setProperty("background-color", topCol || customBg || DEFAULT_STRIP_BG_COLOR, "important");
+
+  const stripTitleEl = stripEl.querySelector(".strip-title");
+  if (stripTitleEl && (!sec || !sec.titleStyle)) {
+    stripTitleEl.style.setProperty("color", DEFAULT_STRIP_TEXT_COLOR, "important");
   }
 
   if (sec && Number.isFinite(Number(sec.barHeight)) && Number(sec.barHeight) > 0) {
@@ -1094,7 +1099,7 @@ function createDefaultTextStyle(overrides = {}) {
     borderColor: "#0f172a",
     borderWidth: 1.2,
     bgEnabled: false,
-    bgColor: "#0f766e",
+    bgColor: DEFAULT_THEME_COLOR,
     bgOpacity: 0.65,
     bgRadius: 8,
     ...overrides
@@ -1226,8 +1231,8 @@ function buildInitialData() {
     return {
       title,
       items,
-      titleStyle: null,
-      barBgColor: "",
+      titleStyle: { color: DEFAULT_STRIP_TEXT_COLOR, fontSize: 16, fontWeight: 700 },
+      barBgColor: DEFAULT_STRIP_BG_COLOR,
       barGradTop: "",
       barGradBottom: "",
       barShape: "default",
@@ -1268,7 +1273,7 @@ function buildInitialData() {
     titleColor: STORE_NAME_COLORS[0],
     titleStyle: createDefaultTextStyle({ fontSize: 30, fontWeight: 700, color: STORE_NAME_COLORS[0] }),
     boxSizes: normalizeBoxSizes(DEFAULT_BOX_SIZES),
-    themeColor: "#0f766e",
+    themeColor: DEFAULT_THEME_COLOR,
     coverImg: "",
     coverSlots: [""],
     coverHeight: null,
@@ -1312,7 +1317,7 @@ function normalizeStoreData(raw) {
   if (!Array.isArray(data.activeUsers)) data.activeUsers = [];
   if (!Array.isArray(data.orders)) data.orders = [];
   if (!Array.isArray(data.sections) || data.sections.length === 0) data.sections = base.sections;
-  if (!data.themeColor) data.themeColor = "#0f766e";
+  if (!data.themeColor) data.themeColor = DEFAULT_THEME_COLOR;
   if (!data.titlePos || typeof data.titlePos.x !== "number" || typeof data.titlePos.y !== "number") {
     data.titlePos = { x: 0, y: 0 };
   }
@@ -1769,7 +1774,7 @@ function renderSections() {
       applyTextStyleToElement(stripTitleEl, sec.titleStyle, {
         fontSize: 16,
         fontWeight: 700,
-        color: "#111827"
+        color: DEFAULT_STRIP_TEXT_COLOR
       });
       applyStripBarStyle(stripEl, sec);
       sectionEl.appendChild(stripEl);
@@ -2696,7 +2701,7 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
     saveBtn.type = "button";
     saveBtn.textContent = "Save";
     saveBtn.style.cssText =
-      "flex:1.35;height:40px;border-radius:11px;border:1px solid #fdba74;background:#ffedd5;color:#9a3412;font-size:0.88rem;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(255,99,28,0.16);";
+      `flex:1.35;height:40px;border-radius:11px;border:1px solid #fdba74;background:${DEFAULT_STRIP_BG_COLOR};color:${DEFAULT_STRIP_TEXT_COLOR};font-size:0.88rem;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(255,99,28,0.16);`;
     saveBtn.onclick = () => {
       if (!loadedImg) return cleanup(null);
       try {
