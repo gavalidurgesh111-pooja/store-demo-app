@@ -718,29 +718,34 @@ function applyBoxSizeStyles() {
             nameEl.style.setProperty("box-shadow", "none", "important");
           }
         }
-        const priceEl = box.querySelector(".mini-box-price");
-        if (priceEl) {
-          applyPriceVisualStyle(priceEl, item, sizes.miniBox);
-        }
-      });
-
-      const userProfileBox = secEl.querySelector(".mini-box.user-photo-only-box");
-      if (userProfileBox) {
+       const userProfileBox = secEl.querySelector(".mini-box.user-photo-only-box");
+       if (userProfileBox) {
         const w = sizes.miniBox.width;
         const h = sizes.miniBox.height;
         const stickyBg = sizes.miniBox.textBgTransparent
           ? "#ffffff"
           : normalizeHexColor(sizes.miniBox.bgColor, "#ffffff");
+
+        if (fiveRow) {
+          fiveRow.style.setProperty("overflow-x", "auto", "important");
+          fiveRow.style.setProperty("overflow-y", "hidden", "important");
+          fiveRow.style.setProperty("flex-wrap", "nowrap", "important");
+          fiveRow.style.setProperty("align-items", "flex-start", "important");
+          fiveRow.style.setProperty("position", "relative", "important");
+        }
+
         userProfileBox.style.setProperty("box-sizing", "border-box", "important");
         userProfileBox.style.setProperty("flex", `0 0 ${w}px`, "important");
+        userProfileBox.style.setProperty("flex-shrink", "0", "important");
         userProfileBox.style.setProperty("width", `${w}px`, "important");
         userProfileBox.style.setProperty("min-width", `${w}px`, "important");
         userProfileBox.style.setProperty("max-width", `${w}px`, "important");
         userProfileBox.style.setProperty("height", `${h}px`, "important");
         userProfileBox.style.setProperty("min-height", `${h}px`, "important");
+        userProfileBox.style.setProperty("align-self", "flex-start", "important");
         userProfileBox.style.setProperty("position", "sticky", "important");
         userProfileBox.style.setProperty("right", "0px", "important");
-        userProfileBox.style.setProperty("z-index", "5", "important");
+        userProfileBox.style.setProperty("z-index", "20", "important");
         userProfileBox.style.setProperty("background", stickyBg, "important");
         userProfileBox.style.setProperty("background-color", stickyBg, "important");
         userProfileBox.style.setProperty("overflow", "hidden", "important");
@@ -755,6 +760,7 @@ function applyBoxSizeStyles() {
         }
       }
       return;
+        
     }
 
     secEl.querySelectorAll(".item-box").forEach((box, idx) => {
