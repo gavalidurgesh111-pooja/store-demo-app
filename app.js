@@ -732,17 +732,21 @@ function applyBoxSizeStyles() {
           ? "#ffffff"
           : normalizeHexColor(sizes.miniBox.bgColor, "#ffffff");
 
-        const hostRow = secEl.querySelector(".five-boxes-row");
-        if (hostRow) {
-          hostRow.style.setProperty("display", "flex", "important");
-          hostRow.style.setProperty("flex-direction", "row", "important");
-          hostRow.style.setProperty("flex-wrap", "nowrap", "important");
-          hostRow.style.setProperty("align-items", "flex-start", "important");
-          hostRow.style.setProperty("overflow-x", "auto", "important");
-          hostRow.style.setProperty("overflow-y", "hidden", "important");
-          hostRow.style.setProperty("position", "relative", "important");
-          hostRow.style.setProperty("-webkit-overflow-scrolling", "touch", "important");
+        if (fiveRow) {
+          fiveRow.style.setProperty("display", "flex", "important");
+          fiveRow.style.setProperty("flex-direction", "row", "important");
+          fiveRow.style.setProperty("flex-wrap", "nowrap", "important");
+          fiveRow.style.setProperty("align-items", "flex-start", "important");
+          fiveRow.style.setProperty("overflow-x", "auto", "important");
+          fiveRow.style.setProperty("overflow-y", "hidden", "important");
+          fiveRow.style.setProperty("position", "relative", "important");
+          fiveRow.style.setProperty("-webkit-overflow-scrolling", "touch", "important");
         }
+
+        secEl.querySelectorAll(".mini-box:not(.user-photo-only-box)").forEach((otherBox) => {
+          otherBox.style.setProperty("position", "relative", "important");
+          otherBox.style.setProperty("z-index", "1", "important");
+        });
 
         userProfileBox.style.setProperty("box-sizing", "border-box", "important");
         userProfileBox.style.setProperty("flex", `0 0 ${w}px`, "important");
