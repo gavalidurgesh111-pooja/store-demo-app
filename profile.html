@@ -126,7 +126,7 @@
 
       <input type="file" id="userPhotoInput" accept="image/*" hidden onchange="handleUserPhotoUpload(event)" />
 
-      <div class="photo-action-grid">
+      <div class="photo-action-grid" id="photoManagerUploadDeleteRow">
         <button type="button" class="btn-primary" onclick="document.getElementById('userPhotoInput').click()">Upload Photo</button>
         <button type="button" class="btn-danger" onclick="deleteTempPhoto()">Delete Photo</button>
       </div>
