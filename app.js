@@ -128,7 +128,6 @@ function applyNoTapHighlightRule() {
     }
     html, body {
       touch-action: pan-x pan-y !important;
-      overscroll-behavior-x: none !important;
     }
     input, textarea, select, [contenteditable="true"] {
       -webkit-user-select: text !important;
@@ -219,7 +218,7 @@ function arrangePhotoManagerButtonsAndLabels() {
 
   if (uploadControl) {
     uploadControl.style.cssText =
-      "width:100%;min-height:42px;padding:12px 12px 6px 12px;border-radius:10px;border:1px solid #fdba74;background:#ffedd5;color:#9a3412;font-size:0.86rem;font-weight:700;display:flex;align-items:flex-end;justify-content:center;text-align:center;cursor:pointer;box-sizing:border-box;margin:8px 0;";
+      `width:100%;min-height:42px;padding:12px 12px 6px 12px;border-radius:10px;border:1px solid ${SOFT_POPUP_BTN_BORDER};background:${SOFT_POPUP_BTN_BG};background-color:${SOFT_POPUP_BTN_BG};color:${SOFT_POPUP_BTN_TEXT};font-size:0.86rem;font-weight:700;display:flex;align-items:flex-end;justify-content:center;text-align:center;cursor:pointer;box-sizing:border-box;margin:8px 0;`;
 
     const textNode = Array.from(uploadControl.childNodes).find(
       (n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim().length > 0
@@ -246,10 +245,10 @@ function arrangePhotoManagerButtonsAndLabels() {
       btn.style.color = "#b91c1c";
       btn.style.border = "1px solid #fecaca";
     } else {
-      btn.style.background = "#ffedd5";
-      btn.style.backgroundColor = "#ffedd5";
-      btn.style.color = "#9a3412";
-      btn.style.border = "1px solid #fdba74";
+      btn.style.background = SOFT_POPUP_BTN_BG;
+      btn.style.backgroundColor = SOFT_POPUP_BTN_BG;
+      btn.style.color = SOFT_POPUP_BTN_TEXT;
+      btn.style.border = `1px solid ${SOFT_POPUP_BTN_BORDER}`;
     }
   });
 }
@@ -786,7 +785,7 @@ function applyBoxSizeStyles() {
         userProfileBox.style.setProperty("min-height", `${h}px`, "important");
         userProfileBox.style.setProperty("position", "sticky", "important");
         userProfileBox.style.setProperty("right", "0px", "important");
-        userProfileBox.style.setProperty("z-index", "15", "important");
+        userProfileBox.style.setProperty("z-index", "20", "important");
         userProfileBox.style.setProperty("background", stickyBg, "important");
         userProfileBox.style.setProperty("background-color", stickyBg, "important");
         userProfileBox.style.setProperty("overflow", "hidden", "important");
@@ -2578,7 +2577,7 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
     saveBtn.type = "button";
     saveBtn.textContent = "Save";
     saveBtn.style.cssText =
-      "flex:1.35;height:40px;border-radius:11px;border:1px solid #fdba74;background:#ffedd5;color:#9a3412;font-size:0.88rem;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(255,99,28,0.16);";
+      `flex:1.35;height:40px;border-radius:11px;border:1px solid ${SOFT_POPUP_BTN_BORDER};background:${SOFT_POPUP_BTN_BG};color:${SOFT_POPUP_BTN_TEXT};font-size:0.88rem;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(255,99,28,0.16);`;
     saveBtn.onclick = () => {
       if (!loadedImg) return cleanup(null);
       try {
