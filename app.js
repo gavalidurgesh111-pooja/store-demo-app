@@ -126,7 +126,7 @@ function showDemoAlertPopup(messageText) {
   const box = document.createElement("div");
   box.className = "fresh-popup-surface";
   box.style.cssText =
-    "width:100%;max-width:320px;background:linear-gradient(180deg,#FFFFFF 0%,#FFFBF7 100%);border:1px solid #FDBA74;border-radius:16px;padding:18px 16px;box-shadow:0 16px 36px rgba(15,23,42,0.18);display:flex;flex-direction:column;gap:14px;text-align:center;";
+    "width:100%;max-width:320px;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;padding:18px 16px;box-shadow:0 16px 36px rgba(15,23,42,0.18);display:flex;flex-direction:column;gap:14px;text-align:center;";
 
   const msg = document.createElement("div");
   msg.textContent = String(messageText || "");
@@ -164,8 +164,10 @@ function applyFreshPopupSurfaceTheme() {
     #photoManagerModal .modal-card,
     #usersManagePinPopupOverlay > div,
     #userStylishPhotoEditorModal > div {
-      background: linear-gradient(180deg, #FFFFFF 0%, #FFFBF7 100%) !important;
-      border: 1px solid #F1E5DC !important;
+      background: #FFFFFF !important;
+      background-color: #FFFFFF !important;
+      background-image: none !important;
+      border: 1px solid #E2E8F0 !important;
       border-radius: 18px !important;
       box-shadow: 0 18px 42px rgba(15, 23, 42, 0.16) !important;
       color: #111827 !important;
@@ -2612,7 +2614,7 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
 
     const card = document.createElement("div");
     card.style.cssText =
-      "width:100%;max-width:356px;background:linear-gradient(180deg,#FFFFFF 0%,#FFFBF7 100%);border-radius:20px;overflow:hidden;box-shadow:0 20px 44px rgba(15,23,42,0.28);border:1px solid #F1E5DC;display:flex;flex-direction:column;touch-action:none;";
+      "width:100%;max-width:356px;background:#FFFFFF;border-radius:20px;overflow:hidden;box-shadow:0 20px 44px rgba(15,23,42,0.28);border:1px solid #E2E8F0;display:flex;flex-direction:column;touch-action:none;";
 
     const canvasArea = document.createElement("div");
     canvasArea.style.cssText =
@@ -3072,7 +3074,7 @@ if (currentPage === "store") {
       "display:none;position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,0.42);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;";
 
     overlay.innerHTML = `
-      <div style="width:100%;max-width:340px;background:linear-gradient(180deg,#FFFFFF 0%,#FFFBF7 100%);border:1px solid #F1E5DC;border-radius:18px;padding:18px 16px;box-shadow:0 18px 42px rgba(15,23,42,0.16);display:flex;flex-direction:column;gap:12px;">
+      <div style="width:100%;max-width:340px;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:18px;padding:18px 16px;box-shadow:0 18px 42px rgba(15,23,42,0.16);display:flex;flex-direction:column;gap:12px;">
         <div style="font-size:1rem;font-weight:700;color:#111827;">Enter PIN</div>
         <input id="${INPUT_ID}" type="password" inputmode="numeric" autocomplete="off" placeholder="Enter PIN" style="width:100%;padding:10px 12px;border:1px solid #E2E8F0;border-radius:10px;font-size:1rem;color:#111827;background:#FFFFFF;box-sizing:border-box;" />
         <div id="${ERR_ID}" style="min-height:18px;font-size:0.82rem;font-weight:600;color:#dc2626;"></div>
