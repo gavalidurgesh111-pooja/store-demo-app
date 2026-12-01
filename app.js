@@ -128,14 +128,19 @@ let forgotTargetPhone = "";
 let forgotPendingNewPassword = "";
 let forgotOtpVerifiedFlag = false;
 
-function clampUserAgeInput(inputEl) {
-  if (!inputEl) return;
-  const raw = String(inputEl.value || "").trim();
-  if (!raw) return;
-  const num = parseInt(raw, 10);
-  if (!Number.isFinite(num)) return;
-  if (num > MAX_USER_AGE) {
-    inputEl.value = String(MAX_USER_AGE);
+function populateAgeDropdownList() {
+  const ageSelect = document.getElementById("userAge");
+  if (!ageSelect) return;
+  const currentVal = ageSelect.value;
+  ageSelect.innerHTML = `<option value="">Select</option>`;
+  for (let a = MIN_USER_AGE; a <= MAX_USER_AGE; a++) {
+    const opt = document.createElement("option");
+    opt.value = String(a);
+    opt.textContent = String(a);
+    ageSelect.appendChild(opt);
+  }
+  if (currentVal) {
+    ageSelect.value = normalizeValidAgeValue(currentVal);
   }
 }
 
@@ -275,6 +280,102 @@ function showFlashNoticePopup(messageText, durationMs = 1200) {
     const el = document.getElementById(popupId);
     if (el) el.remove();
   }, durationMs);
+}
+
+function showCancelConfirmPopup(onYesSaveAndClose, onNoDiscardAndClose) {
+  const popupId = "cancelConfirmDecisionPopupOverlay";
+  const existing = document.getElementById(popupId);
+  if (existing) existing.remove();
+
+  const overlay = document.createElement("div");
+  overlay.id = popupId;
+  overlay.style.cssText =
+    "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.52);display:flex;align-items:center;justify-content:center;padding:16px;";
+
+  const box = document.createElement("div");
+  box.className = "fresh-popup-surface";
+  box.style.cssText =
+    "width:100%;max-width:320px;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;padding:18px 16px;box-shadow:0 16px 36px rgba(15,23,42,0.22);display:flex;flex-direction:column;gap:14px;text-align:center;";
+
+  const msg = document.createElement("div");
+  msg.textContent = "Cancel karne par details save nahi hongi. Save karke band karein?";
+  msg.style.cssText = "font-size:0.92rem;font-weight:700;color:#111827;line-height:1.45;";
+
+  const btnRow = document.createElement("div");
+  btnRow.style.cssText = "display:flex;justify-content:center;gap:10px;";
+
+  const noBtn = document.createElement("button");
+  noBtn.type = "button";
+  noBtn.textContent = "No";
+  noBtn.style.cssText =
+    "min-width:84px;padding:8px 16px;border-radius:10px;border:1px solid #CBD5E1;background:#F8FAFC;color:#334155;font-size:0.86rem;font-weight:800;cursor:pointer;";
+  noBtn.onclick = () => {
+    overlay.remove();
+    if (typeof onNoDiscardAndClose === "function") onNoDiscardAndClose();
+  };
+
+  const yesBtn = document.createElement("button");
+  yesBtn.type = "button";
+  yesBtn.textContent = "Yes";
+  yesBtn.style.cssText =
+    `min-width:84px;padding:8px 16px;border-radius:10px;border:1px solid #FDBA74;background:${DEFAULT_STRIP_BG_COLOR};color:${DEFAULT_STRIP_TEXT_COLOR};font-size:0.86rem;font-weight:800;cursor:pointer;`;
+  yesBtn.onclick = () => {
+    overlay.remove();
+    if (typeof onYesSaveAndClose === "function") onYesSaveAndClose();
+  };
+
+  btnRow.appendChild(noBtn);
+  btnRow.appendChild(yesBtn);
+  box.appendChild(msg);
+  box.appendChild(btnRow);
+  overlay.appendChild(box);
+  document.body.appendChild(overlay);
+}
+
+function showRegisteredNumberLoginPromptPopup() {
+  const popupId = "alreadyRegisteredLoginPopupOverlay";
+  const existing = document.getElementById(popupId);
+  if (existing) existing.remove();
+
+  const overlay = document.createElement("div");
+  overlay.id = popupId;
+  overlay.style.cssText =
+    "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.52);display:flex;align-items:center;justify-content:center;padding:16px;";
+
+  const box = document.createElement("div");
+  box.style.cssText =
+    "width:100%;max-width:300px;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;padding:18px 16px;box-shadow:0 16px 36px rgba(15,23,42,0.22);display:flex;flex-direction:column;gap:14px;text-align:center;";
+
+  const msg = document.createElement("div");
+  msg.textContent = "Number already registered. Login?";
+  msg.style.cssText = "font-size:0.92rem;font-weight:700;color:#111827;line-height:1.4;";
+
+  const btnRow = document.createElement("div");
+  btnRow.style.cssText = "display:flex;justify-content:center;gap:10px;";
+
+  const cancelBtn = document.createElement("button");
+  cancelBtn.type = "button";
+  cancelBtn.textContent = "Cancel";
+  cancelBtn.style.cssText =
+    "padding:8px 14px;border-radius:10px;border:1px solid #CBD5E1;background:#F8FAFC;color:#334155;font-size:0.84rem;font-weight:700;cursor:pointer;";
+  cancelBtn.onclick = () => overlay.remove();
+
+  const loginBtn = document.createElement("button");
+  loginBtn.type = "button";
+  loginBtn.textContent = "Login";
+  loginBtn.style.cssText =
+    "padding:8px 18px;border-radius:10px;border:1px solid #B91C1C;background:#DC2626;color:#FFFFFF;font-size:0.84rem;font-weight:800;cursor:pointer;";
+  loginBtn.onclick = () => {
+    overlay.remove();
+    openUserLoginPopup();
+  };
+
+  btnRow.appendChild(cancelBtn);
+  btnRow.appendChild(loginBtn);
+  box.appendChild(msg);
+  box.appendChild(btnRow);
+  overlay.appendChild(box);
+  document.body.appendChild(overlay);
 }
 
 function applyFreshPopupSurfaceTheme() {
@@ -1608,6 +1709,7 @@ function normalizeStoreData(raw) {
   if (typeof data.userProfile.isLoggedIn !== "boolean") {
     data.userProfile.isLoggedIn = Boolean(data.userProfile.otpVerified && data.userProfile.phone);
   }
+  data.userProfile.age = normalizeValidAgeValue(data.userProfile.age || "");
 
   if (!Array.isArray(data.ownerFolders) || data.ownerFolders.length < 14) {
     data.ownerFolders = base.ownerFolders;
@@ -2832,6 +2934,7 @@ function syncLinkedAccountLabels(profileObj) {
 function syncRegistrationViewMode() {
   const up = storeData.userProfile || {};
   const isLoggedInAccount = Boolean(up.isLoggedIn && up.otpVerified && up.phone);
+  const isVerifiedNumber = Boolean(up.otpVerified && up.phone);
   const canEditFields = !isLoggedInAccount || isProfileEditUnlocked;
 
   const firstEl = document.getElementById("userFirstName");
@@ -2867,7 +2970,7 @@ function syncRegistrationViewMode() {
     loggedActions.style.display = isLoggedInAccount && !isProfileEditUnlocked ? "flex" : "none";
   }
   if (loginBtn) {
-    loginBtn.style.display = isLoggedInAccount ? "none" : "inline-flex";
+    loginBtn.style.display = (isLoggedInAccount || isVerifiedNumber) ? "none" : "inline-flex";
   }
   if (logoutBtn) {
     logoutBtn.style.display = isLoggedInAccount ? "inline-flex" : "none";
@@ -2879,7 +2982,7 @@ function syncRegistrationViewMode() {
   if (isLoggedInAccount && !isProfileEditUnlocked) {
     setPasswordPopupVisibility(false);
   } else {
-    setPasswordPopupVisibility(!up.otpVerified || isProfileEditUnlocked);
+    setPasswordPopupVisibility(!isVerifiedNumber || isProfileEditUnlocked);
   }
 
   syncLinkedAccountLabels(up);
@@ -2893,6 +2996,7 @@ function enableProfileEditMode() {
 }
 
 function populateRegistrationFieldsFromProfile(profileObj) {
+  populateAgeDropdownList();
   const up = profileObj || {};
   const activeSession = Boolean(up.isLoggedIn && up.otpVerified && up.phone);
 
@@ -2934,6 +3038,7 @@ function populateRegistrationFieldsFromProfile(profileObj) {
 }
 
 function openRegistrationPopup() {
+  populateAgeDropdownList();
   const modal = document.getElementById("userProfileModal");
   if (!modal) return;
   const up = storeData.userProfile || {};
@@ -2960,7 +3065,7 @@ function openRegistrationPopup() {
   syncUserPopupBackdropScrollLock();
 }
 
-function cancelRegistrationPopup() {
+function closeLoggedInProfilePopup() {
   clearInterval(otpCountdownInterval);
   isOtpTimerRunning = false;
   isProfileEditUnlocked = false;
@@ -2970,6 +3075,38 @@ function cancelRegistrationPopup() {
   if (document.body.getAttribute("data-page") !== "store") {
     window.location.href = "index.html";
   }
+}
+
+function finishWithoutSavingRegistration() {
+  clearInterval(otpCountdownInterval);
+  isOtpTimerRunning = false;
+  isProfileEditUnlocked = false;
+  const up = storeData.userProfile || {};
+  draftPhoto = up.isLoggedIn && up.photo ? up.photo : "";
+  const modal = document.getElementById("userProfileModal");
+  if (modal) modal.classList.remove("active");
+  syncUserPopupBackdropScrollLock();
+  if (document.body.getAttribute("data-page") !== "store") {
+    window.location.href = "index.html";
+  }
+}
+
+function cancelRegistrationPopup() {
+  showCancelConfirmPopup(
+    () => {
+      const up = storeData.userProfile || {};
+      const enteredPhone = (document.getElementById("userPhone")?.value || "").trim();
+      const canSaveNow = Boolean(up.otpVerified) && isValidIndianMobileNumber(enteredPhone);
+      if (canSaveNow) {
+        saveUserProfile();
+      } else {
+        finishWithoutSavingRegistration();
+      }
+    },
+    () => {
+      finishWithoutSavingRegistration();
+    }
+  );
 }
 
 function logoutUserAccount() {
@@ -3806,9 +3943,7 @@ function resetOtpOnPhoneChange() {
   hasSentOtpOnce = false;
   storeData.userProfile.otpVerified = false;
   setPasswordPopupVisibility(true);
-  const sendBtn = document.getElementById("sendOtpBtn");
   const badge = document.getElementById("phoneVerifiedBadge");
-  if (sendBtn) sendBtn.style.display = "inline-block";
   if (badge) badge.textContent = "";
   syncSendOtpButtonGlowOnNumber();
 }
@@ -3841,6 +3976,16 @@ function sendOtpForNumber() {
   const rawPhone = document.getElementById("userPhone").value;
   if (!isValidIndianMobileNumber(rawPhone)) {
     showDemoAlertPopup("Please enter a valid 10-digit mobile number (+91)");
+    return;
+  }
+
+  const existingMatches = getRegisteredAccountsByPhone(rawPhone);
+  const currentSessionPhone = storeData.userProfile?.isLoggedIn
+    ? formatIndianPhoneWithPrefix(storeData.userProfile.phone || "")
+    : "";
+  const formattedTarget = formatIndianPhoneWithPrefix(rawPhone);
+  if (existingMatches.length > 0 && formattedTarget !== currentSessionPhone) {
+    showRegisteredNumberLoginPromptPopup();
     return;
   }
 
@@ -3918,10 +4063,10 @@ function verifyUserOtp() {
     if (formattedPhone) storeData.userProfile.phone = formattedPhone;
     if (passVal) storeData.userProfile.password = passVal;
 
-    saveData();
     setOtpStripVisibility(false);
     setPasswordPopupVisibility(false);
-    document.getElementById("sendOtpBtn").style.display = "none";
+    const loginBtn = document.getElementById("openLoginPopupBtn");
+    if (loginBtn && formattedPhone) loginBtn.style.display = "none";
     document.getElementById("phoneVerifiedBadge").textContent = "Number Verified";
   }, 180);
 }
@@ -4019,6 +4164,7 @@ function saveUserProfile() {
   }
 }
 
+populateAgeDropdownList();
 initPasswordEightCharGuards();
 
 window.addEventListener("storage", () => {
