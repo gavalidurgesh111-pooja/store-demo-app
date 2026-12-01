@@ -6,6 +6,7 @@ const MAX_INDEX_BOXES = 50;
 const MAX_COVER_SLOTS = 10;
 const MAX_TOP_ROW_BOXES = 30;
 const USER_VISIBLE_ITEMS_BEFORE_PROFILE = 3;
+const MAX_PASSWORD_CHARS = 8;
 
 const DEFAULT_THEME_COLOR = "#FF631C";
 const DEFAULT_STRIP_BG_COLOR = "#FFEDE5";
@@ -121,16 +122,53 @@ let forgotOtpTimerInterval = null;
 let isForgotTimerRunning = false;
 let forgotRealResendCount = 0;
 let forgotTargetPhone = "";
+let forgotPendingNewPassword = "";
 let forgotOtpVerifiedFlag = false;
+
+function enforceEightCharPasswordCap(inputEl) {
+  if (!inputEl) return;
+  inputEl.setAttribute("maxlength", String(MAX_PASSWORD_CHARS));
+  if (inputEl.value.length > MAX_PASSWORD_CHARS) {
+    inputEl.value = inputEl.value.slice(0, MAX_PASSWORD_CHARS);
+  }
+}
+
+function initPasswordEightCharGuards() {
+  const passIds = ["userPassword", "loginPasswordInput", "forgotNewPasswordInput"];
+  passIds.forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.setAttribute("maxlength", String(MAX_PASSWORD_CHARS));
+    el.addEventListener("input", () => {
+      enforceEightCharPasswordCap(el);
+      if (id === "loginPasswordInput" && typeof syncLoginButtonState === "function") {
+        syncLoginButtonState();
+      }
+    });
+  });
+}
 
 function togglePasswordVisibility(inputId, btnId) {
   const inputEl = document.getElementById(inputId);
   const btnEl = document.getElementById(btnId);
   if (!inputEl) return;
+  enforceEightCharPasswordCap(inputEl);
   const isHidden = inputEl.type === "password";
   inputEl.type = isHidden ? "text" : "password";
   if (btnEl) {
-    btnEl.textContent = isHidden ? "🙈" : "👁";
+    const isRevealed = inputEl.type === "text";
+    btnEl.textContent = isRevealed ? "🙈" : "👁";
+    btnEl.classList.toggle("eye-revealed-state", isRevealed);
+  }
+}
+
+function resetEyeButtonToHidden(inputId, btnId) {
+  const inputEl = document.getElementById(inputId);
+  const btnEl = document.getElementById(btnId);
+  if (inputEl) inputEl.type = "password";
+  if (btnEl) {
+    btnEl.textContent = "👁";
+    btnEl.classList.remove("eye-revealed-state");
   }
 }
 
@@ -288,6 +326,33 @@ function applyFreshPopupSurfaceTheme() {
       box-shadow: 0 0 0 3px rgba(255, 99, 28, 0.14) !important;
       outline: none !important;
     }
+    .inside-eye-btn {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border-radius: 7px;
+      border: 1px solid #CBD5E1;
+      background: #F1F5F9 !important;
+      color: #1E293B !important;
+      font-size: 0.85rem;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 140ms ease, border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
+    }
+    .inside-eye-btn.eye-revealed-state {
+      background: #FEF3C7 !important;
+      border-color: #F59E0B !important;
+      color: #92400E !important;
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.22);
+      transform: translateY(-50%) scale(1.05);
+    }
   `;
   (document.head || document.documentElement).appendChild(st);
 }
@@ -334,7 +399,7 @@ function applyProfilePopupSaveButtonsTheme() {
   st.id = styleId;
   st.textContent = `
     #userProfileModal .btn-primary:not(#otpStripPopup .btn-primary):not(#sendOtpBtn),
-    #userLoginModal .btn-primary,
+    #userLoginModal .btn-primary:not(#loginSubmitBtn),
     #permissionModal .btn-primary,
     #photoManagerModal .btn-primary,
     #userStylishPhotoEditorModal button[title="Save"] {
@@ -344,7 +409,7 @@ function applyProfilePopupSaveButtonsTheme() {
       border: 1px solid #FDBA74 !important;
     }
     #userProfileModal .btn-primary:not(#otpStripPopup .btn-primary):not(#sendOtpBtn):active,
-    #userLoginModal .btn-primary:active,
+    #userLoginModal .btn-primary:not(#loginSubmitBtn):active,
     #permissionModal .btn-primary:active,
     #photoManagerModal .btn-primary:active,
     #userStylishPhotoEditorModal button[title="Save"]:active {
@@ -390,7 +455,7 @@ function bindProfileButtonsGlowOnPress() {
 
   function activateButtonGlow(btn) {
     if (!btn || glowStateMap.has(btn)) return;
-    if (btn.id === "sendOtpBtn" || btn.id === "verifyOtpBtn" || btn.id === "againSendOtpBtn") return;
+    if (btn.id === "sendOtpBtn" || btn.id === "verifyOtpBtn" || btn.id === "againSendOtpBtn" || btn.classList.contains("inside-eye-btn")) return;
     const prev = {
       boxShadow: btn.style.boxShadow,
       filter: btn.style.filter,
@@ -2740,7 +2805,6 @@ function populateRegistrationFieldsFromProfile(profileObj) {
   const genEl = document.getElementById("userGender");
   const phoneEl = document.getElementById("userPhone");
   const passEl = document.getElementById("userPassword");
-  const eyeBtn = document.getElementById("toggleUserPasswordEyeBtn");
 
   if (firstEl) firstEl.value = up.firstName || "";
   if (surEl) surEl.value = up.surname || "";
@@ -2748,10 +2812,9 @@ function populateRegistrationFieldsFromProfile(profileObj) {
   if (genEl) genEl.value = up.gender || "";
   if (phoneEl) phoneEl.value = up.otpVerified ? extractIndianTenDigits(up.phone || "") : "";
   if (passEl) {
-    passEl.type = "password";
-    passEl.value = up.password || "";
+    passEl.value = String(up.password || "").slice(0, MAX_PASSWORD_CHARS);
   }
-  if (eyeBtn) eyeBtn.textContent = "👁";
+  resetEyeButtonToHidden("userPassword", "toggleUserPasswordEyeBtn");
   setPasswordPopupVisibility(!up.otpVerified);
 
   syncSendOtpButtonGlowOnNumber();
@@ -2807,21 +2870,66 @@ function cancelRegistrationPopup() {
   }
 }
 
+function syncLoginButtonState() {
+  const phoneEl = document.getElementById("loginPhoneInput");
+  const passEl = document.getElementById("loginPasswordInput");
+  const loginBtn = document.getElementById("loginSubmitBtn");
+  if (!loginBtn) return;
+
+  if (passEl) enforceEightCharPasswordCap(passEl);
+
+  const phoneOk = phoneEl ? isValidIndianMobileNumber(phoneEl.value.trim()) : false;
+  const passOk = passEl ? passEl.value.trim().length > 0 : false;
+  const isReady = Boolean(phoneOk && passOk);
+
+  loginBtn.disabled = !isReady;
+  if (isReady) {
+    loginBtn.style.setProperty("background", "#DC2626", "important");
+    loginBtn.style.setProperty("background-color", "#DC2626", "important");
+    loginBtn.style.setProperty("color", "#FFFFFF", "important");
+    loginBtn.style.setProperty("border", "1px solid #B91C1C", "important");
+    loginBtn.style.setProperty("opacity", "1", "important");
+    loginBtn.style.setProperty("cursor", "pointer", "important");
+  } else {
+    loginBtn.style.setProperty("background", "#E2E8F0", "important");
+    loginBtn.style.setProperty("background-color", "#E2E8F0", "important");
+    loginBtn.style.setProperty("color", "#64748B", "important");
+    loginBtn.style.setProperty("border", "1px solid #CBD5E1", "important");
+    loginBtn.style.setProperty("opacity", "0.75", "important");
+    loginBtn.style.setProperty("cursor", "not-allowed", "important");
+  }
+}
+
 function resetForgotPasswordSubViews() {
   clearInterval(forgotOtpTimerInterval);
   isForgotTimerRunning = false;
   forgotTargetPhone = "";
+  forgotPendingNewPassword = "";
   forgotOtpVerifiedFlag = false;
 
+  const mainView = document.getElementById("loginMainView");
+  const recView = document.getElementById("forgotRecoveryView");
   const otpBox = document.getElementById("forgotOtpBox");
   const againBtn = document.getElementById("forgotAgainSendOtpBtn");
   const otpInput = document.getElementById("forgotOtpInput");
+  const newPassInput = document.getElementById("forgotNewPasswordInput");
+  const numDispInput = document.getElementById("forgotNumberDisplayInput");
   const statusEl = document.getElementById("forgotOtpStatusMsg");
 
+  if (mainView) mainView.style.display = "block";
+  if (recView) recView.style.display = "none";
   if (otpBox) otpBox.style.display = "none";
   if (againBtn) againBtn.style.display = "none";
   if (otpInput) otpInput.value = "";
+  if (newPassInput) newPassInput.value = "";
+  if (numDispInput) numDispInput.value = "";
   if (statusEl) statusEl.textContent = "";
+  resetEyeButtonToHidden("forgotNewPasswordInput", "toggleForgotPasswordEyeBtn");
+}
+
+function backToLoginMainFromForgot() {
+  resetForgotPasswordSubViews();
+  syncLoginButtonState();
 }
 
 function openUserLoginPopup() {
@@ -2833,17 +2941,17 @@ function openUserLoginPopup() {
   const loginModal = document.getElementById("userLoginModal");
   if (!loginModal) return;
 
-  const up = storeData.userProfile || {};
   const loginPhoneEl = document.getElementById("loginPhoneInput");
   const loginPassEl = document.getElementById("loginPasswordInput");
 
   if (loginPhoneEl) {
-    loginPhoneEl.value = up.otpVerified ? extractIndianTenDigits(up.phone || "") : "";
+    loginPhoneEl.value = "";
   }
   if (loginPassEl) {
-    loginPassEl.type = "password";
     loginPassEl.value = "";
   }
+  resetEyeButtonToHidden("loginPasswordInput", "toggleLoginPasswordEyeBtn");
+  syncLoginButtonState();
 
   loginModal.classList.add("active");
   syncUserPopupBackdropScrollLock();
@@ -2933,7 +3041,40 @@ function startForgotPasswordFlow() {
 
   forgotTargetPhone = formatIndianPhoneWithPrefix(rawPhone);
   forgotRealResendCount = 0;
+  forgotPendingNewPassword = "";
   forgotOtpVerifiedFlag = false;
+
+  const mainView = document.getElementById("loginMainView");
+  const recView = document.getElementById("forgotRecoveryView");
+  const numDispInput = document.getElementById("forgotNumberDisplayInput");
+  const newPassInput = document.getElementById("forgotNewPasswordInput");
+  const otpBox = document.getElementById("forgotOtpBox");
+  const otpInput = document.getElementById("forgotOtpInput");
+  const statusEl = document.getElementById("forgotOtpStatusMsg");
+
+  if (mainView) mainView.style.display = "none";
+  if (recView) recView.style.display = "flex";
+  if (numDispInput) numDispInput.value = extractIndianTenDigits(forgotTargetPhone);
+  if (newPassInput) newPassInput.value = "";
+  resetEyeButtonToHidden("forgotNewPasswordInput", "toggleForgotPasswordEyeBtn");
+  if (otpBox) otpBox.style.display = "none";
+  if (otpInput) otpInput.value = "";
+  if (statusEl) statusEl.textContent = "";
+}
+
+function sendOtpForForgotNewPassword() {
+  if (!forgotTargetPhone) return;
+  const newPassInput = document.getElementById("forgotNewPasswordInput");
+  if (newPassInput) enforceEightCharPasswordCap(newPassInput);
+  const newPass = newPassInput ? newPassInput.value.trim() : "";
+
+  if (!newPass) {
+    showDemoAlertPopup("Please enter a new password (max 8)");
+    return;
+  }
+
+  forgotPendingNewPassword = newPass.slice(0, MAX_PASSWORD_CHARS);
+  forgotRealResendCount = 0;
 
   const otpBox = document.getElementById("forgotOtpBox");
   const otpInput = document.getElementById("forgotOtpInput");
@@ -2976,13 +3117,12 @@ function verifyForgotPasswordOtp() {
 
   const matches = getRegisteredAccountsByPhone(forgotTargetPhone);
   const acc = matches[0] || storeData.userProfile || {};
-  const newPassInput = document.getElementById("loginPasswordInput");
-  const newPass = newPassInput && newPassInput.value.trim() ? newPassInput.value.trim() : (acc.password || "");
+  const finalPass = (forgotPendingNewPassword || acc.password || "").slice(0, MAX_PASSWORD_CHARS);
 
   const users = Array.isArray(storeData.activeUsers) ? storeData.activeUsers : [];
   users.forEach((u) => {
     if (u && formatIndianPhoneWithPrefix(u.phone || "") === forgotTargetPhone) {
-      if (newPass) u.password = newPass;
+      if (finalPass) u.password = finalPass;
       u.otpVerified = true;
     }
   });
@@ -2995,7 +3135,7 @@ function verifyForgotPasswordOtp() {
     age: acc.age || "",
     gender: acc.gender || "",
     phone: forgotTargetPhone,
-    password: newPass || acc.password || "",
+    password: finalPass,
     otpVerified: true,
     provider: acc.provider || ""
   };
@@ -3018,7 +3158,7 @@ function verifyForgotPasswordOtp() {
 
 function findRegisteredUserAccount(phoneRaw, passwordRaw) {
   const targetPhone = formatIndianPhoneWithPrefix(phoneRaw);
-  const enteredPass = String(passwordRaw || "");
+  const enteredPass = String(passwordRaw || "").slice(0, MAX_PASSWORD_CHARS);
   if (!targetPhone) {
     return { status: "invalid_phone" };
   }
@@ -3031,7 +3171,7 @@ function findRegisteredUserAccount(phoneRaw, passwordRaw) {
     return { status: "not_registered" };
   }
 
-  const matched = candidates.find((acc) => String(acc.password || "") === enteredPass);
+  const matched = candidates.find((acc) => String(acc.password || "").slice(0, MAX_PASSWORD_CHARS) === enteredPass);
   if (!matched) {
     return { status: "wrong_password" };
   }
@@ -3042,8 +3182,10 @@ function findRegisteredUserAccount(phoneRaw, passwordRaw) {
 function submitUserLogin() {
   const phoneEl = document.getElementById("loginPhoneInput");
   const passEl = document.getElementById("loginPasswordInput");
+  if (passEl) enforceEightCharPasswordCap(passEl);
+
   const phoneVal = phoneEl ? phoneEl.value.trim() : "";
-  const passVal = passEl ? passEl.value : "";
+  const passVal = passEl ? passEl.value.slice(0, MAX_PASSWORD_CHARS) : "";
 
   const result = findRegisteredUserAccount(phoneVal, passVal);
   if (result.status === "invalid_phone") {
@@ -3072,7 +3214,7 @@ function submitUserLogin() {
     age: acc.age || "",
     gender: acc.gender || "",
     phone: formatIndianPhoneWithPrefix(acc.phone || phoneVal),
-    password: acc.password || passVal,
+    password: String(acc.password || passVal).slice(0, MAX_PASSWORD_CHARS),
     otpVerified: true,
     provider: acc.provider || ""
   };
@@ -3543,7 +3685,8 @@ function sendOtpForNumber() {
   }
 
   const passEl = document.getElementById("userPassword");
-  const enteredPass = passEl ? passEl.value.trim() : "";
+  if (passEl) enforceEightCharPasswordCap(passEl);
+  const enteredPass = passEl ? passEl.value.trim().slice(0, MAX_PASSWORD_CHARS) : "";
   if (!enteredPass) {
     showDemoAlertPopup("Please enter a password before sending OTP");
     return;
@@ -3570,7 +3713,8 @@ function againSendOtpForNumber() {
   }
 
   const passEl = document.getElementById("userPassword");
-  const enteredPass = passEl ? passEl.value.trim() : "";
+  if (passEl) enforceEightCharPasswordCap(passEl);
+  const enteredPass = passEl ? passEl.value.trim().slice(0, MAX_PASSWORD_CHARS) : "";
   if (!enteredPass) {
     showDemoAlertPopup("Please enter a password before sending OTP");
     return;
@@ -3606,7 +3750,8 @@ function verifyUserOtp() {
   setTimeout(() => {
     const rawPhone = document.getElementById("userPhone").value.trim();
     const passEl = document.getElementById("userPassword");
-    const passVal = passEl ? passEl.value.trim() : (storeData.userProfile.password || "");
+    if (passEl) enforceEightCharPasswordCap(passEl);
+    const passVal = passEl ? passEl.value.trim().slice(0, MAX_PASSWORD_CHARS) : (storeData.userProfile.password || "").slice(0, MAX_PASSWORD_CHARS);
     const formattedPhone = formatIndianPhoneWithPrefix(rawPhone);
 
     storeData.userProfile.otpVerified = Boolean(formattedPhone);
@@ -3631,7 +3776,8 @@ function saveUserProfile() {
   const enteredPhone = document.getElementById("userPhone").value.trim();
   const isPhoneVerified = Boolean(prevProfile.otpVerified) && isValidIndianMobileNumber(enteredPhone);
   const passEl = document.getElementById("userPassword");
-  const enteredPassword = passEl ? passEl.value : (prevProfile.password || "");
+  if (passEl) enforceEightCharPasswordCap(passEl);
+  const enteredPassword = passEl ? passEl.value.slice(0, MAX_PASSWORD_CHARS) : (prevProfile.password || "").slice(0, MAX_PASSWORD_CHARS);
 
   const phoneToSave = isPhoneVerified ? formatIndianPhoneWithPrefix(enteredPhone) : "";
 
@@ -3644,7 +3790,7 @@ function saveUserProfile() {
     age: document.getElementById("userAge").value.trim(),
     gender: document.getElementById("userGender").value,
     phone: phoneToSave,
-    password: enteredPassword || (isPhoneVerified ? prevProfile.password || "" : ""),
+    password: enteredPassword || (isPhoneVerified ? String(prevProfile.password || "").slice(0, MAX_PASSWORD_CHARS) : ""),
     otpVerified: isPhoneVerified && Boolean(phoneToSave)
   };
 
@@ -3674,6 +3820,8 @@ function saveUserProfile() {
     window.location.href = "index.html";
   }
 }
+
+initPasswordEightCharGuards();
 
 window.addEventListener("storage", () => {
   applyNoTapHighlightRule();
