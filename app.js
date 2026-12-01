@@ -2915,16 +2915,11 @@ function setOtpStripVisibility(isVisible) {
   }
 }
 
-function syncLinkedAccountLabels(profileObj) {
-  const linked = Array.isArray(profileObj && profileObj.linkedProviders) ? profileObj.linkedProviders : [];
+function syncLinkedAccountLabels() {
   const gLbl = document.getElementById("linkGoogleLabel");
   const fLbl = document.getElementById("linkFacebookLabel");
-  if (gLbl) {
-    gLbl.textContent = linked.includes("Google") ? "Google (Linked)" : "Google";
-  }
-  if (fLbl) {
-    fLbl.textContent = linked.includes("Facebook") ? "Facebook (Linked)" : "Facebook";
-  }
+  if (gLbl) gLbl.textContent = "Google";
+  if (fLbl) fLbl.textContent = "Facebook";
 }
 
 function syncRegistrationViewMode() {
@@ -2972,7 +2967,7 @@ function syncRegistrationViewMode() {
     logoutBtn.style.display = isLoggedInAccount ? "inline-flex" : "none";
   }
   if (linkedRow) {
-    linkedRow.style.display = isLoggedInAccount ? "flex" : "none";
+    linkedRow.style.display = "flex";
   }
 
   if (isLoggedInAccount && !isProfileEditUnlocked) {
@@ -2981,7 +2976,7 @@ function syncRegistrationViewMode() {
     setPasswordPopupVisibility(!isVerifiedNumber || isProfileEditUnlocked);
   }
 
-  syncLinkedAccountLabels(up);
+  syncLinkedAccountLabels();
 }
 
 function enableProfileEditMode() {
@@ -4096,7 +4091,7 @@ function socialRegister(provider) {
       storeData.activeUsers[existingIdx] = { ...storeData.activeUsers[existingIdx], ...up };
     }
     saveData();
-    syncLinkedAccountLabels(up);
+    syncLinkedAccountLabels();
     showDemoAlertPopup(`${provider} linked with ${up.phone}`);
     return;
   }
