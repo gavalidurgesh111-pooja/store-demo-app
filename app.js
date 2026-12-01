@@ -298,7 +298,7 @@ function showCancelConfirmPopup(onYesSaveAndClose, onNoDiscardAndClose) {
     "width:100%;max-width:320px;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;padding:18px 16px;box-shadow:0 16px 36px rgba(15,23,42,0.22);display:flex;flex-direction:column;gap:14px;text-align:center;";
 
   const msg = document.createElement("div");
-  msg.textContent = "Cancel karne par details save nahi hongi. Save karke band karein?";
+  msg.textContent = "If you cancel, details will not be saved. Save before closing?";
   msg.style.cssText = "font-size:0.92rem;font-weight:700;color:#111827;line-height:1.45;";
 
   const btnRow = document.createElement("div");
@@ -553,45 +553,41 @@ function bindProfileButtonsGlowOnPress() {
 
   const glowStateMap = new WeakMap();
 
-  function getGlowColorForButton(btn) {
-    const cs = window.getComputedStyle(btn);
-    const bg = cs.backgroundColor;
-    if (bg && bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent") {
-      return bg;
-    }
-    const borderCol = cs.borderTopColor;
-    if (borderCol && borderCol !== "rgba(0, 0, 0, 0)" && borderCol !== "transparent") {
-      return borderCol;
-    }
-    return DEFAULT_THEME_COLOR;
-  }
-
   function activateButtonGlow(btn) {
     if (!btn || glowStateMap.has(btn)) return;
-    if (btn.id === "sendOtpBtn" || btn.id === "verifyOtpBtn" || btn.id === "againSendOtpBtn" || btn.classList.contains("plain-pass-toggle")) return;
+    if (
+      btn.id === "sendOtpBtn" ||
+      btn.id === "verifyOtpBtn" ||
+      btn.id === "againSendOtpBtn" ||
+      btn.classList.contains("plain-pass-toggle")
+    ) {
+      return;
+    }
+    const cs = window.getComputedStyle(btn);
     const prev = {
-      boxShadow: btn.style.boxShadow,
-      filter: btn.style.filter,
+      background: btn.style.background,
+      backgroundColor: btn.style.backgroundColor,
+      computedBg: cs.backgroundColor,
       transform: btn.style.transform,
       transition: btn.style.transition
     };
     glowStateMap.set(btn, prev);
 
-    const glowCol = getGlowColorForButton(btn);
-    btn.style.transition = "transform 90ms ease, filter 90ms ease, box-shadow 90ms ease";
-    btn.style.filter = "brightness(1.12) saturate(1.25)";
-    btn.style.boxShadow = `0 0 14px ${glowCol}, 0 0 24px ${glowCol}`;
-    btn.style.transform = "scale(0.97)";
+    if (prev.computedBg && prev.computedBg !== "rgba(0, 0, 0, 0)" && prev.computedBg !== "transparent") {
+      btn.style.backgroundColor = prev.computedBg;
+    }
+    btn.style.transition = "transform 90ms ease";
+    btn.style.transform = "scale(0.98)";
   }
 
   function releaseButtonGlow(btn) {
-    if (!btn || glowStateMap.has(btn)) return;
+    if (!btn || !glowStateMap.has(btn)) return;
     const prev = glowStateMap.get(btn);
     glowStateMap.delete(btn);
 
-    btn.style.boxShadow = prev.boxShadow;
-    btn.style.filter = prev.filter;
     btn.style.transform = prev.transform;
+    btn.style.background = prev.background;
+    btn.style.backgroundColor = prev.backgroundColor;
     setTimeout(() => {
       if (!glowStateMap.has(btn)) {
         btn.style.transition = prev.transition;
@@ -3091,34 +3087,23 @@ function finishWithoutSavingRegistration() {
   }
 }
 
-function hasAnyRegistrationDetailEntered() {
-  const firstVal = (document.getElementById("userFirstName")?.value || "").trim();
-  const surVal = (document.getElementById("userSurname")?.value || "").trim();
-  const ageVal = (document.getElementById("userAge")?.value || "").trim();
-  const genVal = (document.getElementById("userGender")?.value || "").trim();
-  const phoneVal = (document.getElementById("userPhone")?.value || "").trim();
-  const passVal = (document.getElementById("userPassword")?.value || "").trim();
-  const photoVal = String(draftPhoto || "").trim();
-
-  return Boolean(firstVal || surVal || ageVal || genVal || phoneVal || passVal || photoVal);
+function isNumberOtpVerifiedForCancelConfirm() {
+  const up = storeData.userProfile || {};
+  const enteredPhone = (document.getElementById("userPhone")?.value || "").trim();
+  const formattedEntered = formatIndianPhoneWithPrefix(enteredPhone);
+  const savedPhone = formatIndianPhoneWithPrefix(up.phone || "");
+  return Boolean(up.otpVerified && formattedEntered && formattedEntered === savedPhone);
 }
 
 function cancelRegistrationPopup() {
-  if (!hasAnyRegistrationDetailEntered()) {
+  if (!isNumberOtpVerifiedForCancelConfirm()) {
     finishWithoutSavingRegistration();
     return;
   }
 
   showCancelConfirmPopup(
     () => {
-      const up = storeData.userProfile || {};
-      const enteredPhone = (document.getElementById("userPhone")?.value || "").trim();
-      const canSaveNow = Boolean(up.otpVerified) && isValidIndianMobileNumber(enteredPhone);
-      if (canSaveNow) {
-        saveUserProfile();
-      } else {
-        finishWithoutSavingRegistration();
-      }
+      saveUserProfile();
     },
     () => {
       finishWithoutSavingRegistration();
