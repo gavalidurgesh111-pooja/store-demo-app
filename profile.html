@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f172a" />
-  <title>Registration and Login</title>
+  <title>Registration &amp; Login</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body data-page="profile">
@@ -18,11 +18,11 @@
   <div class="modal-backdrop active" id="userProfileModal">
     <div class="modal-card modal-wide">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-        <h3 style="margin:0;">Registration and Login</h3>
+        <h3 style="margin:0;">Registration &amp; Login</h3>
         <button type="button" id="editProfileModeBtn" class="btn-secondary btn-compact" style="display:none;" onclick="enableProfileEditMode()">Edit</button>
       </div>
 
-      <div class="profile-top-center">
+      <div class="profile-top-center" style="margin-top:14px;">
         <div id="avatarCircleTrigger" class="avatar-circle-trigger" onclick="handleAvatarCircleClick()">
           <span class="plus-sign-icon">+</span>
         </div>
@@ -41,8 +41,10 @@
 
       <div class="two-side-boxes">
         <div class="field no-margin">
-          <label>Age (10-99)</label>
-          <input type="number" id="userAge" placeholder="10 - 99" min="10" max="99" oninput="clampUserAgeInput(this)" />
+          <label>Age</label>
+          <select id="userAge">
+            <option value="">Select</option>
+          </select>
         </div>
         <div class="field no-margin">
           <label>Gender</label>
@@ -115,7 +117,7 @@
       </div>
 
       <div id="loggedInProfileActions" class="modal-actions" style="display:none;">
-        <button type="button" class="btn-secondary" onclick="cancelRegistrationPopup()">Close</button>
+        <button type="button" class="btn-secondary" onclick="closeLoggedInProfilePopup()">Close</button>
       </div>
 
       <div id="authSwitchFooter" style="margin-top:10px;display:flex;justify-content:center;">
@@ -201,7 +203,7 @@
   <!-- Media Permission Pop-up -->
   <div class="modal-backdrop z-70" id="permissionModal">
     <div class="modal-card modal-narrow text-center">
-      <h3>Media & Photos Permission</h3>
+      <h3>Media &amp; Photos Permission</h3>
       <p class="muted-desc">
         Allow access to device photos and avatars to select your profile picture?
       </p>
@@ -215,7 +217,7 @@
   <!-- Photo & Cartoon Avatars Pop-up -->
   <div class="modal-backdrop z-75" id="photoManagerModal">
     <div class="modal-card modal-wide">
-      <h3>Photo & Avatars</h3>
+      <h3>Photo &amp; Avatars</h3>
 
       <div class="profile-top-center small-bottom">
         <div id="photoManagerPreview" class="avatar-circle-trigger no-pointer">
