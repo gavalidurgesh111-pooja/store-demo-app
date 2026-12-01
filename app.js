@@ -585,7 +585,7 @@ function bindProfileButtonsGlowOnPress() {
   }
 
   function releaseButtonGlow(btn) {
-    if (!btn || !glowStateMap.has(btn)) return;
+    if (!btn || glowStateMap.has(btn)) return;
     const prev = glowStateMap.get(btn);
     glowStateMap.delete(btn);
 
@@ -3091,7 +3091,24 @@ function finishWithoutSavingRegistration() {
   }
 }
 
+function hasAnyRegistrationDetailEntered() {
+  const firstVal = (document.getElementById("userFirstName")?.value || "").trim();
+  const surVal = (document.getElementById("userSurname")?.value || "").trim();
+  const ageVal = (document.getElementById("userAge")?.value || "").trim();
+  const genVal = (document.getElementById("userGender")?.value || "").trim();
+  const phoneVal = (document.getElementById("userPhone")?.value || "").trim();
+  const passVal = (document.getElementById("userPassword")?.value || "").trim();
+  const photoVal = String(draftPhoto || "").trim();
+
+  return Boolean(firstVal || surVal || ageVal || genVal || phoneVal || passVal || photoVal);
+}
+
 function cancelRegistrationPopup() {
+  if (!hasAnyRegistrationDetailEntered()) {
+    finishWithoutSavingRegistration();
+    return;
+  }
+
   showCancelConfirmPopup(
     () => {
       const up = storeData.userProfile || {};
@@ -3943,6 +3960,10 @@ function resetOtpOnPhoneChange() {
   hasSentOtpOnce = false;
   storeData.userProfile.otpVerified = false;
   setPasswordPopupVisibility(true);
+  const loginBtn = document.getElementById("openLoginPopupBtn");
+  if (loginBtn && !(storeData.userProfile && storeData.userProfile.isLoggedIn)) {
+    loginBtn.style.display = "inline-flex";
+  }
   const badge = document.getElementById("phoneVerifiedBadge");
   if (badge) badge.textContent = "";
   syncSendOtpButtonGlowOnNumber();
