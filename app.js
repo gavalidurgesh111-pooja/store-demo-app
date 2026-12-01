@@ -256,6 +256,47 @@ function initPasswordEightCharGuards() {
   });
 }
 
+function keepKeyboardOpenOnPasswordLockPress() {
+  if (window.__keepKeyboardOpenOnLockBound) return;
+  window.__keepKeyboardOpenOnLockBound = true;
+
+  const lockMap = {
+    toggleUserPasswordEyeBtn: "userPassword",
+    toggleLoginPasswordEyeBtn: "loginPasswordInput",
+    toggleForgotPasswordEyeBtn: "forgotNewPasswordInput"
+  };
+
+  const preventBlurOnPointerDown = (e) => {
+    const btn = e.target && typeof e.target.closest === "function"
+      ? e.target.closest(".plain-pass-toggle")
+      : null;
+    if (!btn) return;
+    e.preventDefault();
+  };
+
+  document.addEventListener("pointerdown", preventBlurOnPointerDown, true);
+  document.addEventListener("mousedown", preventBlurOnPointerDown, true);
+  document.addEventListener("touchstart", preventBlurOnPointerDown, { capture: true, passive: false });
+
+  Object.entries(lockMap).forEach(([btnId, inputId]) => {
+    const btn = document.getElementById(btnId);
+    if (!btn) return;
+    btn.addEventListener("pointerdown", (e) => e.preventDefault(), true);
+    btn.addEventListener("click", () => {
+      const inp = document.getElementById(inputId);
+      if (inp && !inp.disabled) {
+        try {
+          inp.focus({ preventScroll: true });
+        } catch (err) {
+          inp.focus();
+        }
+      }
+    });
+  });
+}
+
+keepKeyboardOpenOnPasswordLockPress();
+
 function togglePasswordVisibility(inputId, btnId) {
   const inputEl = document.getElementById(inputId);
   const btnEl = document.getElementById(btnId);
@@ -267,6 +308,13 @@ function togglePasswordVisibility(inputId, btnId) {
     const isRevealed = inputEl.type === "text";
     btnEl.textContent = isRevealed ? "🔓" : "🔒";
     btnEl.classList.toggle("is-open", isRevealed);
+  }
+  if (!inputEl.disabled) {
+    try {
+      inputEl.focus({ preventScroll: true });
+    } catch (err) {
+      inputEl.focus();
+    }
   }
 }
 
@@ -3298,8 +3346,23 @@ function logoutUserAccount() {
   const statusEl = document.getElementById("otpStatusMsg");
   if (statusEl) statusEl.textContent = "";
   setOtpStripVisibility(false);
+
+  ["userProfileModal", "userLoginModal", "permissionModal", "photoManagerModal", "orderModal"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove("active");
+  });
+  const editorEl = document.getElementById("userStylishPhotoEditorModal");
+  if (editorEl) editorEl.remove();
+
+  syncUserPopupBackdropScrollLock();
+  clearPopupBackStateOnManualClose();
+
   renderSections();
   applyBoxSizeStyles();
+
+  if (document.body.getAttribute("data-page") !== "store") {
+    window.location.href = "index.html";
+  }
 }
 
 function syncLoginButtonState() {
@@ -4632,6 +4695,14 @@ if (currentPage === "store") {
       if (target.id === "userOtpInput" && typeof verifyUserOtp === "function") {
         e.preventDefault();
         verifyUserOtp();
+        return;
+      }
+      if ((target.id === "userPhone" || target.id === "userPassword") && typeof sendOtpForNumber === "function") {
+        e.preventDefault();
+        const sendBtn = document.getElementById("sendOtpBtn");
+        if (sendBtn && !sendBtn.disabled) {
+          sendOtpForNumber();
+        }
         return;
       }
       if (typeof saveUserProfile === "function") {
