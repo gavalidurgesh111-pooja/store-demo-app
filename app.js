@@ -9,6 +9,8 @@ const USER_VISIBLE_ITEMS_BEFORE_PROFILE = 3;
 const MAX_PASSWORD_CHARS = 8;
 const MIN_USER_AGE = 10;
 const MAX_USER_AGE = 99;
+const MAX_FORGOT_ATTEMPTS_PER_DAY = 3;
+const FORGOT_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
 const DEFAULT_THEME_COLOR = "#FF631C";
 const DEFAULT_STRIP_BG_COLOR = "#FFEDE5";
@@ -224,6 +226,55 @@ function isValidIndianMobileNumber(rawPhone) {
 function formatIndianPhoneWithPrefix(rawPhone) {
   const digits = extractIndianTenDigits(rawPhone);
   return digits.length === 10 ? `+91 ${digits}` : "";
+}
+
+function getForgotQuotaKey(phoneRaw) {
+  const digits = extractIndianTenDigits(phoneRaw);
+  return `forgotQuota_${digits || "unknown"}`;
+}
+
+function readForgotQuotaRecord(phoneRaw) {
+  const key = getForgotQuotaKey(phoneRaw);
+  const now = Date.now();
+  try {
+    const raw = JSON.parse(localStorage.getItem(key) || "null");
+    if (!raw || typeof raw !== "object") {
+      return { count: 0, windowStart: now };
+    }
+    const start = Number(raw.windowStart) || now;
+    if (now - start >= FORGOT_COOLDOWN_MS) {
+      const fresh = { count: 0, windowStart: now };
+      localStorage.setItem(key, JSON.stringify(fresh));
+      return fresh;
+    }
+    return { count: Number(raw.count) || 0, windowStart: start };
+  } catch (err) {
+    return { count: 0, windowStart: now };
+  }
+}
+
+function consumeForgotAttempt(phoneRaw) {
+  const key = getForgotQuotaKey(phoneRaw);
+  const rec = readForgotQuotaRecord(phoneRaw);
+  const next = {
+    count: rec.count + 1,
+    windowStart: rec.windowStart || Date.now()
+  };
+  try {
+    localStorage.setItem(key, JSON.stringify(next));
+  } catch (err) {}
+  return next;
+}
+
+function formatRemainingCooldown(windowStart) {
+  const elapsed = Date.now() - (Number(windowStart) || Date.now());
+  const leftMs = Math.max(1000, FORGOT_COOLDOWN_MS - elapsed);
+  const totalMins = Math.ceil(leftMs / (60 * 1000));
+  const hrs = Math.floor(totalMins / 60);
+  const mins = totalMins % 60;
+  if (hrs > 0 && mins > 0) return `${hrs}h ${mins}m`;
+  if (hrs > 0) return `${hrs}h`;
+  return `${mins}m`;
 }
 
 function showDemoAlertPopup(messageText) {
@@ -3192,6 +3243,7 @@ function resetForgotPasswordSubViews() {
 
   const mainView = document.getElementById("loginMainView");
   const recView = document.getElementById("forgotRecoveryView");
+  const sendOtpBtn = document.getElementById("forgotSendOtpBtn");
   const otpBox = document.getElementById("forgotOtpBox");
   const againBtn = document.getElementById("forgotAgainSendOtpBtn");
   const otpInput = document.getElementById("forgotOtpInput");
@@ -3201,6 +3253,7 @@ function resetForgotPasswordSubViews() {
 
   if (mainView) mainView.style.display = "block";
   if (recView) recView.style.display = "none";
+  if (sendOtpBtn) sendOtpBtn.style.display = "";
   if (otpBox) otpBox.style.display = "none";
   if (againBtn) againBtn.style.display = "none";
   if (otpInput) otpInput.value = "";
@@ -3322,6 +3375,13 @@ function startForgotPasswordFlow() {
     return;
   }
 
+  const quota = readForgotQuotaRecord(rawPhone);
+  if (quota.count >= MAX_FORGOT_ATTEMPTS_PER_DAY) {
+    const leftText = formatRemainingCooldown(quota.windowStart);
+    showDemoAlertPopup(`Daily limit of 3 Forgot Password attempts reached. Try again after 24 hours (${leftText} left).`);
+    return;
+  }
+
   forgotTargetPhone = formatIndianPhoneWithPrefix(rawPhone);
   forgotRealResendCount = 0;
   forgotPendingNewPassword = "";
@@ -3329,6 +3389,7 @@ function startForgotPasswordFlow() {
 
   const mainView = document.getElementById("loginMainView");
   const recView = document.getElementById("forgotRecoveryView");
+  const sendOtpBtn = document.getElementById("forgotSendOtpBtn");
   const numDispInput = document.getElementById("forgotNumberDisplayInput");
   const newPassInput = document.getElementById("forgotNewPasswordInput");
   const otpBox = document.getElementById("forgotOtpBox");
@@ -3337,6 +3398,7 @@ function startForgotPasswordFlow() {
 
   if (mainView) mainView.style.display = "none";
   if (recView) recView.style.display = "flex";
+  if (sendOtpBtn) sendOtpBtn.style.display = "";
   if (numDispInput) numDispInput.value = extractIndianTenDigits(forgotTargetPhone);
   if (newPassInput) newPassInput.value = "";
   resetEyeButtonToHidden("forgotNewPasswordInput", "toggleForgotPasswordEyeBtn");
@@ -3347,6 +3409,13 @@ function startForgotPasswordFlow() {
 
 function sendOtpForForgotNewPassword() {
   if (!forgotTargetPhone) return;
+  const quota = readForgotQuotaRecord(forgotTargetPhone);
+  if (quota.count >= MAX_FORGOT_ATTEMPTS_PER_DAY) {
+    const leftText = formatRemainingCooldown(quota.windowStart);
+    showDemoAlertPopup(`Daily limit of 3 Forgot Password attempts reached. Try again after 24 hours (${leftText} left).`);
+    return;
+  }
+
   const newPassInput = document.getElementById("forgotNewPasswordInput");
   if (newPassInput) enforceEightCharPasswordCap(newPassInput);
   const newPass = newPassInput ? newPassInput.value.trim() : "";
@@ -3356,13 +3425,16 @@ function sendOtpForForgotNewPassword() {
     return;
   }
 
+  consumeForgotAttempt(forgotTargetPhone);
   forgotPendingNewPassword = newPass.slice(0, MAX_PASSWORD_CHARS);
   forgotRealResendCount = 0;
 
+  const sendOtpBtn = document.getElementById("forgotSendOtpBtn");
   const otpBox = document.getElementById("forgotOtpBox");
   const otpInput = document.getElementById("forgotOtpInput");
   const statusEl = document.getElementById("forgotOtpStatusMsg");
 
+  if (sendOtpBtn) sendOtpBtn.style.display = "none";
   if (otpBox) otpBox.style.display = "flex";
   if (otpInput) otpInput.value = "";
   if (statusEl) statusEl.textContent = "OTP sent (Demo OTP: 1234)";
