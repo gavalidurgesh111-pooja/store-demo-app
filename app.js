@@ -271,7 +271,7 @@ function syncSendOtpVisibilityOnPassword() {
 
   const up = storeData.userProfile || {};
   const activeSession = Boolean(up.isLoggedIn && up.otpVerified && up.phone && !isProfileEditUnlocked);
-  if (activeSession) {
+  if (activeSession || isProfileEditUnlocked) {
     sendBtn.style.display = "none";
     return;
   }
@@ -353,7 +353,7 @@ function setPasswordPopupVisibility(isVisible) {
   if (!passBox) return;
   const phoneEl = document.getElementById("userPhone");
   const hasValidPhone = Boolean(phoneEl && isValidIndianMobileNumber(phoneEl.value));
-  const shouldShow = Boolean(isVisible && hasValidPhone);
+  const shouldShow = Boolean(isVisible && hasValidPhone && !isProfileEditUnlocked);
   passBox.style.display = shouldShow ? "" : "none";
   syncSendOtpVisibilityOnPassword();
 }
@@ -3201,7 +3201,8 @@ function syncRegistrationViewMode() {
   const up = storeData.userProfile || {};
   const isLoggedInAccount = Boolean(up.isLoggedIn && up.otpVerified && up.phone);
   const isVerifiedNumber = Boolean(up.otpVerified && up.phone);
-  const canEditFields = !isLoggedInAccount || isProfileEditUnlocked;
+  const isEditMode = Boolean(isLoggedInAccount && isProfileEditUnlocked);
+  const canEditFields = !isLoggedInAccount || isEditMode;
 
   const firstEl = document.getElementById("userFirstName");
   const surEl = document.getElementById("userSurname");
@@ -3214,7 +3215,7 @@ function syncRegistrationViewMode() {
   if (surEl) surEl.disabled = !canEditFields;
   if (ageEl) ageEl.disabled = !canEditFields;
   if (genEl) genEl.disabled = !canEditFields;
-  if (phoneEl) phoneEl.disabled = !canEditFields;
+  if (phoneEl) phoneEl.disabled = isLoggedInAccount ? true : !canEditFields;
   if (avatarTrigger) {
     avatarTrigger.style.pointerEvents = canEditFields ? "auto" : "none";
   }
@@ -3236,19 +3237,21 @@ function syncRegistrationViewMode() {
     loggedActions.style.display = isLoggedInAccount && !isProfileEditUnlocked ? "flex" : "none";
   }
   if (loginBtn) {
-    loginBtn.style.display = (isLoggedInAccount || isVerifiedNumber) ? "none" : "inline-flex";
+    loginBtn.style.display = (isEditMode || isLoggedInAccount || isVerifiedNumber) ? "none" : "inline-flex";
   }
   if (logoutBtn) {
     logoutBtn.style.display = isLoggedInAccount ? "inline-flex" : "none";
   }
   if (linkedRow) {
-    linkedRow.style.display = "flex";
+    linkedRow.style.display = isEditMode ? "none" : "flex";
   }
 
-  if (isLoggedInAccount && !isProfileEditUnlocked) {
+  if (isEditMode || isLoggedInAccount) {
     setPasswordPopupVisibility(false);
+    const sendBtn = document.getElementById("sendOtpBtn");
+    if (sendBtn) sendBtn.style.display = "none";
   } else {
-    setPasswordPopupVisibility(!isVerifiedNumber || isProfileEditUnlocked);
+    setPasswordPopupVisibility(!isVerifiedNumber);
   }
 
   syncLinkedAccountLabels();
@@ -3258,7 +3261,6 @@ function enableProfileEditMode() {
   isProfileEditUnlocked = true;
   hasSentOtpOnce = false;
   syncRegistrationViewMode();
-  syncSendOtpButtonGlowOnNumber();
 }
 
 function populateRegistrationFieldsFromProfile(profileObj) {
@@ -4312,7 +4314,7 @@ function startOtpTimer(seconds = 30) {
 }
 
 function sendOtpForNumber() {
-  if (isOtpTimerRunning || hasSentOtpOnce) return;
+  if (isOtpTimerRunning || hasSentOtpOnce || isProfileEditUnlocked) return;
   const rawPhone = document.getElementById("userPhone").value;
   if (!isValidIndianMobileNumber(rawPhone)) {
     showDemoAlertPopup("Please enter a valid 10-digit mobile number (+91)");
