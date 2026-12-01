@@ -258,6 +258,7 @@ function enforceEightCharPasswordCap(inputEl) {
 function syncSendOtpVisibilityOnPassword() {
   const sendBtn = document.getElementById("sendOtpBtn");
   const passEl = document.getElementById("userPassword");
+  const phoneEl = document.getElementById("userPhone");
   if (!sendBtn) return;
 
   const up = storeData.userProfile || {};
@@ -267,8 +268,9 @@ function syncSendOtpVisibilityOnPassword() {
     return;
   }
 
+  const hasValidPhone = Boolean(phoneEl && isValidIndianMobileNumber(phoneEl.value));
   const hasPass = Boolean(passEl && passEl.value.trim().length > 0);
-  sendBtn.style.display = hasPass ? "inline-block" : "none";
+  sendBtn.style.display = (hasValidPhone && hasPass) ? "inline-block" : "none";
 }
 
 function initPasswordEightCharGuards() {
@@ -340,10 +342,11 @@ function resetEyeButtonToHidden(inputId, btnId) {
 function setPasswordPopupVisibility(isVisible) {
   const passBox = document.getElementById("passwordPopupBox");
   if (!passBox) return;
-  passBox.style.display = isVisible ? "" : "none";
-  if (isVisible) {
-    syncSendOtpVisibilityOnPassword();
-  }
+  const phoneEl = document.getElementById("userPhone");
+  const hasValidPhone = Boolean(phoneEl && isValidIndianMobileNumber(phoneEl.value));
+  const shouldShow = Boolean(isVisible && hasValidPhone);
+  passBox.style.display = shouldShow ? "" : "none";
+  syncSendOtpVisibilityOnPassword();
 }
 
 function extractIndianTenDigits(rawPhone) {
@@ -465,7 +468,7 @@ function showFlashNoticePopup(messageText, durationMs = 1200) {
 
   const box = document.createElement("div");
   box.style.cssText =
-    "max-width:300px;background:#FFFFFF;border:1px solid #FECACA;border-radius:14px;padding:14px 18px;box-shadow:0 14px 32px rgba(15,23,42,0.24);font-size:0.92rem;font-weight:800;color:#B91C1C;text-align:center;";
+    "max-width:300px;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:14px;padding:14px 18px;box-shadow:0 14px 32px rgba(15,23,42,0.24);font-size:0.92rem;font-weight:800;color:#111827;text-align:center;";
   box.textContent = String(messageText || "");
 
   overlay.appendChild(box);
@@ -3539,14 +3542,19 @@ function startForgotPasswordFlow() {
   const phoneEl = document.getElementById("loginPhoneInput");
   const rawPhone = phoneEl ? phoneEl.value.trim() : "";
 
+  if (!rawPhone) {
+    showFlashNoticePopup("Enter number", 1200);
+    return;
+  }
+
   if (!isValidIndianMobileNumber(rawPhone)) {
-    showFlashNoticePopup("Not Registration Number", 1200);
+    showFlashNoticePopup("Not Registration number", 1200);
     return;
   }
 
   const matches = getRegisteredAccountsByPhone(rawPhone);
   if (matches.length === 0) {
-    showFlashNoticePopup("Not Registration Number", 1200);
+    showFlashNoticePopup("Not Registration number", 1200);
     return;
   }
 
@@ -3794,8 +3802,13 @@ function handleAvatarCircleClick() {
 
 function denyMediaPermission() {
   const permModal = document.getElementById("permissionModal");
-  if (permModal) permModal.classList.add("active");
+  if (permModal) permModal.classList.remove("active");
+
+  const profileModal = document.getElementById("userProfileModal");
+  if (profileModal) profileModal.classList.add("active");
+
   syncUserPopupBackdropScrollLock();
+  clearPopupBackStateOnManualClose();
 }
 
 function allowMediaPermission() {
