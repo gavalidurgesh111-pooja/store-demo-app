@@ -130,6 +130,86 @@ let forgotTargetPhone = "";
 let forgotPendingNewPassword = "";
 let forgotOtpVerifiedFlag = false;
 
+let popupHistoryDepth = 0;
+let isClosingFromPopstate = false;
+
+function pushPopupBackState() {
+  if (isClosingFromPopstate) return;
+  try {
+    history.pushState({ modalDepth: popupHistoryDepth + 1 }, "");
+    popupHistoryDepth += 1;
+  } catch (err) {}
+}
+
+function clearPopupBackStateOnManualClose() {
+  if (isClosingFromPopstate || popupHistoryDepth <= 0) return;
+  popupHistoryDepth -= 1;
+  try {
+    if (history.state && history.state.modalDepth) {
+      history.back();
+    }
+  } catch (err) {}
+}
+
+function getTopActivePopupCloseFn() {
+  const flashPopup = document.getElementById("flashAutoNoticePopupOverlay");
+  if (flashPopup) return () => flashPopup.remove();
+
+  const alertPopup = document.getElementById("demoCleanNoticePopupOverlay");
+  if (alertPopup) return () => alertPopup.remove();
+
+  const cancelConfirm = document.getElementById("cancelConfirmDecisionPopupOverlay");
+  if (cancelConfirm) return () => cancelConfirm.remove();
+
+  const regPrompt = document.getElementById("alreadyRegisteredLoginPopupOverlay");
+  if (regPrompt) return () => regPrompt.remove();
+
+  const editorModal = document.getElementById("userStylishPhotoEditorModal");
+  if (editorModal) {
+    return () => {
+      editorModal.remove();
+      syncUserPopupBackdropScrollLock();
+    };
+  }
+
+  const pinPopup = document.getElementById("usersManagePinPopupOverlay");
+  if (pinPopup && pinPopup.style.display === "flex") {
+    return () => {
+      pinPopup.style.display = "none";
+    };
+  }
+
+  if (document.getElementById("photoManagerModal")?.classList.contains("active")) {
+    return closePhotoManagerModal;
+  }
+  if (document.getElementById("permissionModal")?.classList.contains("active")) {
+    return denyMediaPermission;
+  }
+  if (document.getElementById("userLoginModal")?.classList.contains("active")) {
+    return closeUserLoginPopup;
+  }
+  if (document.getElementById("orderModal")?.classList.contains("active")) {
+    return closeOrderModal;
+  }
+  if (document.getElementById("userProfileModal")?.classList.contains("active")) {
+    return finishWithoutSavingRegistration;
+  }
+  return null;
+}
+
+window.addEventListener("popstate", () => {
+  const closeFn = getTopActivePopupCloseFn();
+  if (closeFn) {
+    isClosingFromPopstate = true;
+    if (popupHistoryDepth > 0) popupHistoryDepth -= 1;
+    try {
+      closeFn();
+    } finally {
+      isClosingFromPopstate = false;
+    }
+  }
+});
+
 function populateAgeDropdownList() {
   const ageSelect = document.getElementById("userAge");
   if (!ageSelect) return;
@@ -301,12 +381,16 @@ function showDemoAlertPopup(messageText) {
   okBtn.textContent = "OK";
   okBtn.style.cssText =
     `align-self:center;min-width:96px;padding:8px 18px;border-radius:10px;border:1px solid #FDBA74;background:${DEFAULT_STRIP_BG_COLOR};color:${DEFAULT_STRIP_TEXT_COLOR};font-size:0.86rem;font-weight:800;cursor:pointer;`;
-  okBtn.onclick = () => overlay.remove();
+  okBtn.onclick = () => {
+    overlay.remove();
+    clearPopupBackStateOnManualClose();
+  };
 
   box.appendChild(msg);
   box.appendChild(okBtn);
   overlay.appendChild(box);
   document.body.appendChild(overlay);
+  pushPopupBackState();
 }
 
 function showFlashNoticePopup(messageText, durationMs = 1200) {
@@ -362,6 +446,7 @@ function showCancelConfirmPopup(onYesSaveAndClose, onNoDiscardAndClose) {
     "min-width:84px;padding:8px 16px;border-radius:10px;border:1px solid #CBD5E1;background:#F8FAFC;color:#334155;font-size:0.86rem;font-weight:800;cursor:pointer;";
   noBtn.onclick = () => {
     overlay.remove();
+    clearPopupBackStateOnManualClose();
     if (typeof onNoDiscardAndClose === "function") onNoDiscardAndClose();
   };
 
@@ -372,6 +457,7 @@ function showCancelConfirmPopup(onYesSaveAndClose, onNoDiscardAndClose) {
     `min-width:84px;padding:8px 16px;border-radius:10px;border:1px solid #FDBA74;background:${DEFAULT_STRIP_BG_COLOR};color:${DEFAULT_STRIP_TEXT_COLOR};font-size:0.86rem;font-weight:800;cursor:pointer;`;
   yesBtn.onclick = () => {
     overlay.remove();
+    clearPopupBackStateOnManualClose();
     if (typeof onYesSaveAndClose === "function") onYesSaveAndClose();
   };
 
@@ -381,6 +467,7 @@ function showCancelConfirmPopup(onYesSaveAndClose, onNoDiscardAndClose) {
   box.appendChild(btnRow);
   overlay.appendChild(box);
   document.body.appendChild(overlay);
+  pushPopupBackState();
 }
 
 function showRegisteredNumberLoginPromptPopup() {
@@ -409,7 +496,10 @@ function showRegisteredNumberLoginPromptPopup() {
   cancelBtn.textContent = "Cancel";
   cancelBtn.style.cssText =
     "padding:8px 14px;border-radius:10px;border:1px solid #CBD5E1;background:#F8FAFC;color:#334155;font-size:0.84rem;font-weight:700;cursor:pointer;";
-  cancelBtn.onclick = () => overlay.remove();
+  cancelBtn.onclick = () => {
+    overlay.remove();
+    clearPopupBackStateOnManualClose();
+  };
 
   const loginBtn = document.createElement("button");
   loginBtn.type = "button";
@@ -418,6 +508,7 @@ function showRegisteredNumberLoginPromptPopup() {
     "padding:8px 18px;border-radius:10px;border:1px solid #B91C1C;background:#DC2626;color:#FFFFFF;font-size:0.84rem;font-weight:800;cursor:pointer;";
   loginBtn.onclick = () => {
     overlay.remove();
+    clearPopupBackStateOnManualClose();
     openUserLoginPopup();
   };
 
@@ -427,6 +518,7 @@ function showRegisteredNumberLoginPromptPopup() {
   box.appendChild(btnRow);
   overlay.appendChild(box);
   document.body.appendChild(overlay);
+  pushPopupBackState();
 }
 
 function applyFreshPopupSurfaceTheme() {
@@ -2357,11 +2449,13 @@ function openOrderModal(sectionIdx, itemId) {
   document.getElementById("orderCustomer").value = fullName;
   document.getElementById("orderQty").value = "1";
   document.getElementById("orderModal").classList.add("active");
+  pushPopupBackState();
 }
 
 function closeOrderModal() {
   document.getElementById("orderModal").classList.remove("active");
   activeOrderItem = null;
+  clearPopupBackStateOnManualClose();
 }
 
 function confirmOrder() {
@@ -3083,6 +3177,7 @@ function openRegistrationPopup() {
   populateAgeDropdownList();
   const modal = document.getElementById("userProfileModal");
   if (!modal) return;
+  const wasActive = modal.classList.contains("active");
   const up = storeData.userProfile || {};
   againSendOtpCount = 0;
   isOtpTimerRunning = false;
@@ -3105,6 +3200,7 @@ function openRegistrationPopup() {
 
   modal.classList.add("active");
   syncUserPopupBackdropScrollLock();
+  if (!wasActive) pushPopupBackState();
 }
 
 function closeLoggedInProfilePopup() {
@@ -3114,6 +3210,7 @@ function closeLoggedInProfilePopup() {
   const modal = document.getElementById("userProfileModal");
   if (modal) modal.classList.remove("active");
   syncUserPopupBackdropScrollLock();
+  clearPopupBackStateOnManualClose();
   if (document.body.getAttribute("data-page") !== "store") {
     window.location.href = "index.html";
   }
@@ -3128,6 +3225,7 @@ function finishWithoutSavingRegistration() {
   const modal = document.getElementById("userProfileModal");
   if (modal) modal.classList.remove("active");
   syncUserPopupBackdropScrollLock();
+  clearPopupBackStateOnManualClose();
   if (document.body.getAttribute("data-page") !== "store") {
     window.location.href = "index.html";
   }
@@ -3291,6 +3389,7 @@ function openUserLoginPopup() {
 
   loginModal.classList.add("active");
   syncUserPopupBackdropScrollLock();
+  pushPopupBackState();
 }
 
 function closeUserLoginPopup() {
@@ -3302,6 +3401,7 @@ function closeUserLoginPopup() {
   const regModal = document.getElementById("userProfileModal");
   if (regModal) regModal.classList.add("active");
   syncUserPopupBackdropScrollLock();
+  clearPopupBackStateOnManualClose();
 }
 
 function getRegisteredAccountsByPhone(phoneRaw) {
@@ -3506,6 +3606,7 @@ function verifyForgotPasswordOtp() {
   resetForgotPasswordSubViews();
   const loginModal = document.getElementById("userLoginModal");
   if (loginModal) loginModal.classList.remove("active");
+  clearPopupBackStateOnManualClose();
 
   populateRegistrationFieldsFromProfile(restoredProfile);
   const regModal = document.getElementById("userProfileModal");
@@ -3589,6 +3690,7 @@ function submitUserLogin() {
   resetForgotPasswordSubViews();
   const loginModal = document.getElementById("userLoginModal");
   if (loginModal) loginModal.classList.remove("active");
+  clearPopupBackStateOnManualClose();
 
   populateRegistrationFieldsFromProfile(restoredProfile);
   const regModal = document.getElementById("userProfileModal");
@@ -3607,6 +3709,7 @@ function handleAvatarCircleClick() {
     if (profileModal) profileModal.classList.remove("active");
     document.getElementById("permissionModal").classList.add("active");
     syncUserPopupBackdropScrollLock();
+    pushPopupBackState();
   }
 }
 
@@ -3615,6 +3718,7 @@ function denyMediaPermission() {
   const profileModal = document.getElementById("userProfileModal");
   if (profileModal) profileModal.classList.add("active");
   syncUserPopupBackdropScrollLock();
+  clearPopupBackStateOnManualClose();
   alert("Permission denied.");
 }
 
@@ -3622,6 +3726,7 @@ function allowMediaPermission() {
   storeData.mediaPermissionGranted = true;
   saveData();
   document.getElementById("permissionModal").classList.remove("active");
+  clearPopupBackStateOnManualClose();
   openPhotoManagerModal();
 }
 
@@ -3634,8 +3739,12 @@ function openPhotoManagerModal() {
   buildCartoonAvatarsGrid();
   arrangePhotoManagerButtonsAndLabels();
   const managerModal = document.getElementById("photoManagerModal");
-  if (managerModal) managerModal.classList.add("active");
-  syncUserPopupBackdropScrollLock();
+  if (managerModal) {
+    const wasActive = managerModal.classList.contains("active");
+    managerModal.classList.add("active");
+    syncUserPopupBackdropScrollLock();
+    if (!wasActive) pushPopupBackState();
+  }
 }
 
 function closePhotoManagerModal() {
@@ -3645,6 +3754,7 @@ function closePhotoManagerModal() {
   const profileModal = document.getElementById("userProfileModal");
   if (profileModal) profileModal.classList.add("active");
   syncUserPopupBackdropScrollLock();
+  clearPopupBackStateOnManualClose();
 }
 
 function renderPhotoManagerPreview() {
@@ -3691,7 +3801,6 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
     modal.id = "userStylishPhotoEditorModal";
     modal.style.cssText =
       "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:14px;touch-action:none;";
-    syncUserPopupBackdropScrollLock();
 
     const card = document.createElement("div");
     card.style.cssText =
@@ -3738,6 +3847,7 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
     const cleanup = (resultVal) => {
       modal.remove();
       syncUserPopupBackdropScrollLock();
+      clearPopupBackStateOnManualClose();
       resolve(resultVal);
     };
 
@@ -3926,6 +4036,8 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
     card.appendChild(bottomBar);
     modal.appendChild(card);
     document.body.appendChild(modal);
+    syncUserPopupBackdropScrollLock();
+    pushPopupBackState();
 
     const img = new Image();
     img.onerror = () => cleanup(null);
@@ -4230,6 +4342,7 @@ function saveUserProfile() {
     const modal = document.getElementById("userProfileModal");
     if (modal) modal.classList.remove("active");
     syncUserPopupBackdropScrollLock();
+    clearPopupBackStateOnManualClose();
     renderSections();
     applyBoxSizeStyles();
   } else {
@@ -4333,6 +4446,7 @@ if (currentPage === "store") {
       pendingCallback = null;
       if (inputEl) inputEl.value = "";
       if (errEl) errEl.textContent = "";
+      clearPopupBackStateOnManualClose();
     }
 
     function submitPin() {
@@ -4374,6 +4488,7 @@ if (currentPage === "store") {
     if (errEl) errEl.textContent = "";
     if (inputEl) inputEl.value = "";
     overlay.style.display = "flex";
+    pushPopupBackState();
     setTimeout(() => {
       if (inputEl) inputEl.focus();
     }, 30);
@@ -4421,6 +4536,110 @@ if (currentPage === "store") {
     },
     true
   );
+})();
+
+(function bindKeyboardSaveAndConfirmActions() {
+  if (window.__keyboardSaveConfirmBound) return;
+  window.__keyboardSaveConfirmBound = true;
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+
+    const target = e.target;
+    if (!target || typeof target.closest !== "function") return;
+    if (target.tagName === "TEXTAREA") return;
+
+    const cancelConfirm = document.getElementById("cancelConfirmDecisionPopupOverlay");
+    if (cancelConfirm) {
+      e.preventDefault();
+      const buttons = cancelConfirm.querySelectorAll("button");
+      const yesBtn = buttons[1] || buttons[0];
+      if (yesBtn) yesBtn.click();
+      return;
+    }
+
+    const noticePopup = document.getElementById("demoCleanNoticePopupOverlay");
+    if (noticePopup) {
+      e.preventDefault();
+      const okBtn = noticePopup.querySelector("button");
+      if (okBtn) okBtn.click();
+      return;
+    }
+
+    const regPrompt = document.getElementById("alreadyRegisteredLoginPopupOverlay");
+    if (regPrompt) {
+      e.preventDefault();
+      const buttons = regPrompt.querySelectorAll("button");
+      const loginBtn = buttons[1] || buttons[0];
+      if (loginBtn) loginBtn.click();
+      return;
+    }
+
+    const editorModal = document.getElementById("userStylishPhotoEditorModal");
+    if (editorModal) {
+      e.preventDefault();
+      const saveBtn = editorModal.querySelector('button[title="Save"]');
+      if (saveBtn) saveBtn.click();
+      return;
+    }
+
+    const photoModal = document.getElementById("photoManagerModal");
+    if (photoModal && photoModal.classList.contains("active")) {
+      e.preventDefault();
+      if (typeof applyPhotoSelection === "function") applyPhotoSelection();
+      return;
+    }
+
+    const permModal = document.getElementById("permissionModal");
+    if (permModal && permModal.classList.contains("active")) {
+      e.preventDefault();
+      if (typeof allowMediaPermission === "function") allowMediaPermission();
+      return;
+    }
+
+    const loginModal = document.getElementById("userLoginModal");
+    if (loginModal && loginModal.classList.contains("active")) {
+      const forgotView = document.getElementById("forgotRecoveryView");
+      const isForgotOpen = forgotView && forgotView.style.display !== "none";
+      if (isForgotOpen) {
+        if (target.id === "forgotOtpInput" && typeof verifyForgotPasswordOtp === "function") {
+          e.preventDefault();
+          verifyForgotPasswordOtp();
+        } else if (target.id === "forgotNewPasswordInput" && typeof sendOtpForForgotNewPassword === "function") {
+          e.preventDefault();
+          sendOtpForForgotNewPassword();
+        }
+        return;
+      }
+
+      const loginBtn = document.getElementById("loginSubmitBtn");
+      if (loginBtn && !loginBtn.disabled && typeof submitUserLogin === "function") {
+        e.preventDefault();
+        submitUserLogin();
+      }
+      return;
+    }
+
+    const orderModal = document.getElementById("orderModal");
+    if (orderModal && orderModal.classList.contains("active")) {
+      e.preventDefault();
+      if (typeof confirmOrder === "function") confirmOrder();
+      return;
+    }
+
+    const profileModal = document.getElementById("userProfileModal");
+    if (profileModal && profileModal.classList.contains("active")) {
+      if (target.id === "userOtpInput" && typeof verifyUserOtp === "function") {
+        e.preventDefault();
+        verifyUserOtp();
+        return;
+      }
+      if (typeof saveUserProfile === "function") {
+        e.preventDefault();
+        saveUserProfile();
+      }
+    }
+  });
 })();
 
 (function lockPageZoomForUserOwnerAndEdit() {
