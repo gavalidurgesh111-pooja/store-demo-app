@@ -132,9 +132,10 @@ let forgotOtpVerifiedFlag = false;
 
 let popupHistoryDepth = 0;
 let isClosingFromPopstate = false;
+let isCleaningHistoryManually = false;
 
 function pushPopupBackState() {
-  if (isClosingFromPopstate) return;
+  if (isClosingFromPopstate || isCleaningHistoryManually) return;
   try {
     history.pushState({ modalDepth: popupHistoryDepth + 1 }, "");
     popupHistoryDepth += 1;
@@ -144,11 +145,15 @@ function pushPopupBackState() {
 function clearPopupBackStateOnManualClose() {
   if (isClosingFromPopstate || popupHistoryDepth <= 0) return;
   popupHistoryDepth -= 1;
+  isCleaningHistoryManually = true;
   try {
     if (history.state && history.state.modalDepth) {
       history.back();
     }
   } catch (err) {}
+  setTimeout(() => {
+    isCleaningHistoryManually = false;
+  }, 60);
 }
 
 function getTopActivePopupCloseFn() {
@@ -183,7 +188,12 @@ function getTopActivePopupCloseFn() {
     return closePhotoManagerModal;
   }
   if (document.getElementById("permissionModal")?.classList.contains("active")) {
-    return denyMediaPermission;
+    return () => {
+      document.getElementById("permissionModal").classList.remove("active");
+      const profileModal = document.getElementById("userProfileModal");
+      if (profileModal) profileModal.classList.add("active");
+      syncUserPopupBackdropScrollLock();
+    };
   }
   if (document.getElementById("userLoginModal")?.classList.contains("active")) {
     return closeUserLoginPopup;
@@ -198,6 +208,10 @@ function getTopActivePopupCloseFn() {
 }
 
 window.addEventListener("popstate", () => {
+  if (isCleaningHistoryManually) {
+    isCleaningHistoryManually = false;
+    return;
+  }
   const closeFn = getTopActivePopupCloseFn();
   if (closeFn) {
     isClosingFromPopstate = true;
@@ -241,6 +255,22 @@ function enforceEightCharPasswordCap(inputEl) {
   }
 }
 
+function syncSendOtpVisibilityOnPassword() {
+  const sendBtn = document.getElementById("sendOtpBtn");
+  const passEl = document.getElementById("userPassword");
+  if (!sendBtn) return;
+
+  const up = storeData.userProfile || {};
+  const activeSession = Boolean(up.isLoggedIn && up.otpVerified && up.phone && !isProfileEditUnlocked);
+  if (activeSession) {
+    sendBtn.style.display = "none";
+    return;
+  }
+
+  const hasPass = Boolean(passEl && passEl.value.trim().length > 0);
+  sendBtn.style.display = hasPass ? "inline-block" : "none";
+}
+
 function initPasswordEightCharGuards() {
   const passIds = ["userPassword", "loginPasswordInput", "forgotNewPasswordInput"];
   passIds.forEach((id) => {
@@ -249,6 +279,9 @@ function initPasswordEightCharGuards() {
     el.setAttribute("maxlength", String(MAX_PASSWORD_CHARS));
     el.addEventListener("input", () => {
       enforceEightCharPasswordCap(el);
+      if (id === "userPassword") {
+        syncSendOtpVisibilityOnPassword();
+      }
       if (id === "loginPasswordInput" && typeof syncLoginButtonState === "function") {
         syncLoginButtonState();
       }
@@ -260,12 +293,6 @@ function keepKeyboardOpenOnPasswordLockPress() {
   if (window.__keepKeyboardOpenOnLockBound) return;
   window.__keepKeyboardOpenOnLockBound = true;
 
-  const lockMap = {
-    toggleUserPasswordEyeBtn: "userPassword",
-    toggleLoginPasswordEyeBtn: "loginPasswordInput",
-    toggleForgotPasswordEyeBtn: "forgotNewPasswordInput"
-  };
-
   const preventBlurOnPointerDown = (e) => {
     const btn = e.target && typeof e.target.closest === "function"
       ? e.target.closest(".plain-pass-toggle")
@@ -276,23 +303,6 @@ function keepKeyboardOpenOnPasswordLockPress() {
 
   document.addEventListener("pointerdown", preventBlurOnPointerDown, true);
   document.addEventListener("mousedown", preventBlurOnPointerDown, true);
-  document.addEventListener("touchstart", preventBlurOnPointerDown, { capture: true, passive: false });
-
-  Object.entries(lockMap).forEach(([btnId, inputId]) => {
-    const btn = document.getElementById(btnId);
-    if (!btn) return;
-    btn.addEventListener("pointerdown", (e) => e.preventDefault(), true);
-    btn.addEventListener("click", () => {
-      const inp = document.getElementById(inputId);
-      if (inp && !inp.disabled) {
-        try {
-          inp.focus({ preventScroll: true });
-        } catch (err) {
-          inp.focus();
-        }
-      }
-    });
-  });
 }
 
 keepKeyboardOpenOnPasswordLockPress();
@@ -302,12 +312,11 @@ function togglePasswordVisibility(inputId, btnId) {
   const btnEl = document.getElementById(btnId);
   if (!inputEl) return;
   enforceEightCharPasswordCap(inputEl);
-  const isHidden = inputEl.type === "password";
-  inputEl.type = isHidden ? "text" : "password";
+  const nextIsText = inputEl.type === "password";
+  inputEl.type = nextIsText ? "text" : "password";
   if (btnEl) {
-    const isRevealed = inputEl.type === "text";
-    btnEl.textContent = isRevealed ? "🔓" : "🔒";
-    btnEl.classList.toggle("is-open", isRevealed);
+    btnEl.textContent = nextIsText ? "🔓" : "🔒";
+    btnEl.classList.toggle("is-open", nextIsText);
   }
   if (!inputEl.disabled) {
     try {
@@ -332,6 +341,9 @@ function setPasswordPopupVisibility(isVisible) {
   const passBox = document.getElementById("passwordPopupBox");
   if (!passBox) return;
   passBox.style.display = isVisible ? "" : "none";
+  if (isVisible) {
+    syncSendOtpVisibilityOnPassword();
+  }
 }
 
 function extractIndianTenDigits(rawPhone) {
@@ -2978,6 +2990,7 @@ function syncSendOtpButtonState() {
   sendBtn.disabled = shouldDisable;
   sendBtn.style.opacity = shouldDisable ? "0.6" : "1";
   sendBtn.style.cursor = shouldDisable ? "not-allowed" : "pointer";
+  syncSendOtpVisibilityOnPassword();
 }
 
 function setSendOtpButtonGlowState(isActiveGreen) {
@@ -3213,8 +3226,8 @@ function populateRegistrationFieldsFromProfile(profileObj) {
       sendBtn.style.display = "none";
       badge.textContent = "Number Verified";
     } else {
-      sendBtn.style.display = "inline-block";
       badge.textContent = "";
+      syncSendOtpVisibilityOnPassword();
     }
   }
   syncSendOtpButtonState();
@@ -3464,7 +3477,6 @@ function closeUserLoginPopup() {
   const regModal = document.getElementById("userProfileModal");
   if (regModal) regModal.classList.add("active");
   syncUserPopupBackdropScrollLock();
-  clearPopupBackStateOnManualClose();
 }
 
 function getRegisteredAccountsByPhone(phoneRaw) {
@@ -3770,19 +3782,20 @@ function handleAvatarCircleClick() {
   } else {
     const profileModal = document.getElementById("userProfileModal");
     if (profileModal) profileModal.classList.remove("active");
-    document.getElementById("permissionModal").classList.add("active");
-    syncUserPopupBackdropScrollLock();
-    pushPopupBackState();
+    const permModal = document.getElementById("permissionModal");
+    if (permModal) {
+      const wasActive = permModal.classList.contains("active");
+      permModal.classList.add("active");
+      syncUserPopupBackdropScrollLock();
+      if (!wasActive) pushPopupBackState();
+    }
   }
 }
 
 function denyMediaPermission() {
-  document.getElementById("permissionModal").classList.remove("active");
-  const profileModal = document.getElementById("userProfileModal");
-  if (profileModal) profileModal.classList.add("active");
+  const permModal = document.getElementById("permissionModal");
+  if (permModal) permModal.classList.add("active");
   syncUserPopupBackdropScrollLock();
-  clearPopupBackStateOnManualClose();
-  alert("Permission denied.");
 }
 
 function allowMediaPermission() {
@@ -4415,6 +4428,7 @@ function saveUserProfile() {
 
 populateAgeDropdownList();
 initPasswordEightCharGuards();
+syncSendOtpVisibilityOnPassword();
 
 window.addEventListener("storage", () => {
   applyNoTapHighlightRule();
@@ -4700,7 +4714,7 @@ if (currentPage === "store") {
       if ((target.id === "userPhone" || target.id === "userPassword") && typeof sendOtpForNumber === "function") {
         e.preventDefault();
         const sendBtn = document.getElementById("sendOtpBtn");
-        if (sendBtn && !sendBtn.disabled) {
+        if (sendBtn && !sendBtn.disabled && sendBtn.style.display !== "none") {
           sendOtpForNumber();
         }
         return;
