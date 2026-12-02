@@ -5,7 +5,7 @@ const SOFT_POPUP_BTN_BG = "#FFEDE5";
 const SOFT_POPUP_BTN_TEXT = "#9A3412";
 const SOFT_POPUP_BTN_BORDER = "#FDBA74";
 
-const FALLBACK_BOX_SIZES = {
+const EDITOR_FALLBACK_BOX_SIZES = {
   miniBox: {
     width: 92,
     height: 122,
@@ -26,44 +26,6 @@ const FALLBACK_BOX_SIZES = {
     priceColor: "#111827",
     textBgTransparent: false
   }
-};
-
-const DEFAULT_OWNER_ADDRESS_OPTIONS = {
-  mode: "manual_gps",
-  allowUserEdit: true,
-  apiKey: "",
-  gpsRequiredOnRegister: false,
-  saveGpsInAccount: true,
-  showGpsBelowAddressBox: true,
-  addressFields: {
-    houseNo: true,
-    streetLandmark: true,
-    city: true,
-    state: true,
-    pinCode: true
-  }
-};
-
-const DEFAULT_OWNER_ORDER_OPTIONS = {
-  chargeType: "free",
-  fixedCharge: 0,
-  freeAboveAmount: 0,
-  deliveryDays: "",
-  deliveryTime: "",
-  paymentCOD: true,
-  paymentOnline: false,
-  upiId: ""
-};
-
-const DEFAULT_OWNER_AUTH_OPTIONS = {
-  registrationEnabled: true,
-  loginEnabled: true,
-  forgotPasswordEnabled: true,
-  otpVerificationEnabled: true,
-  photoUploadEnabled: true,
-  avatarSelectionEnabled: true,
-  googleLoginEnabled: true,
-  facebookLoginEnabled: true
 };
 
 function safeGetStoreDataRef() {
@@ -1796,7 +1758,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
     sec.barGradBottom = prevBotCol;
     sec.barSpacing = prevSpacing;
     modal.remove();
-    renderSections();
+    if (typeof renderSections === "function") renderSections();
     attachOwnerStoreEditHandlers();
   };
 
@@ -2013,7 +1975,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
   applyBtn.onclick = () => {
     syncLiveStrip();
     modal.remove();
-    renderSections();
+    if (typeof renderSections === "function") renderSections();
     attachOwnerStoreEditHandlers();
   };
   bindSoftToAccentButton(applyBtn);
@@ -2038,7 +2000,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
       s.barGradBottom = useTwoColors ? draftBotCol : "";
     });
     modal.remove();
-    renderSections();
+    if (typeof renderSections === "function") renderSections();
     attachOwnerStoreEditHandlers();
     (data.sections || []).forEach((s, idx) => {
       const sEl = document.querySelector(`#sectionsContainer .row-section[data-section-index="${idx}"] .strip-bar`);
@@ -2176,7 +2138,7 @@ function openCustomAdEditorModal(sIdx) {
   clearAdBtn.onclick = () => {
     sec.customAd = null;
     modal.remove();
-    renderSections();
+    if (typeof renderSections === "function") renderSections();
     attachOwnerStoreEditHandlers();
   };
 
@@ -2201,7 +2163,7 @@ function openCustomAdEditorModal(sIdx) {
       };
     }
     modal.remove();
-    renderSections();
+    if (typeof renderSections === "function") renderSections();
     attachOwnerStoreEditHandlers();
   };
   bindSoftToAccentButton(applyBtn);
@@ -2227,10 +2189,10 @@ function getCurrentBoxSizesForEdit() {
     return data.boxSizes;
   }
   if (!data.boxSizes || typeof data.boxSizes !== "object") {
-    data.boxSizes = JSON.parse(JSON.stringify(FALLBACK_BOX_SIZES));
+    data.boxSizes = JSON.parse(JSON.stringify(EDITOR_FALLBACK_BOX_SIZES));
   }
-  data.boxSizes.miniBox = { ...FALLBACK_BOX_SIZES.miniBox, ...(data.boxSizes.miniBox || {}) };
-  data.boxSizes.productBox = { ...FALLBACK_BOX_SIZES.productBox, ...(data.boxSizes.productBox || {}) };
+  data.boxSizes.miniBox = { ...EDITOR_FALLBACK_BOX_SIZES.miniBox, ...(data.boxSizes.miniBox || {}) };
+  data.boxSizes.productBox = { ...EDITOR_FALLBACK_BOX_SIZES.productBox, ...(data.boxSizes.productBox || {}) };
   return data.boxSizes;
 }
 
@@ -2329,7 +2291,7 @@ function openBoxSizePanelModal(targetRowIdx = null) {
       window.applyBoxSizeStyles();
     }
     modal.remove();
-    renderSections();
+    if (typeof renderSections === "function") renderSections();
     attachOwnerStoreEditHandlers();
   };
 
@@ -2558,8 +2520,8 @@ function openBoxSizePanelModal(targetRowIdx = null) {
   resetBtn.style.cssText =
     "min-height:40px;padding:8px 10px;border-radius:10px;font-size:0.8rem;font-weight:700;cursor:pointer;flex-shrink:0;";
   resetBtn.onclick = () => {
-    sizes.miniBox = { ...FALLBACK_BOX_SIZES.miniBox };
-    sizes.productBox = { ...FALLBACK_BOX_SIZES.productBox };
+    sizes.miniBox = { ...EDITOR_FALLBACK_BOX_SIZES.miniBox };
+    sizes.productBox = { ...EDITOR_FALLBACK_BOX_SIZES.productBox };
     (data.sections || []).forEach((s) => {
       if (s) s.customBoxSizes = null;
     });
@@ -2567,7 +2529,7 @@ function openBoxSizePanelModal(targetRowIdx = null) {
     prodSec.syncAll();
     resetBoxItemsNameAndPrice(data);
     applyBoxSizePanelToDom(sizes);
-    renderSections();
+    if (typeof renderSections === "function") renderSections();
     attachOwnerStoreEditHandlers();
     highlightBoxPreview(".mini-box", sizes.miniBox.width, sizes.miniBox.height, accentHex);
     highlightBoxPreview(".item-box", sizes.productBox.width, sizes.productBox.height, accentHex);
@@ -2581,7 +2543,7 @@ function openBoxSizePanelModal(targetRowIdx = null) {
     applyBoxSizePanelToDom(sizes);
     clearBoxPreviewHighlights();
     modal.remove();
-    renderSections();
+    if (typeof renderSections === "function") renderSections();
     attachOwnerStoreEditHandlers();
   };
 
@@ -2678,7 +2640,8 @@ function getTargetBoxCard(sIdx, itemId) {
   const data = getWorkingStoreData();
   const sec = data.sections && data.sections[sIdx];
   if (!sec || !Array.isArray(sec.items)) return null;
-  const topRowLimit = Math.min(MAX_TOP_ROW_BOXES, Math.max(0, Number(data.indexBoxLimit ?? MAX_TOP_ROW_BOXES)));
+  const topCap = typeof MAX_TOP_ROW_BOXES !== "undefined" ? MAX_TOP_ROW_BOXES : 5;
+  const topRowLimit = Math.min(topCap, Math.max(0, Number(data.indexBoxLimit ?? topCap)));
   const list = sIdx === 0 ? sec.items.slice(0, topRowLimit) : sec.items;
   const idx = list.findIndex((i) => i.id === itemId);
   if (idx < 0) return null;
@@ -3407,7 +3370,7 @@ function openCustomTextStylePopup(config) {
       data.titleSize = st.fontSize;
       data.titleColor = st.color;
       modal.remove();
-      renderHeader();
+      if (typeof renderHeader === "function") renderHeader();
       attachOwnerStoreEditHandlers();
     } else if (isSection && secObj) {
       secObj.title = finalText;
@@ -3418,7 +3381,7 @@ function openCustomTextStylePopup(config) {
         });
       }
       modal.remove();
-      renderSections();
+      if (typeof renderSections === "function") renderSections();
       attachOwnerStoreEditHandlers();
     } else if (itemObj) {
       itemObj.name = finalText;
@@ -3444,7 +3407,7 @@ function openCustomTextStylePopup(config) {
         });
       }
       modal.remove();
-      renderSections();
+      if (typeof renderSections === "function") renderSections();
       attachOwnerStoreEditHandlers();
     }
   };
@@ -3651,7 +3614,7 @@ function bindCoverEditorEvents() {
   preview.style.touchAction = "none";
 
   editorArea.addEventListener("pointerdown", (e) => {
-    if (!rawImageObj || e.target.closest("button")) return;
+    if (!rawImageObj || (typeof e.target.closest === "function" && e.target.closest("button"))) return;
     isDraggingImg = true;
     startMouseX = e.clientX;
     startMouseY = e.clientY;
@@ -3955,7 +3918,7 @@ function ensureOwnerInlineFileInput() {
 
 function addCoverInEditMode() {
   const data = getWorkingStoreData();
-  const maxAllowed = typeof MAX_COVER_SLOTS !== "undefined" ? MAX_COVER_SLOTS : 5;
+  const maxAllowed = typeof MAX_COVER_SLOTS !== "undefined" ? MAX_COVER_SLOTS : 10;
   if (!Array.isArray(data.coverSlots)) data.coverSlots = [""];
   if (data.coverSlots.length >= maxAllowed) {
     alert(`Cover limit reached (${maxAllowed} max).`);
@@ -3994,8 +3957,8 @@ function addBoxToSection(sIdx) {
   const data = getWorkingStoreData();
   const sec = data.sections[sIdx];
   if (!sec) return;
-  const topCap = typeof MAX_TOP_ROW_BOXES !== "undefined" ? MAX_TOP_ROW_BOXES : 5;
-  const idxCap = typeof MAX_INDEX_BOXES !== "undefined" ? MAX_INDEX_BOXES : 20;
+  const topCap = typeof MAX_TOP_ROW_BOXES !== "undefined" ? MAX_TOP_ROW_BOXES : 30;
+  const idxCap = typeof MAX_INDEX_BOXES !== "undefined" ? MAX_INDEX_BOXES : 50;
   const rowCap = sIdx === 0 ? topCap : idxCap;
   const maxBoxes = Math.min(rowCap, Math.max(0, Number(data.indexBoxLimit ?? rowCap)));
   const currentCount = sec.items.length;
@@ -4016,7 +3979,7 @@ function addBoxToSection(sIdx) {
     nameStyle: null
   });
 
-  renderSections();
+  if (typeof renderSections === "function") renderSections();
   attachOwnerStoreEditHandlers();
 }
 
@@ -4028,13 +3991,13 @@ function removeBoxFromSection(sIdx) {
   if (sec.items.length <= minBoxes) return;
 
   sec.items.pop();
-  renderSections();
+  if (typeof renderSections === "function") renderSections();
   attachOwnerStoreEditHandlers();
 }
 
 function addBottomStoreRow() {
   const data = getWorkingStoreData();
-  const idxCap = typeof MAX_INDEX_BOXES !== "undefined" ? MAX_INDEX_BOXES : 20;
+  const idxCap = typeof MAX_INDEX_BOXES !== "undefined" ? MAX_INDEX_BOXES : 50;
   const maxRows = Math.min(idxCap, Math.max(1, Number(data.indexBoxLimit ?? idxCap)));
   if (data.sections.length >= maxRows) {
     alert(`Row limit reached (${maxRows} max).`);
@@ -4073,7 +4036,7 @@ function addBottomStoreRow() {
     customAd: null
   });
 
-  renderSections();
+  if (typeof renderSections === "function") renderSections();
   attachOwnerStoreEditHandlers();
 }
 
@@ -4081,7 +4044,7 @@ function removeBottomStoreRow() {
   const data = getWorkingStoreData();
   if (data.sections.length <= 1) return;
   data.sections.pop();
-  renderSections();
+  if (typeof renderSections === "function") renderSections();
   attachOwnerStoreEditHandlers();
 }
 
@@ -4096,7 +4059,7 @@ function enableStoreNameDragOnCover(coverWrap, overlayEl) {
   let startY = 0;
 
   overlayEl.onpointerdown = (e) => {
-    if (e.target.closest("button")) return;
+    if (e.target && typeof e.target.closest === "function" && e.target.closest("button")) return;
     e.stopPropagation();
     dragging = true;
     overlayEl.setPointerCapture(e.pointerId);
@@ -4164,7 +4127,9 @@ function attachOwnerStoreEditHandlers() {
     `padding:6px 14px;border:none;border-radius:8px;background:#ffffff;color:${SOFT_POPUP_BTN_TEXT};font-size:0.8rem;font-weight:800;cursor:pointer;`;
   saveBtn.onclick = () => {
     if (typeof commitDraftStoreData === "function") commitDraftStoreData();
-    if (typeof storeData !== "undefined") draftStoreData = JSON.parse(JSON.stringify(storeData));
+    if (typeof storeData !== "undefined" && typeof draftStoreData !== "undefined") {
+      draftStoreData = JSON.parse(JSON.stringify(storeData));
+    }
     if (typeof renderHeader === "function") renderHeader();
     if (typeof renderSections === "function") renderSections();
     attachOwnerStoreEditHandlers();
@@ -4247,7 +4212,7 @@ function attachOwnerStoreEditHandlers() {
     }
   }
 
-  const topCap = typeof MAX_TOP_ROW_BOXES !== "undefined" ? MAX_TOP_ROW_BOXES : 5;
+  const topCap = typeof MAX_TOP_ROW_BOXES !== "undefined" ? MAX_TOP_ROW_BOXES : 30;
   const topRowLimit = Math.min(topCap, Math.max(0, Number(data.indexBoxLimit ?? topCap)));
 
   const sectionEls = document.querySelectorAll("#sectionsContainer .row-section");
@@ -4466,7 +4431,7 @@ function attachOwnerStoreEditHandlers() {
   document.addEventListener(
     "touchend",
     (e) => {
-      if (e.target && (e.target.closest("#screenPhotoEditor") || e.target.closest("#userStylishPhotoEditorModal"))) {
+      if (e.target && typeof e.target.closest === "function" && (e.target.closest("#screenPhotoEditor") || e.target.closest("#userStylishPhotoEditorModal"))) {
         return;
       }
       const now = Date.now();
@@ -4481,7 +4446,7 @@ function attachOwnerStoreEditHandlers() {
   document.addEventListener(
     "touchmove",
     (e) => {
-      if (e.target && (e.target.closest("#screenPhotoEditor") || e.target.closest("#userStylishPhotoEditorModal"))) {
+      if (e.target && typeof e.target.closest === "function" && (e.target.closest("#screenPhotoEditor") || e.target.closest("#userStylishPhotoEditorModal"))) {
         return;
       }
       if (e.touches && e.touches.length > 1) {
@@ -4495,7 +4460,7 @@ function attachOwnerStoreEditHandlers() {
     document.addEventListener(
       evName,
       (e) => {
-        if (e.target && (e.target.closest("#screenPhotoEditor") || e.target.closest("#userStylishPhotoEditorModal"))) {
+        if (e.target && typeof e.target.closest === "function" && (e.target.closest("#screenPhotoEditor") || e.target.closest("#userStylishPhotoEditorModal"))) {
           return;
         }
         e.preventDefault();
