@@ -227,6 +227,106 @@ window.addEventListener("popstate", () => {
   }
 });
 
+function cleanPopupLabelsAndTitles() {
+  const up = (typeof storeData !== "undefined" && storeData && storeData.userProfile) ? storeData.userProfile : {};
+  const isLoggedInAccount = Boolean(up.isLoggedIn && up.otpVerified && up.phone);
+  const isEditMode = Boolean(isLoggedInAccount && isProfileEditUnlocked);
+
+  const regModal = document.getElementById("userProfileModal");
+  if (regModal) {
+    const titleEl = regModal.querySelector("#registrationPopupTitle, .modal-title, h2, h3");
+    if (titleEl) {
+      if (isEditMode || isLoggedInAccount) {
+        titleEl.textContent = "";
+        titleEl.style.display = "none";
+      } else {
+        titleEl.textContent = "Registration & Login";
+        titleEl.style.display = "";
+      }
+    }
+
+    const firstInp = document.getElementById("userFirstName");
+    const surInp = document.getElementById("userSurname");
+    [firstInp, surInp].forEach((inp) => {
+      if (!inp) return;
+      const wrap = inp.closest(".field-group, .form-group, .input-box, label, div");
+      if (wrap) {
+        wrap.querySelectorAll("label, span, small").forEach((lbl) => {
+          if (lbl.contains(inp) || lbl.id === "toggleUserPasswordEyeBtn") return;
+          const t = (lbl.textContent || "").trim().toLowerCase();
+          if (t === "first name" || t === "surname") {
+            lbl.textContent = "";
+            lbl.style.display = "none";
+          }
+        });
+      }
+      const prev = inp.previousElementSibling;
+      if (prev && prev.tagName !== "INPUT" && prev.tagName !== "SELECT") {
+        const pt = (prev.textContent || "").trim().toLowerCase();
+        if (pt === "first name" || pt === "surname") {
+          prev.textContent = "";
+          prev.style.display = "none";
+        }
+      }
+    });
+  }
+
+  const loginModal = document.getElementById("userLoginModal");
+  if (loginModal) {
+    const forgotView = document.getElementById("forgotRecoveryView");
+    const isForgotOpen = forgotView && forgotView.style.display !== "none";
+    const loginTitle = loginModal.querySelector("#loginPopupTitle, .modal-title, h2, h3");
+    if (loginTitle) {
+      if (isForgotOpen) {
+        loginTitle.textContent = "";
+        loginTitle.style.display = "none";
+      } else {
+        loginTitle.textContent = "Login";
+        loginTitle.style.display = "";
+      }
+    }
+
+    loginModal.querySelectorAll("label, span, small, div").forEach((el) => {
+      if (el.children.length === 0) {
+        const raw = el.textContent || "";
+        if (/\(\s*max\s*8\s*\)/i.test(raw)) {
+          el.textContent = raw.replace(/\(\s*max\s*8\s*\)/gi, "").trim();
+        }
+        if (isForgotOpen) {
+          const low = raw.trim().toLowerCase();
+          if (low === "new password" || low === "login") {
+            el.textContent = "";
+            el.style.display = "none";
+          }
+        }
+      }
+    });
+
+    const forgotPassInp = document.getElementById("forgotNewPasswordInput");
+    if (forgotPassInp) {
+      const fWrap = forgotPassInp.closest(".field-group, .form-group, .input-box, label, div");
+      if (fWrap) {
+        fWrap.querySelectorAll("label, span, small").forEach((lbl) => {
+          if (lbl.contains(forgotPassInp) || lbl.id === "toggleForgotPasswordEyeBtn") return;
+          const lt = (lbl.textContent || "").trim().toLowerCase();
+          if (lt === "new password" || lt.includes("new password")) {
+            lbl.textContent = "";
+            lbl.style.display = "none";
+          }
+        });
+      }
+      const fPrev = forgotPassInp.previousElementSibling;
+      if (fPrev && fPrev.tagName !== "INPUT") {
+        const fpt = (fPrev.textContent || "").trim().toLowerCase();
+        if (fpt === "new password" || fpt.includes("new password")) {
+          fPrev.textContent = "";
+          fPrev.style.display = "none";
+        }
+      }
+    }
+  }
+}
+
 function populateAgeDropdownList() {
   const ageSelect = document.getElementById("userAge");
   if (!ageSelect) return;
@@ -3254,13 +3354,7 @@ function syncRegistrationViewMode() {
     setPasswordPopupVisibility(!isVerifiedNumber);
   }
 
-  const modalHeaderTitle = document.querySelector(
-    "#userProfileModal #registrationPopupTitle, #userProfileModal .modal-title, #userProfileModal h2, #userProfileModal h3"
-  );
-  if (modalHeaderTitle) {
-    modalHeaderTitle.textContent = isEditMode ? "Edit Profile" : "Registration & Login";
-  }
-
+  cleanPopupLabelsAndTitles();
   syncLinkedAccountLabels();
 }
 
@@ -3338,6 +3432,7 @@ function openRegistrationPopup() {
   clearInterval(otpCountdownInterval);
 
   modal.classList.add("active");
+  cleanPopupLabelsAndTitles();
   syncUserPopupBackdropScrollLock();
   if (!wasActive) pushPopupBackState();
 }
@@ -3513,6 +3608,7 @@ function resetForgotPasswordSubViews() {
   if (numDispInput) numDispInput.value = "";
   if (statusEl) statusEl.textContent = "";
   resetEyeButtonToHidden("forgotNewPasswordInput", "toggleForgotPasswordEyeBtn");
+  cleanPopupLabelsAndTitles();
 }
 
 function backToLoginMainFromForgot() {
@@ -3542,6 +3638,7 @@ function openUserLoginPopup() {
   syncLoginButtonState();
 
   loginModal.classList.add("active");
+  cleanPopupLabelsAndTitles();
   syncUserPopupBackdropScrollLock();
   pushPopupBackState();
 }
@@ -3554,6 +3651,7 @@ function closeUserLoginPopup() {
 
   const regModal = document.getElementById("userProfileModal");
   if (regModal) regModal.classList.add("active");
+  cleanPopupLabelsAndTitles();
   syncUserPopupBackdropScrollLock();
 }
 
@@ -3663,6 +3761,7 @@ function startForgotPasswordFlow() {
   if (otpBox) otpBox.style.display = "none";
   if (otpInput) otpInput.value = "";
   if (statusEl) statusEl.textContent = "";
+  cleanPopupLabelsAndTitles();
 }
 
 function sendOtpForForgotNewPassword() {
@@ -3679,7 +3778,7 @@ function sendOtpForForgotNewPassword() {
   const newPass = newPassInput ? normalizePasswordValue(newPassInput.value).trim() : "";
 
   if (!newPass) {
-    showDemoAlertPopup("Please enter a new password (max 8)");
+    showDemoAlertPopup("Please enter a new password");
     return;
   }
 
@@ -3769,6 +3868,7 @@ function verifyForgotPasswordOtp() {
   populateRegistrationFieldsFromProfile(restoredProfile);
   const regModal = document.getElementById("userProfileModal");
   if (regModal) regModal.classList.add("active");
+  cleanPopupLabelsAndTitles();
   syncUserPopupBackdropScrollLock();
 
   renderSections();
@@ -3853,6 +3953,7 @@ function submitUserLogin() {
   populateRegistrationFieldsFromProfile(restoredProfile);
   const regModal = document.getElementById("userProfileModal");
   if (regModal) regModal.classList.add("active");
+  cleanPopupLabelsAndTitles();
   syncUserPopupBackdropScrollLock();
 
   renderSections();
@@ -3881,6 +3982,7 @@ function denyMediaPermission() {
 
   const profileModal = document.getElementById("userProfileModal");
   if (profileModal) profileModal.classList.add("active");
+  cleanPopupLabelsAndTitles();
 
   syncUserPopupBackdropScrollLock();
   clearPopupBackStateOnManualClose();
@@ -3917,6 +4019,7 @@ function closePhotoManagerModal() {
 
   const profileModal = document.getElementById("userProfileModal");
   if (profileModal) profileModal.classList.add("active");
+  cleanPopupLabelsAndTitles();
   syncUserPopupBackdropScrollLock();
   clearPopupBackStateOnManualClose();
 }
@@ -4519,6 +4622,7 @@ function saveUserProfile() {
 populateAgeDropdownList();
 initPasswordEightCharGuards();
 syncSendOtpVisibilityOnPassword();
+cleanPopupLabelsAndTitles();
 
 window.addEventListener("storage", () => {
   applyNoTapHighlightRule();
