@@ -1,4 +1,4 @@
-Console.log("OWNER_EDIT_COMPLETE_V101");
+console.log("OWNER_EDIT_COMPLETE_V101");
 
 const FIXED_EDITOR_COLOR = "#FF631C";
 const SOFT_POPUP_BTN_BG = "#FFEDE5";
