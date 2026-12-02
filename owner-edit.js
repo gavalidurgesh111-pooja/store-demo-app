@@ -2384,7 +2384,8 @@ function getTargetBoxCard(sIdx, itemId) {
   const data = getWorkingStoreData();
   const sec = data.sections && data.sections[sIdx];
   if (!sec || !Array.isArray(sec.items)) return null;
-  const topRowLimit = Math.min(MAX_TOP_ROW_BOXES, Math.max(0, Number(data.indexBoxLimit ?? MAX_TOP_ROW_BOXES)));
+  const topCap = typeof MAX_TOP_ROW_BOXES !== "undefined" ? MAX_TOP_ROW_BOXES : 30;
+  const topRowLimit = Math.min(topCap, Math.max(0, Number(data.indexBoxLimit ?? topCap)));
   const list = sIdx === 0 ? sec.items.slice(0, topRowLimit) : sec.items;
   const idx = list.findIndex((i) => i.id === itemId);
   if (idx < 0) return null;
@@ -4226,10 +4227,4 @@ function initOwnerEditWhenReady() {
   } catch (e) {
     console.error("OWNER_EDIT_INIT_ERROR:", e);
   }
-}
-
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initOwnerEditWhenReady, { once: true });
-} else {
-  setTimeout(initOwnerEditWhenReady, 0);
 }
