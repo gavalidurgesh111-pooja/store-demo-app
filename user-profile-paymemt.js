@@ -1,25 +1,26 @@
 console.log("USER_PROFILE_PAYMENT_MODULE_LOADED");
 
-var againSendOtpCount = typeof againSendOtpCount !== "undefined" ? againSendOtpCount : 0;
-var isOtpTimerRunning = typeof isOtpTimerRunning !== "undefined" ? isOtpTimerRunning : false;
-var hasSentOtpOnce = typeof hasSentOtpOnce !== "undefined" ? hasSentOtpOnce : false;
-var isProfileEditUnlocked = typeof isProfileEditUnlocked !== "undefined" ? isProfileEditUnlocked : false;
+var againSendOtpCount = 0;
+var isOtpTimerRunning = false;
+var hasSentOtpOnce = false;
+var isProfileEditUnlocked = false;
+var isUserPhoneLocked = false;
 
-var forgotOtpTimerInterval = typeof forgotOtpTimerInterval !== "undefined" ? forgotOtpTimerInterval : null;
-var isForgotTimerRunning = typeof isForgotTimerRunning !== "undefined" ? isForgotTimerRunning : false;
-var forgotRealResendCount = typeof forgotRealResendCount !== "undefined" ? forgotRealResendCount : 0;
-var forgotTargetPhone = typeof forgotTargetPhone !== "undefined" ? forgotTargetPhone : "";
-var forgotPendingNewPassword = typeof forgotPendingNewPassword !== "undefined" ? forgotPendingNewPassword : "";
-var forgotOtpVerifiedFlag = typeof forgotOtpVerifiedFlag !== "undefined" ? forgotOtpVerifiedFlag : false;
+var forgotOtpTimerInterval = null;
+var isForgotTimerRunning = false;
+var forgotRealResendCount = 0;
+var forgotTargetPhone = "";
+var forgotPendingNewPassword = "";
+var forgotOtpVerifiedFlag = false;
 
-var popupHistoryDepth = typeof popupHistoryDepth !== "undefined" ? popupHistoryDepth : 0;
-var isClosingFromPopstate = typeof isClosingFromPopstate !== "undefined" ? isClosingFromPopstate : false;
-var isCleaningHistoryManually = typeof isCleaningHistoryManually !== "undefined" ? isCleaningHistoryManually : false;
+var popupHistoryDepth = 0;
+var isClosingFromPopstate = false;
+var isCleaningHistoryManually = false;
 
-var activeOrderItem = typeof activeOrderItem !== "undefined" ? activeOrderItem : null;
-var draftPhoto = typeof draftPhoto !== "undefined" ? draftPhoto : "";
-var tempManagerPhoto = typeof tempManagerPhoto !== "undefined" ? tempManagerPhoto : "";
-var otpCountdownInterval = typeof otpCountdownInterval !== "undefined" ? otpCountdownInterval : null;
+var activeOrderItem = null;
+var draftPhoto = "";
+var tempManagerPhoto = "";
+var otpCountdownInterval = null;
 
 function safeStore() {
   if (typeof storeData !== "undefined" && storeData && typeof storeData === "object") {
@@ -50,6 +51,60 @@ function safeSaveData() {
     try {
       localStorage.setItem("storeOwnerModularV3", JSON.stringify(safeStore()));
     } catch (e) {}
+  }
+}
+
+function attachLockToNumberBox() {
+  const phoneEl = document.getElementById("userPhone");
+  if (!phoneEl) return;
+
+  let holder = phoneEl.parentElement;
+  if (!holder) return;
+
+  if (!holder.classList.contains("phone-input-lock-wrap")) {
+    const wrap = document.createElement("div");
+    wrap.className = "phone-input-lock-wrap";
+    wrap.style.cssText = "position:relative;display:flex;align-items:center;flex:1;";
+    phoneEl.parentNode.insertBefore(wrap, phoneEl);
+    wrap.appendChild(phoneEl);
+    holder = wrap;
+  }
+
+  phoneEl.style.width = "100%";
+  phoneEl.style.paddingRight = "36px";
+  phoneEl.style.boxSizing = "border-box";
+
+  let lockBtn = document.getElementById("toggleUserPhoneLockBtn");
+  if (!lockBtn) {
+    lockBtn = document.createElement("button");
+    lockBtn.type = "button";
+    lockBtn.id = "toggleUserPhoneLockBtn";
+    lockBtn.className = "plain-pass-toggle";
+    lockBtn.title = "Lock/Unlock Number";
+    lockBtn.textContent = "🔒";
+    lockBtn.onclick = () => {
+      isUserPhoneLocked = !isUserPhoneLocked;
+      syncNumberBoxLockState();
+    };
+    holder.appendChild(lockBtn);
+  }
+
+  syncNumberBoxLockState();
+}
+
+function syncNumberBoxLockState() {
+  const phoneEl = document.getElementById("userPhone");
+  const lockBtn = document.getElementById("toggleUserPhoneLockBtn");
+  const up = safeStore().userProfile || {};
+  const isLoggedInAccount = Boolean(up.isLoggedIn && up.otpVerified && up.phone);
+
+  if (phoneEl) {
+    phoneEl.readOnly = Boolean(isUserPhoneLocked || isLoggedInAccount);
+    phoneEl.style.background = (isUserPhoneLocked || isLoggedInAccount) ? "#F8FAFC" : "#FFFFFF";
+  }
+  if (lockBtn) {
+    lockBtn.textContent = isUserPhoneLocked ? "🔒" : "🔓";
+    lockBtn.classList.toggle("is-open", !isUserPhoneLocked);
   }
 }
 
@@ -527,6 +582,7 @@ function applyAuthServicesRestrictions() {
 function cleanPopupLabelsAndTitles() {
   placeAvatarCircleAtTop();
   ensureUserAddressInputInForm();
+  attachLockToNumberBox();
 
   const up = safeStore().userProfile || {};
   const isLoggedInAccount = Boolean(up.isLoggedIn && up.otpVerified && up.phone);
@@ -552,7 +608,7 @@ function cleanPopupLabelsAndTitles() {
       const wrap = inp.closest(".field-group, .form-group, .input-box, label, div");
       if (wrap) {
         wrap.querySelectorAll("label, span, small").forEach((lbl) => {
-          if (lbl.contains(inp) || lbl.id === "toggleUserPasswordEyeBtn") return;
+          if (lbl.contains(inp) || lbl.id === "toggleUserPasswordEyeBtn" || lbl.id === "toggleUserPhoneLockBtn") return;
           const t = (lbl.textContent || "").trim().toLowerCase();
           if (t === "first name" || t === "surname") {
             lbl.textContent = "";
@@ -1624,6 +1680,7 @@ function syncLinkedAccountLabels() {
 
 function syncRegistrationViewMode() {
   ensureUserAddressInputInForm();
+  attachLockToNumberBox();
   const up = safeStore().userProfile || {};
   const isLoggedInAccount = Boolean(up.isLoggedIn && up.otpVerified && up.phone);
   const isVerifiedNumber = Boolean(up.otpVerified && up.phone);
@@ -1682,6 +1739,7 @@ function syncRegistrationViewMode() {
     setPasswordPopupVisibility(!isVerifiedNumber);
   }
 
+  syncNumberBoxLockState();
   cleanPopupLabelsAndTitles();
   syncLinkedAccountLabels();
 }
@@ -1695,6 +1753,7 @@ function enableProfileEditMode() {
 function populateRegistrationFieldsFromProfile(profileObj) {
   populateAgeDropdownList();
   ensureUserAddressInputInForm();
+  attachLockToNumberBox();
   const up = profileObj || {};
   const activeSession = Boolean(up.isLoggedIn && up.otpVerified && up.phone);
 
@@ -1740,6 +1799,7 @@ function populateRegistrationFieldsFromProfile(profileObj) {
 function openRegistrationPopup() {
   populateAgeDropdownList();
   ensureUserAddressInputInForm();
+  attachLockToNumberBox();
   const modal = document.getElementById("userProfileModal");
   if (!modal) return;
   const wasActive = modal.classList.contains("active");
@@ -1748,6 +1808,7 @@ function openRegistrationPopup() {
   isOtpTimerRunning = false;
   hasSentOtpOnce = false;
   isProfileEditUnlocked = false;
+  isUserPhoneLocked = false;
 
   populateRegistrationFieldsFromProfile(up);
 
@@ -1826,6 +1887,7 @@ function logoutUserAccount() {
   isOtpTimerRunning = false;
   hasSentOtpOnce = false;
   isProfileEditUnlocked = false;
+  isUserPhoneLocked = false;
   draftPhoto = "";
 
   const sData = safeStore();
@@ -3004,6 +3066,7 @@ function saveUserProfile() {
 
   sData.userProfile = updatedProfile;
   isProfileEditUnlocked = false;
+  isUserPhoneLocked = false;
 
   const accKey = `user-${updatedProfile.phone}`;
   const existingIdx = sData.activeUsers.findIndex(
@@ -3029,11 +3092,23 @@ function saveUserProfile() {
   }
 }
 
+let userProfilePaymentInitialized = false;
+
 function initUserProfilePaymentModule() {
+  if (userProfilePaymentInitialized) {
+    attachLockToNumberBox();
+    populateAgeDropdownList();
+    syncSendOtpVisibilityOnPassword();
+    cleanPopupLabelsAndTitles();
+    return;
+  }
+  userProfilePaymentInitialized = true;
+
   applyFreshPopupSurfaceTheme();
   applyProfilePopupSaveButtonsTheme();
   bindProfileButtonsGlowOnPress();
   bindUserPopupsScrollPrevent();
+  attachLockToNumberBox();
   populateAgeDropdownList();
   initPasswordEightCharGuards();
   syncSendOtpVisibilityOnPassword();
