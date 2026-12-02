@@ -5,67 +5,428 @@ const SOFT_POPUP_BTN_BG = "#FFEDE5";
 const SOFT_POPUP_BTN_TEXT = "#9A3412";
 const SOFT_POPUP_BTN_BORDER = "#FDBA74";
 
-function getEditorFixedColor() {
-  return FIXED_EDITOR_COLOR;
+const DEFAULT_OWNER_ADDRESS_OPTIONS = {
+  mode: "manual_gps", // "manual_gps" | "external_api"
+  allowUserEdit: true,
+  apiKey: ""
+};
+
+const DEFAULT_OWNER_ORDER_OPTIONS = {
+  chargeType: "free", // "free" | "fixed" | "free_above"
+  fixedCharge: 0,
+  freeAboveAmount: 0,
+  deliveryDays: "",
+  deliveryTime: "",
+  paymentCOD: true,
+  paymentOnline: false,
+  upiId: ""
+};
+
+const DEFAULT_OWNER_AUTH_OPTIONS = {
+  registrationEnabled: true,
+  loginEnabled: true,
+  forgotPasswordEnabled: true,
+  otpVerificationEnabled: true,
+  photoUploadEnabled: true,
+  googleLoginEnabled: true,
+  facebookLoginEnabled: true
+};
+
+function getOwnerAddressOptions(data) {
+  const src = data && data.addressConfig && typeof data.addressConfig === "object" ? data.addressConfig : {};
+  return {
+    mode: src.mode === "external_api" ? "external_api" : "manual_gps",
+    allowUserEdit: src.allowUserEdit !== undefined ? Boolean(src.allowUserEdit) : true,
+    apiKey: typeof src.apiKey === "string" ? src.apiKey : ""
+  };
 }
 
-function setButtonSoftIdleStyle(btn) {
-  if (!btn) return;
-  btn.style.background = SOFT_POPUP_BTN_BG;
-  btn.style.backgroundColor = SOFT_POPUP_BTN_BG;
-  btn.style.color = SOFT_POPUP_BTN_TEXT;
-  btn.style.border = `1px solid ${SOFT_POPUP_BTN_BORDER}`;
+function getOwnerOrderOptions(data) {
+  const src = data && data.deliveryConfig && typeof data.deliveryConfig === "object" ? data.deliveryConfig : {};
+  return {
+    chargeType: ["free", "fixed", "free_above"].includes(src.chargeType) ? src.chargeType : "free",
+    fixedCharge: Number.isFinite(Number(src.fixedCharge)) ? Number(src.fixedCharge) : 0,
+    freeAboveAmount: Number.isFinite(Number(src.freeAboveAmount)) ? Number(src.freeAboveAmount) : 0,
+    deliveryDays: typeof src.deliveryDays === "string" ? src.deliveryDays : "",
+    deliveryTime: typeof src.deliveryTime === "string" ? src.deliveryTime : "",
+    paymentCOD: src.paymentCOD !== undefined ? Boolean(src.paymentCOD) : true,
+    paymentOnline: Boolean(src.paymentOnline),
+    upiId: typeof src.upiId === "string" ? src.upiId : ""
+  };
 }
 
-function setButtonActiveAccentStyle(btn, hexColor = getEditorFixedColor()) {
-  if (!btn) return;
-  const activeHex = hexColor || getEditorFixedColor();
-  btn.style.background = activeHex;
-  btn.style.backgroundColor = activeHex;
-  btn.style.color = "#ffffff";
-  btn.style.border = `1px solid ${activeHex}`;
+function getOwnerAuthOptions(data) {
+  const src = data && data.authServices && typeof data.authServices === "object" ? data.authServices : {};
+  return {
+    registrationEnabled: src.registrationEnabled !== undefined ? Boolean(src.registrationEnabled) : true,
+    loginEnabled: src.loginEnabled !== undefined ? Boolean(src.loginEnabled) : true,
+    forgotPasswordEnabled: src.forgotPasswordEnabled !== undefined ? Boolean(src.forgotPasswordEnabled) : true,
+    otpVerificationEnabled: src.otpVerificationEnabled !== undefined ? Boolean(src.otpVerificationEnabled) : true,
+    photoUploadEnabled: src.photoUploadEnabled !== undefined ? Boolean(src.photoUploadEnabled) : true,
+    googleLoginEnabled: src.googleLoginEnabled !== undefined ? Boolean(src.googleLoginEnabled) : true,
+    facebookLoginEnabled: src.facebookLoginEnabled !== undefined ? Boolean(src.facebookLoginEnabled) : true
+  };
 }
 
-function bindSoftToAccentButton(btn, { isSelected = false, onBeforeClick = null, onAfterClick = null } = {}) {
-  if (!btn) return;
+function removeOwnerSelectionModalIfExists() {
+  const existing = document.getElementById("ownerChoicesSelectionModal");
+  if (existing) existing.remove();
+}
 
-  const syncVisualState = () => {
-    if (isSelected) {
-      setButtonActiveAccentStyle(btn);
+function openOwnerChoicesSelectionModal() {
+  removeOwnerSelectionModalIfExists();
+  const data = getWorkingStoreData();
+
+  const addrOpts = getOwnerAddressOptions(data);
+  const orderOpts = getOwnerOrderOptions(data);
+  const authOpts = getOwnerAuthOptions(data);
+
+  let selAddrMode = addrOpts.mode;
+  let selAllowEdit = addrOpts.allowUserEdit;
+  let selChargeType = orderOpts.chargeType;
+  let selPayCOD = orderOpts.paymentCOD;
+  let selPayOnline = orderOpts.paymentOnline;
+
+  const authState = { ...authOpts };
+
+  const modal = document.createElement("div");
+  modal.id = "ownerChoicesSelectionModal";
+  modal.style.cssText =
+    "position:fixed;inset:0;z-index:165;background:rgba(15,23,42,0.58);display:flex;align-items:center;justify-content:center;padding:12px;";
+
+  const card = document.createElement("div");
+  card.style.cssText =
+    "width:100%;max-width:420px;max-height:84vh;overflow-y:auto;background:#ffffff;border-radius:14px;padding:14px 16px;box-shadow:0 14px 34px rgba(15,23,42,0.3);display:flex;flex-direction:column;gap:12px;color:#111827;";
+
+  const header = document.createElement("div");
+  header.style.cssText =
+    "display:flex;justify-content:space-between;align-items:center;padding-bottom:8px;border-bottom:1px solid #e2e8f0;";
+
+  const title = document.createElement("span");
+  title.textContent = "Store Options (Selection)";
+  title.style.cssText = "font-size:0.98rem;font-weight:800;color:#111827;";
+
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.textContent = "X";
+  closeBtn.style.cssText =
+    "border:none;background:#f8fafc;border-radius:8px;min-width:32px;min-height:32px;font-weight:700;color:#334155;cursor:pointer;";
+  closeBtn.onclick = () => modal.remove();
+
+  header.appendChild(title);
+  header.appendChild(closeBtn);
+
+  // 1. Login & Registration Choices
+  const authBox = document.createElement("div");
+  authBox.style.cssText =
+    "border:1px solid #e2e8f0;background:#f8fafc;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;";
+
+  const authHead = document.createElement("span");
+  authHead.textContent = "Registration & Login Choices";
+  authHead.style.cssText = `font-size:0.86rem;font-weight:800;color:${SOFT_POPUP_BTN_TEXT};`;
+  authBox.appendChild(authHead);
+
+  const authItems = [
+    ["registrationEnabled", "Registration"],
+    ["loginEnabled", "Login"],
+    ["forgotPasswordEnabled", "Forgot Password"],
+    ["otpVerificationEnabled", "OTP Verification"],
+    ["photoUploadEnabled", "Photo / Avatar"],
+    ["googleLoginEnabled", "Google"],
+    ["facebookLoginEnabled", "Facebook"]
+  ];
+
+  authItems.forEach(([key, lblText]) => {
+    const row = document.createElement("div");
+    row.style.cssText =
+      "display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 2px;";
+
+    const lbl = document.createElement("span");
+    lbl.textContent = lblText;
+    lbl.style.cssText = "font-size:0.82rem;font-weight:700;color:#1e293b;";
+
+    const choiceBtn = document.createElement("button");
+    choiceBtn.type = "button";
+    choiceBtn.style.cssText =
+      "min-width:74px;padding:5px 10px;border-radius:8px;font-size:0.76rem;font-weight:800;cursor:pointer;";
+
+    const syncChoiceBtn = () => {
+      const on = Boolean(authState[key]);
+      choiceBtn.textContent = on ? "Keep (ON)" : "Off";
+      if (on) {
+        setButtonActiveAccentStyle(choiceBtn);
+      } else {
+        setButtonSoftIdleStyle(choiceBtn);
+      }
+    };
+
+    choiceBtn.onclick = () => {
+      authState[key] = !authState[key];
+      syncChoiceBtn();
+    };
+
+    syncChoiceBtn();
+    row.appendChild(lbl);
+    row.appendChild(choiceBtn);
+    authBox.appendChild(row);
+  });
+
+  // 2. Address Choices
+  const addrBox = document.createElement("div");
+  addrBox.style.cssText =
+    "border:1px solid #e2e8f0;background:#f8fafc;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;";
+
+  const addrHead = document.createElement("span");
+  addrHead.textContent = "Address Choice";
+  addrHead.style.cssText = `font-size:0.86rem;font-weight:800;color:${SOFT_POPUP_BTN_TEXT};`;
+  addrBox.appendChild(addrHead);
+
+  const addrModeRow = document.createElement("div");
+  addrModeRow.style.cssText = "display:flex;gap:6px;";
+
+  const manualModeBtn = document.createElement("button");
+  manualModeBtn.type = "button";
+  manualModeBtn.textContent = "Manual / GPS";
+  manualModeBtn.style.cssText =
+    "flex:1;padding:7px 8px;border-radius:8px;font-size:0.78rem;font-weight:800;cursor:pointer;";
+
+  const apiModeBtn = document.createElement("button");
+  apiModeBtn.type = "button";
+  apiModeBtn.textContent = "External API";
+  apiModeBtn.style.cssText =
+    "flex:1;padding:7px 8px;border-radius:8px;font-size:0.78rem;font-weight:800;cursor:pointer;";
+
+  const apiKeyInput = document.createElement("input");
+  apiKeyInput.type = "text";
+  apiKeyInput.value = addrOpts.apiKey;
+  apiKeyInput.placeholder = "External API Key (if External API selected)";
+  apiKeyInput.style.cssText =
+    "width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;color:#111827;background:#ffffff;box-sizing:border-box;";
+
+  const editAllowBtn = document.createElement("button");
+  editAllowBtn.type = "button";
+  editAllowBtn.style.cssText =
+    "padding:6px 10px;border-radius:8px;font-size:0.78rem;font-weight:800;cursor:pointer;";
+
+  const syncAddrUI = () => {
+    if (selAddrMode === "external_api") {
+      setButtonActiveAccentStyle(apiModeBtn);
+      setButtonSoftIdleStyle(manualModeBtn);
+      apiKeyInput.style.display = "block";
     } else {
-      setButtonSoftIdleStyle(btn);
+      setButtonActiveAccentStyle(manualModeBtn);
+      setButtonSoftIdleStyle(apiModeBtn);
+      apiKeyInput.style.display = "none";
+    }
+
+    editAllowBtn.textContent = selAllowEdit ? "User Can Edit: Yes" : "User Can Edit: No";
+    if (selAllowEdit) {
+      setButtonActiveAccentStyle(editAllowBtn);
+    } else {
+      setButtonSoftIdleStyle(editAllowBtn);
     }
   };
 
-  syncVisualState();
+  manualModeBtn.onclick = () => {
+    selAddrMode = "manual_gps";
+    syncAddrUI();
+  };
 
-  btn.addEventListener("pointerdown", () => {
-    setButtonActiveAccentStyle(btn);
+  apiModeBtn.onclick = () => {
+    selAddrMode = "external_api";
+    syncAddrUI();
+  };
+
+  editAllowBtn.onclick = () => {
+    selAllowEdit = !selAllowEdit;
+    syncAddrUI();
+  };
+
+  syncAddrUI();
+  addrModeRow.appendChild(manualModeBtn);
+  addrModeRow.appendChild(apiModeBtn);
+  addrBox.appendChild(addrModeRow);
+  addrBox.appendChild(apiKeyInput);
+  addrBox.appendChild(editAllowBtn);
+
+  // 3. Order, Delivery & Payment Choices
+  const orderBox = document.createElement("div");
+  orderBox.style.cssText =
+    "border:1px solid #e2e8f0;background:#f8fafc;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;";
+
+  const orderHead = document.createElement("span");
+  orderHead.textContent = "Order, Delivery & Payment Choices";
+  orderHead.style.cssText = `font-size:0.86rem;font-weight:800;color:${SOFT_POPUP_BTN_TEXT};`;
+  orderBox.appendChild(orderHead);
+
+  const chargeRow = document.createElement("div");
+  chargeRow.style.cssText = "display:flex;gap:6px;";
+
+  const chargeTypes = [
+    ["free", "Free"],
+    ["fixed", "Fixed"],
+    ["free_above", "Free Above"]
+  ];
+  const chargeBtns = {};
+
+  const fixedChargeInput = document.createElement("input");
+  fixedChargeInput.type = "number";
+  fixedChargeInput.min = "0";
+  fixedChargeInput.value = String(orderOpts.fixedCharge);
+  fixedChargeInput.placeholder = "Charge Amount";
+  fixedChargeInput.style.cssText =
+    "width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;color:#111827;background:#ffffff;box-sizing:border-box;";
+
+  const freeAboveInput = document.createElement("input");
+  freeAboveInput.type = "number";
+  freeAboveInput.min = "0";
+  freeAboveInput.value = String(orderOpts.freeAboveAmount);
+  freeAboveInput.placeholder = "Free Above Amount";
+  freeAboveInput.style.cssText =
+    "width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;color:#111827;background:#ffffff;box-sizing:border-box;";
+
+  const syncChargeUI = () => {
+    chargeTypes.forEach(([cKey]) => {
+      const b = chargeBtns[cKey];
+      if (!b) return;
+      if (selChargeType === cKey) {
+        setButtonActiveAccentStyle(b);
+      } else {
+        setButtonSoftIdleStyle(b);
+      }
+    });
+    fixedChargeInput.style.display = selChargeType === "free" ? "none" : "block";
+    freeAboveInput.style.display = selChargeType === "free_above" ? "block" : "none";
+  };
+
+  chargeTypes.forEach(([cKey, cLbl]) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = cLbl;
+    b.style.cssText =
+      "flex:1;padding:6px 8px;border-radius:8px;font-size:0.76rem;font-weight:800;cursor:pointer;";
+    b.onclick = () => {
+      selChargeType = cKey;
+      syncChargeUI();
+    };
+    chargeBtns[cKey] = b;
+    chargeRow.appendChild(b);
   });
 
-  const releasePress = () => {
-    syncVisualState();
+  syncChargeUI();
+
+  const daysInput = document.createElement("input");
+  daysInput.type = "text";
+  daysInput.value = orderOpts.deliveryDays;
+  daysInput.placeholder = "Delivery Days (e.g. 2-3 Days)";
+  daysInput.style.cssText =
+    "width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;color:#111827;background:#ffffff;box-sizing:border-box;";
+
+  const timeInput = document.createElement("input");
+  timeInput.type = "text";
+  timeInput.value = orderOpts.deliveryTime;
+  timeInput.placeholder = "Delivery Time (e.g. Before 8 PM)";
+  timeInput.style.cssText =
+    "width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;color:#111827;background:#ffffff;box-sizing:border-box;";
+
+  const payRow = document.createElement("div");
+  payRow.style.cssText = "display:flex;gap:6px;";
+
+  const codBtn = document.createElement("button");
+  codBtn.type = "button";
+  codBtn.style.cssText =
+    "flex:1;padding:6px 8px;border-radius:8px;font-size:0.76rem;font-weight:800;cursor:pointer;";
+
+  const onlineBtn = document.createElement("button");
+  onlineBtn.type = "button";
+  onlineBtn.style.cssText =
+    "flex:1;padding:6px 8px;border-radius:8px;font-size:0.76rem;font-weight:800;cursor:pointer;";
+
+  const upiInput = document.createElement("input");
+  upiInput.type = "text";
+  upiInput.value = orderOpts.upiId;
+  upiInput.placeholder = "UPI ID (if Online selected)";
+  upiInput.style.cssText =
+    "width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;color:#111827;background:#ffffff;box-sizing:border-box;";
+
+  const syncPayUI = () => {
+    codBtn.textContent = selPayCOD ? "COD: ON" : "COD: Off";
+    if (selPayCOD) setButtonActiveAccentStyle(codBtn);
+    else setButtonSoftIdleStyle(codBtn);
+
+    onlineBtn.textContent = selPayOnline ? "Online: ON" : "Online: Off";
+    if (selPayOnline) {
+      setButtonActiveAccentStyle(onlineBtn);
+      upiInput.style.display = "block";
+    } else {
+      setButtonSoftIdleStyle(onlineBtn);
+      upiInput.style.display = "none";
+    }
   };
 
-  btn.addEventListener("pointerup", releasePress);
-  btn.addEventListener("pointerleave", releasePress);
-  btn.addEventListener("pointercancel", releasePress);
-
-  const originalOnClick = btn.onclick;
-  btn.onclick = (e) => {
-    if (typeof onBeforeClick === "function") onBeforeClick(e);
-    setButtonActiveAccentStyle(btn);
-    if (typeof originalOnClick === "function") originalOnClick(e);
-    if (typeof onAfterClick === "function") onAfterClick(e);
+  codBtn.onclick = () => {
+    selPayCOD = !selPayCOD;
+    if (!selPayCOD && !selPayOnline) selPayCOD = true;
+    syncPayUI();
   };
 
-  return {
-    setSelected: (val) => {
-      isSelected = Boolean(val);
-      syncVisualState();
-    },
-    refresh: syncVisualState
+  onlineBtn.onclick = () => {
+    selPayOnline = !selPayOnline;
+    if (!selPayCOD && !selPayOnline) selPayCOD = true;
+    syncPayUI();
   };
+
+  syncPayUI();
+  payRow.appendChild(codBtn);
+  payRow.appendChild(onlineBtn);
+
+  orderBox.appendChild(chargeRow);
+  orderBox.appendChild(fixedChargeInput);
+  orderBox.appendChild(freeAboveInput);
+  orderBox.appendChild(daysInput);
+  orderBox.appendChild(timeInput);
+  orderBox.appendChild(payRow);
+  orderBox.appendChild(upiInput);
+
+  // Apply Selections into Draft
+  const footer = document.createElement("div");
+  footer.style.cssText = "display:flex;justify-content:flex-end;gap:8px;margin-top:4px;";
+
+  const applyBtn = document.createElement("button");
+  applyBtn.type = "button";
+  applyBtn.textContent = "Apply Choices";
+  applyBtn.style.cssText =
+    "padding:8px 16px;border-radius:10px;font-size:0.84rem;font-weight:800;cursor:pointer;";
+  applyBtn.onclick = () => {
+    data.authServices = { ...authState };
+    data.addressConfig = {
+      mode: selAddrMode,
+      allowUserEdit: selAllowEdit,
+      apiKey: apiKeyInput.value.trim()
+    };
+    data.deliveryConfig = {
+      chargeType: selChargeType,
+      fixedCharge: Math.max(0, Number(fixedChargeInput.value) || 0),
+      freeAboveAmount: Math.max(0, Number(freeAboveInput.value) || 0),
+      deliveryDays: daysInput.value.trim(),
+      deliveryTime: timeInput.value.trim(),
+      paymentCOD: selPayCOD,
+      paymentOnline: selPayOnline,
+      upiId: upiInput.value.trim()
+    };
+    modal.remove();
+  };
+  bindSoftToAccentButton(applyBtn);
+
+  footer.appendChild(applyBtn);
+
+  card.appendChild(header);
+  card.appendChild(authBox);
+  card.appendChild(addrBox);
+  card.appendChild(orderBox);
+  card.appendChild(footer);
+  modal.appendChild(card);
+  document.body.appendChild(modal);
 }
 
 function openOwnerStoreEditView() {
@@ -144,6 +505,7 @@ function removeOwnerStoreEditUI() {
   removeCustomAdModalIfExists();
   removeCoverHeightModalIfExists();
   removeCoverManagerModalIfExists();
+  removeOwnerSelectionModalIfExists();
   document.querySelectorAll(".owner-inline-edit-btn").forEach((btn) => btn.remove());
   document.querySelectorAll(".owner-square-side-mark").forEach((el) => el.remove());
 }
@@ -2263,7 +2625,7 @@ function openCustomTextStylePopup(config) {
         opt.value === st.fontFamily &&
         (opt.italic ? "italic" : "normal") === st.fontStyle &&
         Number(opt.weight) === Number(st.fontWeight) &&
-        Number(o.letterSpacing) === Number(st.letterSpacing);
+        Number(opt.letterSpacing) === Number(st.letterSpacing);
       ctrl.setSelected(active);
     });
     syncChooseFontBtnLabel();
@@ -3390,6 +3752,7 @@ function attachOwnerStoreEditHandlers() {
   toolsRow.appendChild(makeToolBtn("Store Name", () => openStoreNameEditorPopup()));
   toolsRow.appendChild(makeToolBtn("Cover", () => openCoverManagerModal()));
   toolsRow.appendChild(makeToolBtn("Theme Color", () => openCustomColourPickerModal()));
+  toolsRow.appendChild(makeToolBtn("Options", () => openOwnerChoicesSelectionModal()));
   toolsRow.appendChild(
     makeToolBtn(
       allStripsHidden ? "Show All Strips" : "Hide All Strips",
