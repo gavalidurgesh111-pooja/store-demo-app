@@ -3254,6 +3254,13 @@ function syncRegistrationViewMode() {
     setPasswordPopupVisibility(!isVerifiedNumber);
   }
 
+  const modalHeaderTitle = document.querySelector(
+    "#userProfileModal #registrationPopupTitle, #userProfileModal .modal-title, #userProfileModal h2, #userProfileModal h3"
+  );
+  if (modalHeaderTitle) {
+    modalHeaderTitle.textContent = isEditMode ? "Edit Profile" : "Registration & Login";
+  }
+
   syncLinkedAccountLabels();
 }
 
