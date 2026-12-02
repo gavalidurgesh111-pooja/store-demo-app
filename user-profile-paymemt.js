@@ -2965,13 +2965,4 @@ function initUserProfilePaymentModule() {
   initPasswordEightCharGuards();
   syncSendOtpVisibilityOnPassword();
   cleanPopupLabelsAndTitles();
-  if (document.body && document.body.getAttribute("data-page") === "profile") {
-    openRegistrationPopup();
-  }
-}
-
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initUserProfilePaymentModule, { once: true });
-} else {
-  initUserProfilePaymentModule();
 }
