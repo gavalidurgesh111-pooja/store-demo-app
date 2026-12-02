@@ -16,6 +16,34 @@ const DEFAULT_THEME_COLOR = "#FF631C";
 const DEFAULT_STRIP_BG_COLOR = "#FFEDE5";
 const DEFAULT_STRIP_TEXT_COLOR = "#9A3412";
 
+const DEFAULT_ADDRESS_CONFIG = {
+  mode: "manual_gps", // "manual_gps" | "external_api"
+  allowUserEdit: true,
+  providerName: "external",
+  apiKey: ""
+};
+
+const DEFAULT_DELIVERY_CONFIG = {
+  chargeType: "fixed", // "free" | "fixed" | "free_above"
+  fixedCharge: 40,
+  freeAboveAmount: 499,
+  deliveryDays: "2-3 Days",
+  deliveryTime: "Before 8 PM",
+  paymentCOD: true,
+  paymentOnline: true,
+  upiId: ""
+};
+
+const DEFAULT_AUTH_SERVICES_CONFIG = {
+  registrationEnabled: true,
+  loginEnabled: true,
+  forgotPasswordEnabled: true,
+  otpVerificationEnabled: true,
+  googleLoginEnabled: true,
+  facebookLoginEnabled: true,
+  photoUploadEnabled: true
+};
+
 const DEFAULT_BOX_SIZES = {
   miniBox: {
     width: 92,
@@ -123,6 +151,65 @@ function formatAvatarForStoreBox(src) {
     return str.replace(/rx='60'/g, "rx='0'").replace(/rx="60"/g, 'rx="0"');
   }
   return str;
+}
+
+function normalizeAddressConfig(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  const mode = src.mode === "external_api" ? "external_api" : "manual_gps";
+  return {
+    mode,
+    allowUserEdit: src.allowUserEdit !== undefined ? Boolean(src.allowUserEdit) : true,
+    providerName: typeof src.providerName === "string" && src.providerName.trim() ? src.providerName.trim() : "external",
+    apiKey: typeof src.apiKey === "string" ? src.apiKey.trim() : ""
+  };
+}
+
+function normalizeDeliveryConfig(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  const chargeType = ["free", "fixed", "free_above"].includes(src.chargeType) ? src.chargeType : "fixed";
+  const fixedCharge = Math.max(0, Number(src.fixedCharge ?? DEFAULT_DELIVERY_CONFIG.fixedCharge) || 0);
+  const freeAboveAmount = Math.max(0, Number(src.freeAboveAmount ?? DEFAULT_DELIVERY_CONFIG.freeAboveAmount) || 0);
+  const deliveryDays = String(src.deliveryDays ?? DEFAULT_DELIVERY_CONFIG.deliveryDays).trim() || "2-3 Days";
+  const deliveryTime = String(src.deliveryTime ?? DEFAULT_DELIVERY_CONFIG.deliveryTime).trim() || "Anytime";
+  const paymentCOD = src.paymentCOD !== undefined ? Boolean(src.paymentCOD) : true;
+  const paymentOnline = src.paymentOnline !== undefined ? Boolean(src.paymentOnline) : true;
+  const upiId = typeof src.upiId === "string" ? src.upiId.trim() : "";
+
+  return {
+    chargeType,
+    fixedCharge,
+    freeAboveAmount,
+    deliveryDays,
+    deliveryTime,
+    paymentCOD: !paymentCOD && !paymentOnline ? true : paymentCOD,
+    paymentOnline,
+    upiId
+  };
+}
+
+function normalizeAuthServicesConfig(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  return {
+    registrationEnabled: src.registrationEnabled !== undefined ? Boolean(src.registrationEnabled) : true,
+    loginEnabled: src.loginEnabled !== undefined ? Boolean(src.loginEnabled) : true,
+    forgotPasswordEnabled: src.forgotPasswordEnabled !== undefined ? Boolean(src.forgotPasswordEnabled) : true,
+    otpVerificationEnabled: src.otpVerificationEnabled !== undefined ? Boolean(src.otpVerificationEnabled) : true,
+    googleLoginEnabled: src.googleLoginEnabled !== undefined ? Boolean(src.googleLoginEnabled) : true,
+    facebookLoginEnabled: src.facebookLoginEnabled !== undefined ? Boolean(src.facebookLoginEnabled) : true,
+    photoUploadEnabled: src.photoUploadEnabled !== undefined ? Boolean(src.photoUploadEnabled) : true
+  };
+}
+
+function calculateDeliveryCharge(subtotal, cfg) {
+  const d = normalizeDeliveryConfig(cfg);
+  const sub = Math.max(0, Number(subtotal) || 0);
+  if (sub === 0) return 0;
+  if (d.chargeType === "free") return 0;
+  if (d.chargeType === "fixed") return d.fixedCharge;
+  if (d.chargeType === "free_above") {
+    return sub >= d.freeAboveAmount ? 0 : d.fixedCharge;
+  }
+  return 0;
 }
 
 const DEFAULT_SECTION_TITLES = Array.from({ length: 15 }, () => "Name");
@@ -250,30 +337,286 @@ function placeAvatarCircleAtTop() {
   avatarTrigger.style.setProperty("margin-bottom", "10px", "important");
 }
 
+function requestLiveLocationForInput(targetInputId) {
+  const inputEl = document.getElementById(targetInputId);
+  if (!inputEl) return;
+
+  if (!navigator.geolocation) {
+    showDemoAlertPopup("Location is not supported on this device/browser");
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const lat = Number(pos.coords.latitude).toFixed(5);
+      const lng = Number(pos.coords.longitude).toFixed(5);
+      const addrCfg = normalizeAddressConfig(getWorkingStoreData().addressConfig);
+
+      const applyFill = (textVal) => {
+        inputEl.value = textVal;
+        inputEl.dispatchEvent(new Event("input", { bubbles: true }));
+      };
+
+      if (addrCfg.mode === "external_api" && addrCfg.apiKey) {
+        fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`)
+          .then((r) => r.json())
+          .then((d) => {
+            if (d && d.display_name) {
+              applyFill(d.display_name);
+            } else {
+              applyFill(`GPS: ${lat}, ${lng}`);
+            }
+          })
+          .catch(() => {
+            applyFill(`GPS: ${lat}, ${lng}`);
+          });
+      } else {
+        applyFill(`GPS: ${lat}, ${lng}`);
+      }
+    },
+    () => {
+      showDemoAlertPopup("Location permission denied or unavailable");
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+}
+
+function attachAddressToolsToContainer(hostParent, anchorEl, inputId, allowEdit = true) {
+  if (!hostParent || !anchorEl) return;
+  const wrapId = `${inputId}AddressToolsWrap`;
+  let wrap = document.getElementById(wrapId);
+  if (!wrap) {
+    wrap = document.createElement("div");
+    wrap.id = wrapId;
+    wrap.style.cssText =
+      "display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;width:100%;";
+
+    const gpsBtn = document.createElement("button");
+    gpsBtn.type = "button";
+    gpsBtn.id = `${inputId}LiveLocationBtn`;
+    gpsBtn.textContent = "Live Location";
+    gpsBtn.style.cssText =
+      `padding:5px 10px;border-radius:8px;border:1px solid #FDBA74;background:${DEFAULT_STRIP_BG_COLOR};color:${DEFAULT_STRIP_TEXT_COLOR};font-size:0.76rem;font-weight:700;cursor:pointer;`;
+    gpsBtn.onclick = () => requestLiveLocationForInput(inputId);
+
+    const hintSpan = document.createElement("span");
+    hintSpan.id = `${inputId}AddressModeHint`;
+    hintSpan.style.cssText = "font-size:0.73rem;color:#64748b;font-weight:600;";
+
+    wrap.appendChild(gpsBtn);
+    wrap.appendChild(hintSpan);
+    anchorEl.parentElement.insertBefore(wrap, anchorEl.nextSibling);
+  }
+
+  const addrCfg = normalizeAddressConfig(getWorkingStoreData().addressConfig);
+  const inputEl = document.getElementById(inputId);
+  const hintSpan = document.getElementById(`${inputId}AddressModeHint`);
+  const gpsBtn = document.getElementById(`${inputId}LiveLocationBtn`);
+
+  if (inputEl) {
+    const canEdit = Boolean(allowEdit && addrCfg.allowUserEdit);
+    inputEl.readOnly = !canEdit;
+    inputEl.style.background = canEdit ? "#FFFFFF" : "#F8FAFC";
+  }
+  if (gpsBtn) {
+    gpsBtn.style.display = addrCfg.allowUserEdit ? "inline-flex" : "none";
+  }
+  if (hintSpan) {
+    if (addrCfg.mode === "external_api") {
+      hintSpan.textContent = addrCfg.apiKey
+        ? `Auto Address (${addrCfg.providerName || "API"})`
+        : "Auto Address (No API Key - Manual/GPS)";
+    } else {
+      hintSpan.textContent = addrCfg.allowUserEdit ? "Manual / GPS (Editable)" : "GPS Locked";
+    }
+  }
+}
+
 function ensureUserAddressInputInForm() {
-  if (document.getElementById("userAddress")) return;
   const regModal = document.getElementById("userProfileModal");
   if (!regModal) return;
 
-  const phoneEl = document.getElementById("userPhone");
-  const genderEl = document.getElementById("userGender");
-  const anchorEl = (phoneEl && phoneEl.closest(".field-group, .form-group, .input-box, .row, div:not(.modal-card)"))
-    || phoneEl
-    || (genderEl && genderEl.closest(".field-group, .form-group, .input-box, .row, div:not(.modal-card)"))
-    || genderEl;
+  let addrInput = document.getElementById("userAddress");
+  if (!addrInput) {
+    const phoneEl = document.getElementById("userPhone");
+    const genderEl = document.getElementById("userGender");
+    const anchorEl = (phoneEl && phoneEl.closest(".field-group, .form-group, .input-box, .row, div:not(.modal-card)"))
+      || phoneEl
+      || (genderEl && genderEl.closest(".field-group, .form-group, .input-box, .row, div:not(.modal-card)"))
+      || genderEl;
 
-  const addrInput = document.createElement("input");
-  addrInput.type = "text";
-  addrInput.id = "userAddress";
-  addrInput.placeholder = "Address";
-  addrInput.style.cssText =
-    "width:100%;padding:9px 11px;border-radius:10px;border:1px solid #CBD5E1;background:#FFFFFF;color:#111827;font-size:0.88rem;box-sizing:border-box;margin-top:8px;";
+    addrInput = document.createElement("input");
+    addrInput.type = "text";
+    addrInput.id = "userAddress";
+    addrInput.placeholder = "Address";
+    addrInput.style.cssText =
+      "width:100%;padding:9px 11px;border-radius:10px;border:1px solid #CBD5E1;background:#FFFFFF;color:#111827;font-size:0.88rem;box-sizing:border-box;margin-top:8px;";
 
-  if (anchorEl && anchorEl.parentElement) {
-    anchorEl.parentElement.insertBefore(addrInput, anchorEl.nextSibling);
-  } else {
-    const card = regModal.querySelector(".modal-card") || regModal;
-    card.appendChild(addrInput);
+    if (anchorEl && anchorEl.parentElement) {
+      anchorEl.parentElement.insertBefore(addrInput, anchorEl.nextSibling);
+    } else {
+      const card = regModal.querySelector(".modal-card") || regModal;
+      card.appendChild(addrInput);
+    }
+  }
+
+  const up = (typeof storeData !== "undefined" && storeData && storeData.userProfile) ? storeData.userProfile : {};
+  const isLoggedInAccount = Boolean(up.isLoggedIn && up.otpVerified && up.phone);
+  const canEditFields = !isLoggedInAccount || isProfileEditUnlocked;
+  attachAddressToolsToContainer(regModal, addrInput, "userAddress", canEditFields);
+}
+
+function ensureOrderPopupEnhancements(item) {
+  const orderModal = document.getElementById("orderModal");
+  if (!orderModal) return;
+
+  const data = getWorkingStoreData();
+  const delCfg = normalizeDeliveryConfig(data.deliveryConfig);
+  const up = data.userProfile || {};
+  const isLoggedIn = Boolean(up.isLoggedIn && up.otpVerified);
+
+  const qtyInput = document.getElementById("orderQty");
+  const customerInput = document.getElementById("orderCustomer");
+  const anchorEl = (qtyInput && qtyInput.closest(".field-group, .form-group, .input-box, .row, div:not(.modal-card)"))
+    || qtyInput
+    || (customerInput && customerInput.closest(".field-group, .form-group, .input-box, .row, div:not(.modal-card)"))
+    || customerInput;
+
+  let panel = document.getElementById("orderCheckoutDetailsPanel");
+  if (!panel) {
+    panel = document.createElement("div");
+    panel.id = "orderCheckoutDetailsPanel";
+    panel.style.cssText =
+      "margin-top:10px;padding:10px 12px;border:1px solid #E2E8F0;border-radius:12px;background:#F8FAFC;display:flex;flex-direction:column;gap:8px;color:#111827;font-size:0.84rem;";
+
+    panel.innerHTML = `
+      <div>
+        <div style="font-weight:700;margin-bottom:4px;">Delivery Address</div>
+        <input id="orderAddressInput" type="text" placeholder="Enter Delivery Address" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid #CBD5E1;background:#FFFFFF;color:#111827;font-size:0.85rem;box-sizing:border-box;" />
+      </div>
+      <div id="orderDeliveryEtaRow" style="display:flex;justify-content:space-between;gap:8px;font-weight:600;color:#334155;"></div>
+      <div id="orderDeliveryChargeRow" style="display:flex;justify-content:space-between;gap:8px;font-weight:600;color:#334155;"></div>
+      <div>
+        <div style="font-weight:700;margin-bottom:4px;">Payment Method</div>
+        <select id="orderPaymentMethodSelect" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid #CBD5E1;background:#FFFFFF;color:#111827;font-size:0.85rem;box-sizing:border-box;"></select>
+      </div>
+      <div id="orderTotalSummaryRow" style="display:flex;justify-content:space-between;align-items:center;padding-top:6px;border-top:1px dashed #CBD5E1;font-size:0.92rem;font-weight:800;color:#111827;"></div>
+    `;
+
+    if (anchorEl && anchorEl.parentElement) {
+      anchorEl.parentElement.insertBefore(panel, anchorEl.nextSibling);
+    } else {
+      const card = orderModal.querySelector(".modal-card") || orderModal;
+      card.appendChild(panel);
+    }
+  }
+
+  const orderAddrInput = document.getElementById("orderAddressInput");
+  if (orderAddrInput) {
+    const savedAddr = isLoggedIn ? (up.address || "") : "";
+    orderAddrInput.value = savedAddr;
+    attachAddressToolsToContainer(panel, orderAddrInput, "orderAddressInput", true);
+  }
+
+  const paySelect = document.getElementById("orderPaymentMethodSelect");
+  if (paySelect) {
+    paySelect.innerHTML = "";
+    if (delCfg.paymentCOD) {
+      const optCod = document.createElement("option");
+      optCod.value = "Cash on Delivery (COD)";
+      optCod.textContent = "Cash on Delivery (COD)";
+      paySelect.appendChild(optCod);
+    }
+    if (delCfg.paymentOnline) {
+      const optOnline = document.createElement("option");
+      optOnline.value = delCfg.upiId ? `Online / UPI (${delCfg.upiId})` : "Online / UPI";
+      optOnline.textContent = delCfg.upiId ? `Online / UPI (${delCfg.upiId})` : "Online / UPI";
+      paySelect.appendChild(optOnline);
+    }
+  }
+
+  const recalculateOrderSummary = () => {
+    const activeIt = item || activeOrderItem;
+    const unitPrice = activeIt ? getNumericItemPrice(activeIt) : 0;
+    const qtyVal = Math.max(1, parseInt(document.getElementById("orderQty")?.value || "1", 10) || 1);
+    const subtotal = Number((unitPrice * qtyVal).toFixed(2));
+    const charge = calculateDeliveryCharge(subtotal, delCfg);
+    const grandTotal = Number((subtotal + charge).toFixed(2));
+
+    const etaRow = document.getElementById("orderDeliveryEtaRow");
+    if (etaRow) {
+      etaRow.innerHTML = `<span>Delivery In: ${delCfg.deliveryDays}</span><span>Time: ${delCfg.deliveryTime}</span>`;
+    }
+
+    const chargeRow = document.getElementById("orderDeliveryChargeRow");
+    if (chargeRow) {
+      const chargeLabel = charge === 0 ? "Free" : `₹${charge}`;
+      const ruleNote = delCfg.chargeType === "free_above" ? ` (Free above ₹${delCfg.freeAboveAmount})` : "";
+      chargeRow.innerHTML = `<span>Delivery Charge${ruleNote}</span><span>${chargeLabel}</span>`;
+    }
+
+    const totalRow = document.getElementById("orderTotalSummaryRow");
+    if (totalRow) {
+      totalRow.innerHTML = `<span>Total Payable</span><span>₹${grandTotal}</span>`;
+    }
+  };
+
+  if (qtyInput) {
+    qtyInput.oninput = recalculateOrderSummary;
+    qtyInput.onchange = recalculateOrderSummary;
+  }
+  recalculateOrderSummary();
+}
+
+function applyAuthServicesRestrictions() {
+  const authCfg = normalizeAuthServicesConfig(getWorkingStoreData().authServices);
+
+  const regModal = document.getElementById("userProfileModal");
+  if (regModal) {
+    const up = storeData.userProfile || {};
+    const isLoggedInAccount = Boolean(up.isLoggedIn && up.otpVerified && up.phone);
+
+    if (!authCfg.registrationEnabled && !isLoggedInAccount) {
+      const regTitle = regModal.querySelector("#registrationPopupTitle, .modal-title, h2, h3");
+      if (regTitle) regTitle.textContent = "Login";
+      ["userFirstName", "userSurname", "userAge", "userGender", "userAddress", "userPhone", "passwordPopupBox", "sendOtpBtn", "otpStripPopup"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const wrap = el.closest(".field-group, .form-group, .input-box, div:not(.modal-card)") || el;
+        if (wrap && wrap !== regModal && !wrap.classList.contains("modal-card")) {
+          wrap.style.display = "none";
+        } else {
+          el.style.display = "none";
+        }
+      });
+      const saveBtn = regModal.querySelector("#saveProfileBtn, [onclick*='saveUserProfile']");
+      if (saveBtn) saveBtn.style.display = "none";
+    }
+
+    const loginBtn = document.getElementById("openLoginPopupBtn");
+    if (loginBtn && !isLoggedInAccount) {
+      loginBtn.style.display = authCfg.loginEnabled ? "inline-flex" : "none";
+    }
+
+    const gBtn = document.querySelector("#googleLoginBtn, [onclick*='Google'], #linkGoogleBtn");
+    if (gBtn) gBtn.style.display = authCfg.googleLoginEnabled ? "" : "none";
+
+    const fBtn = document.querySelector("#facebookLoginBtn, [onclick*='Facebook'], #linkFacebookBtn");
+    if (fBtn) fBtn.style.display = authCfg.facebookLoginEnabled ? "" : "none";
+
+    const avatarTrigger = document.getElementById("avatarCircleTrigger");
+    if (avatarTrigger && !authCfg.photoUploadEnabled) {
+      avatarTrigger.style.pointerEvents = "none";
+      avatarTrigger.style.opacity = "0.6";
+    }
+  }
+
+  const loginModal = document.getElementById("userLoginModal");
+  if (loginModal) {
+    const forgotBtn = loginModal.querySelector("#forgotPasswordBtn, [onclick*='startForgotPasswordFlow']");
+    if (forgotBtn) {
+      forgotBtn.style.display = authCfg.forgotPasswordEnabled ? "" : "none";
+    }
   }
 }
 
@@ -386,6 +729,8 @@ function cleanPopupLabelsAndTitles() {
       }
     }
   }
+
+  applyAuthServicesRestrictions();
 }
 
 function populateAgeDropdownList() {
@@ -429,6 +774,12 @@ function syncSendOtpVisibilityOnPassword() {
   const passEl = document.getElementById("userPassword");
   const phoneEl = document.getElementById("userPhone");
   if (!sendBtn) return;
+
+  const authCfg = normalizeAuthServicesConfig(getWorkingStoreData().authServices);
+  if (!authCfg.otpVerificationEnabled) {
+    sendBtn.style.display = "none";
+    return;
+  }
 
   const up = storeData.userProfile || {};
   const activeSession = Boolean(up.isLoggedIn && up.otpVerified && up.phone && !isProfileEditUnlocked);
@@ -2091,6 +2442,9 @@ function buildInitialData() {
     titleColor: STORE_NAME_COLORS[0],
     titleStyle: createDefaultTextStyle({ fontSize: 30, fontWeight: 700, color: STORE_NAME_COLORS[0] }),
     boxSizes: normalizeBoxSizes(DEFAULT_BOX_SIZES),
+    addressConfig: normalizeAddressConfig(DEFAULT_ADDRESS_CONFIG),
+    deliveryConfig: normalizeDeliveryConfig(DEFAULT_DELIVERY_CONFIG),
+    authServices: normalizeAuthServicesConfig(DEFAULT_AUTH_SERVICES_CONFIG),
     themeColor: DEFAULT_THEME_COLOR,
     coverImg: "",
     coverSlots: [""],
@@ -2143,6 +2497,10 @@ function normalizeStoreData(raw) {
     data.userProfile.isLoggedIn = Boolean(data.userProfile.otpVerified && data.userProfile.phone);
   }
   data.userProfile.age = normalizeValidAgeValue(data.userProfile.age || "");
+
+  data.addressConfig = normalizeAddressConfig(data.addressConfig);
+  data.deliveryConfig = normalizeDeliveryConfig(data.deliveryConfig);
+  data.authServices = normalizeAuthServicesConfig(data.authServices);
 
   if (!Array.isArray(data.ownerFolders) || data.ownerFolders.length < 14) {
     data.ownerFolders = base.ownerFolders;
@@ -2742,6 +3100,7 @@ function openOrderModal(sectionIdx, itemId) {
   const fullName = up.isLoggedIn ? [up.firstName, up.surname].filter(Boolean).join(" ") : "";
   document.getElementById("orderCustomer").value = fullName;
   document.getElementById("orderQty").value = "1";
+  ensureOrderPopupEnhancements(item);
   document.getElementById("orderModal").classList.add("active");
   pushPopupBackState();
 }
@@ -2754,13 +3113,19 @@ function closeOrderModal() {
 
 function confirmOrder() {
   if (!activeOrderItem) return;
+  const delCfg = normalizeDeliveryConfig(getWorkingStoreData().deliveryConfig);
   const up = storeData.userProfile || {};
   const loggedInUser = Boolean(up.isLoggedIn && up.otpVerified);
   const defaultName = loggedInUser ? ([up.firstName, up.surname].filter(Boolean).join(" ") || "Customer") : "Customer";
   const customer = document.getElementById("orderCustomer").value.trim() || defaultName;
   const qty = Math.max(1, parseInt(document.getElementById("orderQty").value, 10) || 1);
   const unitPrice = getNumericItemPrice(activeOrderItem);
-  const amount = Number((unitPrice * qty).toFixed(2));
+  const subtotal = Number((unitPrice * qty).toFixed(2));
+  const deliveryCharge = calculateDeliveryCharge(subtotal, delCfg);
+  const amount = Number((subtotal + deliveryCharge).toFixed(2));
+  const deliveryAddress = (document.getElementById("orderAddressInput")?.value || (loggedInUser ? up.address : "") || "").trim();
+  const paymentMethod = document.getElementById("orderPaymentMethodSelect")?.value || (delCfg.paymentCOD ? "Cash on Delivery (COD)" : "Online / UPI");
+
   const cleanItemName = activeOrderItem.name !== undefined && activeOrderItem.name !== null && String(activeOrderItem.name).length > 0
     ? String(activeOrderItem.name)
     : "Item";
@@ -2768,6 +3133,7 @@ function confirmOrder() {
   storeData.orders.push({
     customer,
     customerPhone: loggedInUser ? (up.phone || "") : "",
+    customerAddress: deliveryAddress,
     otpVerified: loggedInUser,
     customerPhoto: loggedInUser ? (up.photo || "") : "",
     itemId: activeOrderItem.id,
@@ -2776,12 +3142,21 @@ function confirmOrder() {
     itemPriceText: formatItemPriceDisplay(activeOrderItem),
     itemImg: activeOrderItem.img || "",
     qty,
-    amount
+    subtotal,
+    deliveryCharge,
+    amount,
+    paymentMethod,
+    deliveryDays: delCfg.deliveryDays,
+    deliveryTime: delCfg.deliveryTime
   });
+
+  if (loggedInUser && deliveryAddress) {
+    storeData.userProfile.address = deliveryAddress;
+  }
 
   saveData();
   closeOrderModal();
-  alert(`Order Placed: ${cleanItemName} (${amount})`);
+  alert(`Order Placed: ${cleanItemName} | Total: ₹${amount} | ${paymentMethod}`);
 }
 
 function openPinModal() {
@@ -3109,6 +3484,10 @@ function renderBuyersTab() {
       : "";
     const phoneLine = orderPhone || savedPhone;
     const cleanItem = String(o.itemName || "").trim() || "Item";
+    const metaParts = [`${cleanItem} x ${o.qty}`];
+    if (phoneLine) metaParts.push(phoneLine);
+    if (o.paymentMethod) metaParts.push(o.paymentMethod);
+    if (o.customerAddress) metaParts.push(o.customerAddress);
 
     const row = document.createElement("div");
     row.className = "list-row-card";
@@ -3117,7 +3496,7 @@ function renderBuyersTab() {
         ${thumbHtml}
         <div>
           <div class="row-main-text">${o.customer}</div>
-          <div class="row-sub-text">${cleanItem} x ${o.qty}${phoneLine ? ` - ${phoneLine}` : ""}</div>
+          <div class="row-sub-text">${metaParts.join(" - ")}</div>
         </div>
       </div>
       <div class="row-actions">
@@ -3691,6 +4070,12 @@ function backToLoginMainFromForgot() {
 }
 
 function openUserLoginPopup() {
+  const authCfg = normalizeAuthServicesConfig(getWorkingStoreData().authServices);
+  if (!authCfg.loginEnabled) {
+    showDemoAlertPopup("Login is currently disabled by store owner");
+    return;
+  }
+
   const regModal = document.getElementById("userProfileModal");
   if (regModal) regModal.classList.remove("active");
 
@@ -3786,6 +4171,12 @@ function startForgotOtpTimer(seconds = 30) {
 }
 
 function startForgotPasswordFlow() {
+  const authCfg = normalizeAuthServicesConfig(getWorkingStoreData().authServices);
+  if (!authCfg.forgotPasswordEnabled) {
+    showDemoAlertPopup("Forgot password is currently disabled by store owner");
+    return;
+  }
+
   const phoneEl = document.getElementById("loginPhoneInput");
   const rawPhone = phoneEl ? phoneEl.value.trim() : "";
 
@@ -4037,6 +4428,12 @@ function submitUserLogin() {
 }
 
 function handleAvatarCircleClick() {
+  const authCfg = normalizeAuthServicesConfig(getWorkingStoreData().authServices);
+  if (!authCfg.photoUploadEnabled) {
+    showDemoAlertPopup("Photo upload is currently disabled by store owner");
+    return;
+  }
+
   if (storeData.mediaPermissionGranted) {
     openPhotoManagerModal();
   } else {
@@ -4467,8 +4864,9 @@ function resetOtpOnPhoneChange() {
   hasSentOtpOnce = false;
   storeData.userProfile.otpVerified = false;
   setPasswordPopupVisibility(true);
+  const authCfg = normalizeAuthServicesConfig(getWorkingStoreData().authServices);
   const loginBtn = document.getElementById("openLoginPopupBtn");
-  if (loginBtn && !(storeData.userProfile && storeData.userProfile.isLoggedIn)) {
+  if (loginBtn && authCfg.loginEnabled && !(storeData.userProfile && storeData.userProfile.isLoggedIn)) {
     loginBtn.style.display = "inline-flex";
   }
   const badge = document.getElementById("phoneVerifiedBadge");
@@ -4500,6 +4898,12 @@ function startOtpTimer(seconds = 30) {
 }
 
 function sendOtpForNumber() {
+  const authCfg = normalizeAuthServicesConfig(getWorkingStoreData().authServices);
+  if (!authCfg.otpVerificationEnabled) {
+    showDemoAlertPopup("OTP verification is currently disabled by store owner");
+    return;
+  }
+
   if (isOtpTimerRunning || hasSentOtpOnce || isProfileEditUnlocked) return;
   const rawPhone = document.getElementById("userPhone").value;
   if (!isValidIndianMobileNumber(rawPhone)) {
@@ -4602,6 +5006,16 @@ function verifyUserOtp() {
 }
 
 function socialRegister(provider) {
+  const authCfg = normalizeAuthServicesConfig(getWorkingStoreData().authServices);
+  if (provider === "Google" && !authCfg.googleLoginEnabled) {
+    showDemoAlertPopup("Google login is currently disabled by store owner");
+    return;
+  }
+  if (provider === "Facebook" && !authCfg.facebookLoginEnabled) {
+    showDemoAlertPopup("Facebook login is currently disabled by store owner");
+    return;
+  }
+
   const up = storeData.userProfile || {};
   const linked = Array.isArray(up.linkedProviders) ? [...up.linkedProviders] : [];
   if (!linked.includes(provider)) {
@@ -4631,9 +5045,12 @@ function socialRegister(provider) {
 
 function saveUserProfile() {
   ensureUserAddressInputInForm();
+  const authCfg = normalizeAuthServicesConfig(getWorkingStoreData().authServices);
   const prevProfile = storeData.userProfile || {};
   const enteredPhone = document.getElementById("userPhone").value.trim();
-  const isPhoneVerified = Boolean(prevProfile.otpVerified) && isValidIndianMobileNumber(enteredPhone);
+  const isPhoneVerified = authCfg.otpVerificationEnabled
+    ? (Boolean(prevProfile.otpVerified) && isValidIndianMobileNumber(enteredPhone))
+    : isValidIndianMobileNumber(enteredPhone);
 
   if (!isPhoneVerified) {
     showDemoAlertPopup("Please verify mobile number with OTP first");
