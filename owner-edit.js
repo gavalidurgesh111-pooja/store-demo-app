@@ -6,13 +6,13 @@ const SOFT_POPUP_BTN_TEXT = "#9A3412";
 const SOFT_POPUP_BTN_BORDER = "#FDBA74";
 
 const DEFAULT_OWNER_ADDRESS_OPTIONS = {
-  mode: "manual_gps", // "manual_gps" | "external_api"
+  mode: "manual_gps",
   allowUserEdit: true,
   apiKey: ""
 };
 
 const DEFAULT_OWNER_ORDER_OPTIONS = {
-  chargeType: "free", // "free" | "fixed" | "free_above"
+  chargeType: "free",
   fixedCharge: 0,
   freeAboveAmount: 0,
   deliveryDays: "",
@@ -86,7 +86,6 @@ function openOwnerChoicesSelectionModal() {
   let selChargeType = orderOpts.chargeType;
   let selPayCOD = orderOpts.paymentCOD;
   let selPayOnline = orderOpts.paymentOnline;
-
   const authState = { ...authOpts };
 
   const modal = document.createElement("div");
@@ -388,7 +387,6 @@ function openOwnerChoicesSelectionModal() {
   orderBox.appendChild(payRow);
   orderBox.appendChild(upiInput);
 
-  // Apply Selections into Draft
   const footer = document.createElement("div");
   footer.style.cssText = "display:flex;justify-content:flex-end;gap:8px;margin-top:4px;";
 
@@ -427,6 +425,69 @@ function openOwnerChoicesSelectionModal() {
   card.appendChild(footer);
   modal.appendChild(card);
   document.body.appendChild(modal);
+}
+
+function getEditorFixedColor() {
+  return FIXED_EDITOR_COLOR;
+}
+
+function setButtonSoftIdleStyle(btn) {
+  if (!btn) return;
+  btn.style.background = SOFT_POPUP_BTN_BG;
+  btn.style.backgroundColor = SOFT_POPUP_BTN_BG;
+  btn.style.color = SOFT_POPUP_BTN_TEXT;
+  btn.style.border = `1px solid ${SOFT_POPUP_BTN_BORDER}`;
+}
+
+function setButtonActiveAccentStyle(btn, hexColor = getEditorFixedColor()) {
+  if (!btn) return;
+  const activeHex = hexColor || getEditorFixedColor();
+  btn.style.background = activeHex;
+  btn.style.backgroundColor = activeHex;
+  btn.style.color = "#ffffff";
+  btn.style.border = `1px solid ${activeHex}`;
+}
+
+function bindSoftToAccentButton(btn, { isSelected = false, onBeforeClick = null, onAfterClick = null } = {}) {
+  if (!btn) return;
+
+  const syncVisualState = () => {
+    if (isSelected) {
+      setButtonActiveAccentStyle(btn);
+    } else {
+      setButtonSoftIdleStyle(btn);
+    }
+  };
+
+  syncVisualState();
+
+  btn.addEventListener("pointerdown", () => {
+    setButtonActiveAccentStyle(btn);
+  });
+
+  const releasePress = () => {
+    syncVisualState();
+  };
+
+  btn.addEventListener("pointerup", releasePress);
+  btn.addEventListener("pointerleave", releasePress);
+  btn.addEventListener("pointercancel", releasePress);
+
+  const originalOnClick = btn.onclick;
+  btn.onclick = (e) => {
+    if (typeof onBeforeClick === "function") onBeforeClick(e);
+    setButtonActiveAccentStyle(btn);
+    if (typeof originalOnClick === "function") originalOnClick(e);
+    if (typeof onAfterClick === "function") onAfterClick(e);
+  };
+
+  return {
+    setSelected: (val) => {
+      isSelected = Boolean(val);
+      syncVisualState();
+    },
+    refresh: syncVisualState
+  };
 }
 
 function openOwnerStoreEditView() {
