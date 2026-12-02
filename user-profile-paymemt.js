@@ -1,5 +1,58 @@
 console.log("USER_PROFILE_PAYMENT_MODULE_LOADED");
 
+var againSendOtpCount = typeof againSendOtpCount !== "undefined" ? againSendOtpCount : 0;
+var isOtpTimerRunning = typeof isOtpTimerRunning !== "undefined" ? isOtpTimerRunning : false;
+var hasSentOtpOnce = typeof hasSentOtpOnce !== "undefined" ? hasSentOtpOnce : false;
+var isProfileEditUnlocked = typeof isProfileEditUnlocked !== "undefined" ? isProfileEditUnlocked : false;
+
+var forgotOtpTimerInterval = typeof forgotOtpTimerInterval !== "undefined" ? forgotOtpTimerInterval : null;
+var isForgotTimerRunning = typeof isForgotTimerRunning !== "undefined" ? isForgotTimerRunning : false;
+var forgotRealResendCount = typeof forgotRealResendCount !== "undefined" ? forgotRealResendCount : 0;
+var forgotTargetPhone = typeof forgotTargetPhone !== "undefined" ? forgotTargetPhone : "";
+var forgotPendingNewPassword = typeof forgotPendingNewPassword !== "undefined" ? forgotPendingNewPassword : "";
+var forgotOtpVerifiedFlag = typeof forgotOtpVerifiedFlag !== "undefined" ? forgotOtpVerifiedFlag : false;
+
+var popupHistoryDepth = typeof popupHistoryDepth !== "undefined" ? popupHistoryDepth : 0;
+var isClosingFromPopstate = typeof isClosingFromPopstate !== "undefined" ? isClosingFromPopstate : false;
+var isCleaningHistoryManually = typeof isCleaningHistoryManually !== "undefined" ? isCleaningHistoryManually : false;
+
+var activeOrderItem = typeof activeOrderItem !== "undefined" ? activeOrderItem : null;
+var draftPhoto = typeof draftPhoto !== "undefined" ? draftPhoto : "";
+var tempManagerPhoto = typeof tempManagerPhoto !== "undefined" ? tempManagerPhoto : "";
+var otpCountdownInterval = typeof otpCountdownInterval !== "undefined" ? otpCountdownInterval : null;
+
+function safeStore() {
+  if (typeof storeData !== "undefined" && storeData && typeof storeData === "object") {
+    return storeData;
+  }
+  return {
+    userProfile: {},
+    activeUsers: [],
+    orders: [],
+    mediaPermissionGranted: false,
+    addressConfig: {},
+    deliveryConfig: {},
+    authServices: {}
+  };
+}
+
+function safeWorkingStore() {
+  if (typeof getWorkingStoreData === "function") {
+    return getWorkingStoreData() || safeStore();
+  }
+  return safeStore();
+}
+
+function safeSaveData() {
+  if (typeof saveData === "function") {
+    saveData();
+  } else {
+    try {
+      localStorage.setItem("storeOwnerModularV3", JSON.stringify(safeStore()));
+    } catch (e) {}
+  }
+}
+
 function formatAvatarForStoreBox(src) {
   if (!src) return "";
   const str = String(src);
@@ -200,7 +253,7 @@ function requestLiveLocationForInput(targetInputId) {
     (pos) => {
       const lat = Number(pos.coords.latitude).toFixed(5);
       const lng = Number(pos.coords.longitude).toFixed(5);
-      const addrCfg = normalizeAddressConfig(getWorkingStoreData().addressConfig);
+      const addrCfg = normalizeAddressConfig(safeWorkingStore().addressConfig);
 
       const applyFill = (textVal) => {
         inputEl.value = textVal;
@@ -258,7 +311,7 @@ function attachAddressToolsToContainer(hostParent, anchorEl, inputId, allowEdit 
     anchorEl.parentElement.insertBefore(wrap, anchorEl.nextSibling);
   }
 
-  const addrCfg = normalizeAddressConfig(getWorkingStoreData().addressConfig);
+  const addrCfg = normalizeAddressConfig(safeWorkingStore().addressConfig);
   const inputEl = document.getElementById(inputId);
   const hintSpan = document.getElementById(`${inputId}AddressModeHint`);
   const gpsBtn = document.getElementById(`${inputId}LiveLocationBtn`);
@@ -310,7 +363,7 @@ function ensureUserAddressInputInForm() {
     }
   }
 
-  const up = (typeof storeData !== "undefined" && storeData && storeData.userProfile) ? storeData.userProfile : {};
+  const up = safeStore().userProfile || {};
   const isLoggedInAccount = Boolean(up.isLoggedIn && up.otpVerified && up.phone);
   const canEditFields = !isLoggedInAccount || isProfileEditUnlocked;
   attachAddressToolsToContainer(regModal, addrInput, "userAddress", canEditFields);
@@ -320,7 +373,7 @@ function ensureOrderPopupEnhancements(item) {
   const orderModal = document.getElementById("orderModal");
   if (!orderModal) return;
 
-  const data = getWorkingStoreData();
+  const data = safeWorkingStore();
   const delCfg = normalizeDeliveryConfig(data.deliveryConfig);
   const up = data.userProfile || {};
   const isLoggedIn = Boolean(up.isLoggedIn && up.otpVerified);
@@ -387,7 +440,7 @@ function ensureOrderPopupEnhancements(item) {
 
   const recalculateOrderSummary = () => {
     const activeIt = item || activeOrderItem;
-    const unitPrice = activeIt ? getNumericItemPrice(activeIt) : 0;
+    const unitPrice = activeIt && typeof getNumericItemPrice === "function" ? getNumericItemPrice(activeIt) : 0;
     const qtyVal = Math.max(1, parseInt(document.getElementById("orderQty")?.value || "1", 10) || 1);
     const subtotal = Number((unitPrice * qtyVal).toFixed(2));
     const charge = calculateDeliveryCharge(subtotal, delCfg);
@@ -419,11 +472,12 @@ function ensureOrderPopupEnhancements(item) {
 }
 
 function applyAuthServicesRestrictions() {
-  const authCfg = normalizeAuthServicesConfig(getWorkingStoreData().authServices);
+  const authCfg = normalizeAuthServicesConfig(safeWorkingStore().authServices);
+  const sData = safeStore();
 
   const regModal = document.getElementById("userProfileModal");
   if (regModal) {
-    const up = storeData.userProfile || {};
+    const up = sData.userProfile || {};
     const isLoggedInAccount = Boolean(up.isLoggedIn && up.otpVerified && up.phone);
 
     if (!authCfg.registrationEnabled && !isLoggedInAccount) {
@@ -474,7 +528,7 @@ function cleanPopupLabelsAndTitles() {
   placeAvatarCircleAtTop();
   ensureUserAddressInputInForm();
 
-  const up = (typeof storeData !== "undefined" && storeData && storeData.userProfile) ? storeData.userProfile : {};
+  const up = safeStore().userProfile || {};
   const isLoggedInAccount = Boolean(up.isLoggedIn && up.otpVerified && up.phone);
   const isEditMode = Boolean(isLoggedInAccount && isProfileEditUnlocked);
 
@@ -631,13 +685,13 @@ function syncSendOtpVisibilityOnPassword() {
   const phoneEl = document.getElementById("userPhone");
   if (!sendBtn) return;
 
-  const authCfg = normalizeAuthServicesConfig(getWorkingStoreData().authServices);
+  const authCfg = normalizeAuthServicesConfig(safeWorkingStore().authServices);
   if (!authCfg.otpVerificationEnabled) {
     sendBtn.style.display = "none";
     return;
   }
 
-  const up = storeData.userProfile || {};
+  const up = safeStore().userProfile || {};
   const activeSession = Boolean(up.isLoggedIn && up.otpVerified && up.phone && !isProfileEditUnlocked);
   if (activeSession || isProfileEditUnlocked) {
     sendBtn.style.display = "none";
@@ -1114,8 +1168,6 @@ function applyFreshPopupSurfaceTheme() {
   (document.head || document.documentElement).appendChild(st);
 }
 
-applyFreshPopupSurfaceTheme();
-
 function applyProfilePopupSaveButtonsTheme() {
   const styleId = "profilePopupSaveButtonsSoftThemeStyle";
   if (document.getElementById(styleId)) return;
@@ -1146,8 +1198,6 @@ function applyProfilePopupSaveButtonsTheme() {
   `;
   (document.head || document.documentElement).appendChild(st);
 }
-
-applyProfilePopupSaveButtonsTheme();
 
 function bindProfileButtonsGlowOnPress() {
   if (window.__profileButtonsGlowBound) return;
@@ -1230,8 +1280,6 @@ function bindProfileButtonsGlowOnPress() {
   window.addEventListener("blur", releaseAll);
 }
 
-bindProfileButtonsGlowOnPress();
-
 function syncUserPopupBackdropScrollLock() {
   const profileActive = Boolean(document.getElementById("userProfileModal")?.classList.contains("active"));
   const loginActive = Boolean(document.getElementById("userLoginModal")?.classList.contains("active"));
@@ -1271,8 +1319,6 @@ function bindUserPopupsScrollPrevent() {
     { passive: false }
   );
 }
-
-bindUserPopupsScrollPrevent();
 
 function arrangePhotoManagerButtonsAndLabels() {
   const modal = document.getElementById("photoManagerModal");
@@ -1331,11 +1377,11 @@ function arrangePhotoManagerButtonsAndLabels() {
 }
 
 function openOrderModal(sectionIdx, itemId) {
-  const data = getWorkingStoreData();
-  const item = data.sections[sectionIdx]?.items.find((i) => i.id === itemId);
+  const data = safeWorkingStore();
+  const item = data.sections?.[sectionIdx]?.items?.find((i) => i.id === itemId);
   if (!item) return;
   activeOrderItem = item;
-  const priceDisplay = formatItemPriceDisplay(item);
+  const priceDisplay = typeof formatItemPriceDisplay === "function" ? formatItemPriceDisplay(item) : `₹${item.price || 0}`;
   const titleEl = document.getElementById("modalItemTitle");
   const priceEl = document.getElementById("modalItemPrice");
   if (titleEl) {
@@ -1368,13 +1414,17 @@ function closeOrderModal() {
 
 function confirmOrder() {
   if (!activeOrderItem) return;
-  const delCfg = normalizeDeliveryConfig(getWorkingStoreData().deliveryConfig);
-  const up = storeData.userProfile || {};
+  const sData = safeStore();
+  if (!Array.isArray(sData.orders)) sData.orders = [];
+  if (!sData.userProfile) sData.userProfile = {};
+
+  const delCfg = normalizeDeliveryConfig(safeWorkingStore().deliveryConfig);
+  const up = sData.userProfile;
   const loggedInUser = Boolean(up.isLoggedIn && up.otpVerified);
   const defaultName = loggedInUser ? ([up.firstName, up.surname].filter(Boolean).join(" ") || "Customer") : "Customer";
   const customer = (document.getElementById("orderCustomer")?.value || "").trim() || defaultName;
   const qty = Math.max(1, parseInt(document.getElementById("orderQty")?.value || "1", 10) || 1);
-  const unitPrice = getNumericItemPrice(activeOrderItem);
+  const unitPrice = typeof getNumericItemPrice === "function" ? getNumericItemPrice(activeOrderItem) : (Number(activeOrderItem.price) || 0);
   const subtotal = Number((unitPrice * qty).toFixed(2));
   const deliveryCharge = calculateDeliveryCharge(subtotal, delCfg);
   const amount = Number((subtotal + deliveryCharge).toFixed(2));
@@ -1385,7 +1435,7 @@ function confirmOrder() {
     ? String(activeOrderItem.name)
     : "Item";
 
-  storeData.orders.push({
+  sData.orders.push({
     customer,
     customerPhone: loggedInUser ? (up.phone || "") : "",
     customerAddress: deliveryAddress,
@@ -1394,7 +1444,7 @@ function confirmOrder() {
     itemId: activeOrderItem.id,
     itemName: cleanItemName,
     itemPrice: unitPrice,
-    itemPriceText: formatItemPriceDisplay(activeOrderItem),
+    itemPriceText: typeof formatItemPriceDisplay === "function" ? formatItemPriceDisplay(activeOrderItem) : `₹${unitPrice}`,
     itemImg: activeOrderItem.img || "",
     qty,
     subtotal,
@@ -1406,10 +1456,10 @@ function confirmOrder() {
   });
 
   if (loggedInUser && deliveryAddress) {
-    storeData.userProfile.address = deliveryAddress;
+    sData.userProfile.address = deliveryAddress;
   }
 
-  saveData();
+  safeSaveData();
   closeOrderModal();
   alert(`Order Placed: ${cleanItemName} | Total: ₹${amount} | ${paymentMethod}`);
 }
@@ -1574,7 +1624,7 @@ function syncLinkedAccountLabels() {
 
 function syncRegistrationViewMode() {
   ensureUserAddressInputInForm();
-  const up = storeData.userProfile || {};
+  const up = safeStore().userProfile || {};
   const isLoggedInAccount = Boolean(up.isLoggedIn && up.otpVerified && up.phone);
   const isVerifiedNumber = Boolean(up.otpVerified && up.phone);
   const isEditMode = Boolean(isLoggedInAccount && isProfileEditUnlocked);
@@ -1693,7 +1743,7 @@ function openRegistrationPopup() {
   const modal = document.getElementById("userProfileModal");
   if (!modal) return;
   const wasActive = modal.classList.contains("active");
-  const up = storeData.userProfile || {};
+  const up = safeStore().userProfile || {};
   againSendOtpCount = 0;
   isOtpTimerRunning = false;
   hasSentOtpOnce = false;
@@ -1727,7 +1777,7 @@ function closeLoggedInProfilePopup() {
   if (modal) modal.classList.remove("active");
   syncUserPopupBackdropScrollLock();
   clearPopupBackStateOnManualClose();
-  if (document.body.getAttribute("data-page") !== "store") {
+  if (document.body?.getAttribute("data-page") !== "store") {
     window.location.href = "index.html";
   }
 }
@@ -1736,19 +1786,19 @@ function finishWithoutSavingRegistration() {
   clearInterval(otpCountdownInterval);
   isOtpTimerRunning = false;
   isProfileEditUnlocked = false;
-  const up = storeData.userProfile || {};
+  const up = safeStore().userProfile || {};
   draftPhoto = up.isLoggedIn && up.photo ? up.photo : "";
   const modal = document.getElementById("userProfileModal");
   if (modal) modal.classList.remove("active");
   syncUserPopupBackdropScrollLock();
   clearPopupBackStateOnManualClose();
-  if (document.body.getAttribute("data-page") !== "store") {
+  if (document.body?.getAttribute("data-page") !== "store") {
     window.location.href = "index.html";
   }
 }
 
 function isNumberOtpVerifiedForCancelConfirm() {
-  const up = storeData.userProfile || {};
+  const up = safeStore().userProfile || {};
   const enteredPhone = (document.getElementById("userPhone")?.value || "").trim();
   const formattedEntered = formatIndianPhoneWithPrefix(enteredPhone);
   const savedPhone = formatIndianPhoneWithPrefix(up.phone || "");
@@ -1778,21 +1828,24 @@ function logoutUserAccount() {
   isProfileEditUnlocked = false;
   draftPhoto = "";
 
-  const prev = storeData.userProfile || {};
+  const sData = safeStore();
+  if (!Array.isArray(sData.activeUsers)) sData.activeUsers = [];
+
+  const prev = sData.userProfile || {};
   if (prev.otpVerified && prev.phone) {
     const accKey = `user-${prev.phone}`;
-    const existingIdx = storeData.activeUsers.findIndex(
+    const existingIdx = sData.activeUsers.findIndex(
       (u) => u.key === accKey || formatIndianPhoneWithPrefix(u.phone || "") === prev.phone
     );
     const savedCopy = { ...prev, key: accKey, isLoggedIn: false };
     if (existingIdx >= 0) {
-      storeData.activeUsers[existingIdx] = savedCopy;
+      sData.activeUsers[existingIdx] = savedCopy;
     } else {
-      storeData.activeUsers.unshift(savedCopy);
+      sData.activeUsers.unshift(savedCopy);
     }
   }
 
-  storeData.userProfile = {
+  sData.userProfile = {
     fixedRegistration: true,
     isLoggedIn: false,
     photo: "",
@@ -1807,9 +1860,9 @@ function logoutUserAccount() {
     provider: "",
     linkedProviders: []
   };
-  saveData();
+  safeSaveData();
 
-  populateRegistrationFieldsFromProfile(storeData.userProfile);
+  populateRegistrationFieldsFromProfile(sData.userProfile);
   const otpInput = document.getElementById("userOtpInput");
   if (otpInput) otpInput.value = "";
   const statusEl = document.getElementById("otpStatusMsg");
@@ -1826,10 +1879,10 @@ function logoutUserAccount() {
   syncUserPopupBackdropScrollLock();
   clearPopupBackStateOnManualClose();
 
-  renderSections();
-  applyBoxSizeStyles();
+  if (typeof renderSections === "function") renderSections();
+  if (typeof applyBoxSizeStyles === "function") applyBoxSizeStyles();
 
-  if (document.body.getAttribute("data-page") !== "store") {
+  if (document.body?.getAttribute("data-page") !== "store") {
     window.location.href = "index.html";
   }
 }
@@ -1900,7 +1953,7 @@ function backToLoginMainFromForgot() {
 }
 
 function openUserLoginPopup() {
-  const authCfg = normalizeAuthServicesConfig(getWorkingStoreData().authServices);
+  const authCfg = normalizeAuthServicesConfig(safeWorkingStore().authServices);
   if (!authCfg.loginEnabled) {
     showDemoAlertPopup("Login is currently disabled by store owner");
     return;
@@ -1948,7 +2001,8 @@ function getRegisteredAccountsByPhone(phoneRaw) {
   const targetPhone = formatIndianPhoneWithPrefix(phoneRaw);
   if (!targetPhone) return [];
 
-  const users = Array.isArray(storeData.activeUsers) ? storeData.activeUsers : [];
+  const sData = safeStore();
+  const users = Array.isArray(sData.activeUsers) ? sData.activeUsers : [];
   const matches = [];
 
   users.forEach((u) => {
@@ -1957,7 +2011,7 @@ function getRegisteredAccountsByPhone(phoneRaw) {
     }
   });
 
-  const cur = storeData.userProfile || {};
+  const cur = sData.userProfile || {};
   if (cur && formatIndianPhoneWithPrefix(cur.phone || "") === targetPhone && cur.otpVerified) {
     matches.push(cur);
   }
@@ -2001,7 +2055,7 @@ function startForgotOtpTimer(seconds = 30) {
 }
 
 function startForgotPasswordFlow() {
-  const authCfg = normalizeAuthServicesConfig(getWorkingStoreData().authServices);
+  const authCfg = normalizeAuthServicesConfig(safeWorkingStore().authServices);
   if (!authCfg.forgotPasswordEnabled) {
     showDemoAlertPopup("Forgot password is currently disabled by store owner");
     return;
@@ -2125,12 +2179,13 @@ function verifyForgotPasswordOtp() {
   forgotOtpVerifiedFlag = true;
   isProfileEditUnlocked = false;
 
+  const sData = safeStore();
   const matches = getRegisteredAccountsByPhone(forgotTargetPhone);
-  const acc = matches[0] || storeData.userProfile || {};
+  const acc = matches[0] || sData.userProfile || {};
   const finalPass = normalizePasswordValue(forgotPendingNewPassword || acc.password || "");
   const linkedList = Array.isArray(acc.linkedProviders) ? [...acc.linkedProviders] : (acc.provider ? [acc.provider] : []);
 
-  const users = Array.isArray(storeData.activeUsers) ? storeData.activeUsers : [];
+  const users = Array.isArray(sData.activeUsers) ? sData.activeUsers : [];
   users.forEach((u) => {
     if (u && formatIndianPhoneWithPrefix(u.phone || "") === forgotTargetPhone) {
       if (finalPass) u.password = finalPass;
@@ -2155,8 +2210,8 @@ function verifyForgotPasswordOtp() {
     linkedProviders: linkedList
   };
 
-  storeData.userProfile = restoredProfile;
-  saveData();
+  sData.userProfile = restoredProfile;
+  safeSaveData();
 
   resetForgotPasswordSubViews();
   const loginModal = document.getElementById("userLoginModal");
@@ -2169,8 +2224,8 @@ function verifyForgotPasswordOtp() {
   cleanPopupLabelsAndTitles();
   syncUserPopupBackdropScrollLock();
 
-  renderSections();
-  applyBoxSizeStyles();
+  if (typeof renderSections === "function") renderSections();
+  if (typeof applyBoxSizeStyles === "function") applyBoxSizeStyles();
 }
 
 function findRegisteredUserAccount(phoneRaw, passwordRaw) {
@@ -2223,6 +2278,7 @@ function submitUserLogin() {
   }
 
   isProfileEditUnlocked = false;
+  const sData = safeStore();
   const acc = result.account || {};
   const linkedList = Array.isArray(acc.linkedProviders) ? [...acc.linkedProviders] : (acc.provider ? [acc.provider] : []);
   const restoredProfile = {
@@ -2241,8 +2297,8 @@ function submitUserLogin() {
     linkedProviders: linkedList
   };
 
-  storeData.userProfile = restoredProfile;
-  saveData();
+  sData.userProfile = restoredProfile;
+  safeSaveData();
 
   resetForgotPasswordSubViews();
   const loginModal = document.getElementById("userLoginModal");
@@ -2255,18 +2311,18 @@ function submitUserLogin() {
   cleanPopupLabelsAndTitles();
   syncUserPopupBackdropScrollLock();
 
-  renderSections();
-  applyBoxSizeStyles();
+  if (typeof renderSections === "function") renderSections();
+  if (typeof applyBoxSizeStyles === "function") applyBoxSizeStyles();
 }
 
 function handleAvatarCircleClick() {
-  const authCfg = normalizeAuthServicesConfig(getWorkingStoreData().authServices);
+  const authCfg = normalizeAuthServicesConfig(safeWorkingStore().authServices);
   if (!authCfg.photoUploadEnabled) {
     showDemoAlertPopup("Photo upload is currently disabled by store owner");
     return;
   }
 
-  if (storeData.mediaPermissionGranted) {
+  if (safeStore().mediaPermissionGranted) {
     openPhotoManagerModal();
   } else {
     const profileModal = document.getElementById("userProfileModal");
@@ -2294,8 +2350,9 @@ function denyMediaPermission() {
 }
 
 function allowMediaPermission() {
-  storeData.mediaPermissionGranted = true;
-  saveData();
+  const sData = safeStore();
+  sData.mediaPermissionGranted = true;
+  safeSaveData();
   const permModal = document.getElementById("permissionModal");
   if (permModal) permModal.classList.remove("active");
   clearPopupBackStateOnManualClose();
@@ -2656,7 +2713,7 @@ window.openStylishUserPhotoCropEditor = openStylishUserPhotoCropEditor;
 async function handleUserPhotoUpload(event) {
   const file = event.target.files?.[0];
   if (!file) return;
-  const rawData = await readImageAsDataURL(file, 900);
+  const rawData = typeof readImageAsDataURL === "function" ? await readImageAsDataURL(file, 900) : null;
   if (rawData) {
     const adjusted = await openStylishUserPhotoCropEditor(rawData, 400);
     if (adjusted) {
@@ -2665,7 +2722,7 @@ async function handleUserPhotoUpload(event) {
       renderPhotoManagerPreview();
       buildCartoonAvatarsGrid();
       updateMainAvatarCircleUI();
-      applyBoxSizeStyles();
+      if (typeof applyBoxSizeStyles === "function") applyBoxSizeStyles();
     }
   }
   event.target.value = "";
@@ -2681,7 +2738,7 @@ function applyPhotoSelection() {
   draftPhoto = tempManagerPhoto;
   updateMainAvatarCircleUI();
   closePhotoManagerModal();
-  applyBoxSizeStyles();
+  if (typeof applyBoxSizeStyles === "function") applyBoxSizeStyles();
 }
 
 function resetOtpOnPhoneChange() {
@@ -2695,11 +2752,12 @@ function resetOtpOnPhoneChange() {
   }
   againSendOtpCount = 0;
   hasSentOtpOnce = false;
-  storeData.userProfile.otpVerified = false;
+  const sData = safeStore();
+  if (sData.userProfile) sData.userProfile.otpVerified = false;
   setPasswordPopupVisibility(true);
-  const authCfg = normalizeAuthServicesConfig(getWorkingStoreData().authServices);
+  const authCfg = normalizeAuthServicesConfig(safeWorkingStore().authServices);
   const loginBtn = document.getElementById("openLoginPopupBtn");
-  if (loginBtn && authCfg.loginEnabled && !(storeData.userProfile && storeData.userProfile.isLoggedIn)) {
+  if (loginBtn && authCfg.loginEnabled && !(sData.userProfile && sData.userProfile.isLoggedIn)) {
     loginBtn.style.display = "inline-flex";
   }
   const badge = document.getElementById("phoneVerifiedBadge");
@@ -2732,7 +2790,7 @@ function startOtpTimer(seconds = 30) {
 }
 
 function sendOtpForNumber() {
-  const authCfg = normalizeAuthServicesConfig(getWorkingStoreData().authServices);
+  const authCfg = normalizeAuthServicesConfig(safeWorkingStore().authServices);
   if (!authCfg.otpVerificationEnabled) {
     showDemoAlertPopup("OTP verification is currently disabled by store owner");
     return;
@@ -2745,9 +2803,12 @@ function sendOtpForNumber() {
     return;
   }
 
+  const sData = safeStore();
+  if (!sData.userProfile) sData.userProfile = {};
+
   const existingMatches = getRegisteredAccountsByPhone(rawPhone);
-  const currentSessionPhone = storeData.userProfile?.isLoggedIn
-    ? formatIndianPhoneWithPrefix(storeData.userProfile.phone || "")
+  const currentSessionPhone = sData.userProfile?.isLoggedIn
+    ? formatIndianPhoneWithPrefix(sData.userProfile.phone || "")
     : "";
   const formattedTarget = formatIndianPhoneWithPrefix(rawPhone);
   if (existingMatches.length > 0 && formattedTarget !== currentSessionPhone) {
@@ -2765,7 +2826,7 @@ function sendOtpForNumber() {
   }
 
   showSendOtpConfirmPopup(formattedTarget, enteredPass, () => {
-    storeData.userProfile.password = enteredPass;
+    sData.userProfile.password = enteredPass;
     hasSentOtpOnce = true;
     setSendOtpButtonGlowState(false);
 
@@ -2797,7 +2858,9 @@ function againSendOtpForNumber() {
     return;
   }
 
-  storeData.userProfile.password = enteredPass;
+  const sData = safeStore();
+  if (!sData.userProfile) sData.userProfile = {};
+  sData.userProfile.password = enteredPass;
 
   const againBtn = document.getElementById("againSendOtpBtn");
   flashOtpButtonGreenOn(againBtn);
@@ -2827,15 +2890,17 @@ function verifyUserOtp() {
   syncSendOtpButtonState();
 
   setTimeout(() => {
+    const sData = safeStore();
+    if (!sData.userProfile) sData.userProfile = {};
     const rawPhone = (document.getElementById("userPhone")?.value || "").trim();
     const passEl = document.getElementById("userPassword");
     if (passEl) enforceEightCharPasswordCap(passEl);
-    const passVal = passEl ? normalizePasswordValue(passEl.value) : normalizePasswordValue(storeData.userProfile.password || "");
+    const passVal = passEl ? normalizePasswordValue(passEl.value) : normalizePasswordValue(sData.userProfile.password || "");
     const formattedPhone = formatIndianPhoneWithPrefix(rawPhone);
 
-    storeData.userProfile.otpVerified = Boolean(formattedPhone);
-    if (formattedPhone) storeData.userProfile.phone = formattedPhone;
-    if (passVal) storeData.userProfile.password = passVal;
+    sData.userProfile.otpVerified = Boolean(formattedPhone);
+    if (formattedPhone) sData.userProfile.phone = formattedPhone;
+    if (passVal) sData.userProfile.password = passVal;
 
     setOtpStripVisibility(false);
     setPasswordPopupVisibility(false);
@@ -2847,7 +2912,7 @@ function verifyUserOtp() {
 }
 
 function socialRegister(provider) {
-  const authCfg = normalizeAuthServicesConfig(getWorkingStoreData().authServices);
+  const authCfg = normalizeAuthServicesConfig(safeWorkingStore().authServices);
   if (provider === "Google" && !authCfg.googleLoginEnabled) {
     showDemoAlertPopup("Google login is currently disabled by store owner");
     return;
@@ -2857,37 +2922,41 @@ function socialRegister(provider) {
     return;
   }
 
-  const up = storeData.userProfile || {};
+  const sData = safeStore();
+  if (!Array.isArray(sData.activeUsers)) sData.activeUsers = [];
+  const up = sData.userProfile || {};
   const linked = Array.isArray(up.linkedProviders) ? [...up.linkedProviders] : [];
   if (!linked.includes(provider)) {
     linked.push(provider);
   }
   up.provider = provider;
   up.linkedProviders = linked;
-  storeData.userProfile = up;
+  sData.userProfile = up;
 
   if (up.isLoggedIn && up.otpVerified && up.phone) {
     const accKey = `user-${up.phone}`;
-    const existingIdx = storeData.activeUsers.findIndex(
+    const existingIdx = sData.activeUsers.findIndex(
       (u) => u.key === accKey || formatIndianPhoneWithPrefix(u.phone || "") === up.phone
     );
     if (existingIdx >= 0) {
-      storeData.activeUsers[existingIdx] = { ...storeData.activeUsers[existingIdx], ...up };
+      sData.activeUsers[existingIdx] = { ...sData.activeUsers[existingIdx], ...up };
     }
-    saveData();
+    safeSaveData();
     syncLinkedAccountLabels();
     showDemoAlertPopup(`${provider} linked with ${up.phone}`);
     return;
   }
 
-  saveData();
+  safeSaveData();
   showDemoAlertPopup("Demo Account");
 }
 
 function saveUserProfile() {
   ensureUserAddressInputInForm();
-  const authCfg = normalizeAuthServicesConfig(getWorkingStoreData().authServices);
-  const prevProfile = storeData.userProfile || {};
+  const authCfg = normalizeAuthServicesConfig(safeWorkingStore().authServices);
+  const sData = safeStore();
+  if (!Array.isArray(sData.activeUsers)) sData.activeUsers = [];
+  const prevProfile = sData.userProfile || {};
   const enteredPhone = (document.getElementById("userPhone")?.value || "").trim();
   const isPhoneVerified = authCfg.otpVerificationEnabled
     ? (Boolean(prevProfile.otpVerified) && isValidIndianMobileNumber(enteredPhone))
@@ -2933,36 +3002,49 @@ function saveUserProfile() {
     linkedProviders: linkedList
   };
 
-  storeData.userProfile = updatedProfile;
+  sData.userProfile = updatedProfile;
   isProfileEditUnlocked = false;
 
   const accKey = `user-${updatedProfile.phone}`;
-  const existingIdx = storeData.activeUsers.findIndex(
+  const existingIdx = sData.activeUsers.findIndex(
     (u) => u.key === accKey || formatIndianPhoneWithPrefix(u.phone || "") === updatedProfile.phone
   );
   const entry = { key: accKey, ...updatedProfile };
   if (existingIdx >= 0) {
-    storeData.activeUsers[existingIdx] = entry;
+    sData.activeUsers[existingIdx] = entry;
   } else {
-    storeData.activeUsers.unshift(entry);
+    sData.activeUsers.unshift(entry);
   }
 
-  saveData();
-  if (document.body.getAttribute("data-page") === "store") {
+  safeSaveData();
+  if (document.body?.getAttribute("data-page") === "store") {
     const modal = document.getElementById("userProfileModal");
     if (modal) modal.classList.remove("active");
     syncUserPopupBackdropScrollLock();
     clearPopupBackStateOnManualClose();
-    renderSections();
-    applyBoxSizeStyles();
+    if (typeof renderSections === "function") renderSections();
+    if (typeof applyBoxSizeStyles === "function") applyBoxSizeStyles();
   } else {
     window.location.href = "index.html";
   }
 }
 
 function initUserProfilePaymentModule() {
+  applyFreshPopupSurfaceTheme();
+  applyProfilePopupSaveButtonsTheme();
+  bindProfileButtonsGlowOnPress();
+  bindUserPopupsScrollPrevent();
   populateAgeDropdownList();
   initPasswordEightCharGuards();
   syncSendOtpVisibilityOnPassword();
   cleanPopupLabelsAndTitles();
+  if (document.body && document.body.getAttribute("data-page") === "profile") {
+    openRegistrationPopup();
+  }
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initUserProfilePaymentModule, { once: true });
+} else {
+  initUserProfilePaymentModule();
 }
