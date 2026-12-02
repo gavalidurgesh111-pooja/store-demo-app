@@ -47,7 +47,7 @@ function getOwnerOrderOptions(data) {
   return {
     chargeType: ["free", "fixed", "free_above"].includes(src.chargeType) ? src.chargeType : "free",
     fixedCharge: Number.isFinite(Number(src.fixedCharge)) ? Number(src.fixedCharge) : 0,
-    freeAboveAmount: Number.isFinite(Number(src.freeAboveAmount)) ? Number(src.freeAboveAmount) : 0,
+    freeAboveAmount: Number.isFinite(Number(src.freeAboveAmount)) ? Number(freeAboveAmount) : 0,
     deliveryDays: typeof src.deliveryDays === "string" ? src.deliveryDays : "",
     deliveryTime: typeof src.deliveryTime === "string" ? src.deliveryTime : "",
     paymentCOD: src.paymentCOD !== undefined ? Boolean(src.paymentCOD) : true,
@@ -71,15 +71,33 @@ function getOwnerAuthOptions(data) {
   };
 }
 
+function resolveEffectiveDataForAuthOptions() {
+  if (typeof draftStoreData !== "undefined" && draftStoreData) {
+    return draftStoreData;
+  }
+  if (typeof storeData !== "undefined" && storeData) {
+    return storeData;
+  }
+  if (typeof getWorkingStoreData === "function") {
+    return getWorkingStoreData();
+  }
+  return null;
+}
+
 function applyPhotoAndAvatarVisibilityInProfile(authCfg) {
-  const cfg = authCfg || getOwnerAuthOptions(getWorkingStoreData());
+  const dataRef = resolveEffectiveDataForAuthOptions();
+  const cfg = authCfg || getOwnerAuthOptions(dataRef);
   const photoOn = Boolean(cfg.photoUploadEnabled);
   const avatarOn = Boolean(cfg.avatarSelectionEnabled);
   const bothOff = !photoOn && !avatarOn;
 
   const avatarCircle = document.getElementById("avatarCircleTrigger");
   if (avatarCircle) {
-    avatarCircle.style.display = bothOff ? "none" : "";
+    if (bothOff) {
+      avatarCircle.style.setProperty("display", "none", "important");
+    } else {
+      avatarCircle.style.removeProperty("display");
+    }
   }
 
   const photoMgrModal = document.getElementById("photoManagerModal");
@@ -89,20 +107,49 @@ function applyPhotoAndAvatarVisibilityInProfile(authCfg) {
       const txt = (el.textContent || "").trim().toLowerCase();
       const onclickAttr = (el.getAttribute("onclick") || "").toLowerCase();
       if (txt.includes("upload") || txt.includes("photo") || onclickAttr.includes("userphotoinput")) {
-        el.style.display = photoOn ? "" : "none";
+        if (photoOn) el.style.removeProperty("display");
+        else el.style.setProperty("display", "none", "important");
       }
     });
 
     const avatarGrid = photoMgrModal.querySelector("#cartoonAvatarsGrid");
     if (avatarGrid) {
-      avatarGrid.style.display = avatarOn ? "" : "none";
+      if (avatarOn) avatarGrid.style.removeProperty("display");
+      else avatarGrid.style.setProperty("display", "none", "important");
       const prevSibling = avatarGrid.previousElementSibling;
       if (prevSibling && prevSibling.children.length === 0) {
-        prevSibling.style.display = avatarOn ? "" : "none";
+        if (avatarOn) prevSibling.style.removeProperty("display");
+        else prevSibling.style.setProperty("display", "none", "important");
       }
     }
   }
 }
+
+(function watchProfilePhotoVisibility() {
+  const runSync = () => {
+    try {
+      applyPhotoAndAvatarVisibilityInProfile();
+    } catch (e) {}
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", runSync, { once: true });
+  } else {
+    runSync();
+  }
+
+  if (document.body && typeof MutationObserver === "function") {
+    const observer = new MutationObserver(() => {
+      runSync();
+    });
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class", "style"]
+    });
+  }
+})();
 
 function removeOwnerSelectionModalIfExists() {
   const existing = document.getElementById("ownerChoicesSelectionModal");
@@ -3809,6 +3856,7 @@ function attachOwnerStoreEditHandlers() {
     renderHeader();
     renderSections();
     attachOwnerStoreEditHandlers();
+    applyPhotoAndAvatarVisibilityInProfile(getOwnerAuthOptions(storeData));
     showBottomSavedPopup("Saved Successfully");
   };
 
@@ -4148,4 +4196,5 @@ if (document.body.getAttribute("data-page") === "store" && OWNER_EDIT_MODE) {
   renderHeader();
   renderSections();
   attachOwnerStoreEditHandlers();
+  applyPhotoAndAvatarVisibilityInProfile(getOwnerAuthOptions(getWorkingStoreData()));
 }
