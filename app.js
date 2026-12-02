@@ -146,22 +146,6 @@ const CARTOON_AVATARS = [
 
 const DEFAULT_SECTION_TITLES = Array.from({ length: 15 }, () => "Name");
 
-let againSendOtpCount = 0;
-let isOtpTimerRunning = false;
-let hasSentOtpOnce = false;
-let isProfileEditUnlocked = false;
-
-let forgotOtpTimerInterval = null;
-let isForgotTimerRunning = false;
-let forgotRealResendCount = 0;
-let forgotTargetPhone = "";
-let forgotPendingNewPassword = "";
-let forgotOtpVerifiedFlag = false;
-
-let popupHistoryDepth = 0;
-let isClosingFromPopstate = false;
-let isCleaningHistoryManually = false;
-
 function applyNoTapHighlightRule() {
   const styleId = "storeNoTapHighlightGlobalStyle";
   if (document.getElementById(styleId)) return;
@@ -1253,15 +1237,9 @@ try {
   storeData = buildInitialData();
 }
 
-let activeOrderItem = null;
-let draftPhoto = (storeData.userProfile && storeData.userProfile.isLoggedIn && storeData.userProfile.photo) || "";
-let tempManagerPhoto = "";
-let otpCountdownInterval = null;
 let coverAutoScrollTimer = null;
-
 let activeFolderIdx = 0;
 let usersVisibleLimit = 10;
-
 let draftStoreData = null;
 let pendingOwnerEditSlot = null;
 
@@ -2470,7 +2448,12 @@ function removeCustomFolderEntry(eIdx) {
   });
 })();
 
+let modularAppStarted = false;
+
 function startModularStoreApp() {
+  if (modularAppStarted) return;
+  modularAppStarted = true;
+
   if (typeof initUserProfilePaymentModule === "function") {
     initUserProfilePaymentModule();
   }
@@ -2511,6 +2494,11 @@ function startModularStoreApp() {
   }
 }
 
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", startModularStoreApp, { once: true });
+} else {
+  setTimeout(startModularStoreApp, 0);
+}
 window.addEventListener("load", startModularStoreApp, { once: true });
 
 window.addEventListener("storage", () => {
