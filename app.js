@@ -1134,9 +1134,9 @@ function buildInitialData() {
     titleColor: STORE_NAME_COLORS[0],
     titleStyle: createDefaultTextStyle({ fontSize: 30, fontWeight: 700, color: STORE_NAME_COLORS[0] }),
     boxSizes: normalizeBoxSizes(DEFAULT_BOX_SIZES),
-    addressConfig: normalizeAddressConfig(DEFAULT_ADDRESS_CONFIG),
-    deliveryConfig: normalizeDeliveryConfig(DEFAULT_DELIVERY_CONFIG),
-    authServices: normalizeAuthServicesConfig(DEFAULT_AUTH_SERVICES_CONFIG),
+    addressConfig: typeof normalizeAddressConfig === "function" ? normalizeAddressConfig(DEFAULT_ADDRESS_CONFIG) : { ...DEFAULT_ADDRESS_CONFIG },
+    deliveryConfig: typeof normalizeDeliveryConfig === "function" ? normalizeDeliveryConfig(DEFAULT_DELIVERY_CONFIG) : { ...DEFAULT_DELIVERY_CONFIG },
+    authServices: typeof normalizeAuthServicesConfig === "function" ? normalizeAuthServicesConfig(DEFAULT_AUTH_SERVICES_CONFIG) : { ...DEFAULT_AUTH_SERVICES_CONFIG },
     themeColor: DEFAULT_THEME_COLOR,
     coverImg: "",
     coverSlots: [""],
@@ -1188,11 +1188,19 @@ function normalizeStoreData(raw) {
   if (typeof data.userProfile.isLoggedIn !== "boolean") {
     data.userProfile.isLoggedIn = Boolean(data.userProfile.otpVerified && data.userProfile.phone);
   }
-  data.userProfile.age = normalizeValidAgeValue(data.userProfile.age || "");
+  data.userProfile.age = typeof normalizeValidAgeValue === "function"
+    ? normalizeValidAgeValue(data.userProfile.age || "")
+    : String(data.userProfile.age || "");
 
-  data.addressConfig = normalizeAddressConfig(data.addressConfig);
-  data.deliveryConfig = normalizeDeliveryConfig(data.deliveryConfig);
-  data.authServices = normalizeAuthServicesConfig(data.authServices);
+  data.addressConfig = typeof normalizeAddressConfig === "function"
+    ? normalizeAddressConfig(data.addressConfig)
+    : { ...DEFAULT_ADDRESS_CONFIG, ...(data.addressConfig || {}) };
+  data.deliveryConfig = typeof normalizeDeliveryConfig === "function"
+    ? normalizeDeliveryConfig(data.deliveryConfig)
+    : { ...DEFAULT_DELIVERY_CONFIG, ...(data.deliveryConfig || {}) };
+  data.authServices = typeof normalizeAuthServicesConfig === "function"
+    ? normalizeAuthServicesConfig(data.authServices)
+    : { ...DEFAULT_AUTH_SERVICES_CONFIG, ...(data.authServices || {}) };
 
   if (!Array.isArray(data.ownerFolders) || data.ownerFolders.length < 14) {
     data.ownerFolders = base.ownerFolders;
@@ -1635,7 +1643,9 @@ function renderSections() {
   if (!container) return;
   container.innerHTML = "";
   const up = data.userProfile || {};
-  const savedPhoto = up.isLoggedIn && up.photo ? formatAvatarForStoreBox(up.photo) : "";
+  const savedPhoto = up.isLoggedIn && up.photo
+    ? (typeof formatAvatarForStoreBox === "function" ? formatAvatarForStoreBox(up.photo) : up.photo)
+    : "";
   const maxBoxes = Math.min(MAX_INDEX_BOXES, Math.max(0, Number(data.indexBoxLimit ?? MAX_INDEX_BOXES)));
 
   data.sections.forEach((sec, sIdx) => {
@@ -1685,7 +1695,7 @@ function renderSections() {
         box.style.cursor = OWNER_EDIT_MODE ? "default" : "pointer";
         box.onclick = () => {
           if (OWNER_EDIT_MODE) return;
-          openOrderModal(0, item.id);
+          if (typeof openOrderModal === "function") openOrderModal(0, item.id);
         };
         box.innerHTML = `
           ${imgMarkup(item.img, cleanItemName, true)}
@@ -1710,7 +1720,7 @@ function renderSections() {
       fifthBox.className = "mini-box user-photo-only-box" + (savedPhoto ? " has-photo" : "");
       fifthBox.onclick = () => {
         if (OWNER_EDIT_MODE) return;
-        if (document.body.getAttribute("data-page") === "store" && document.getElementById("userProfileModal")) {
+        if (document.body.getAttribute("data-page") === "store" && document.getElementById("userProfileModal") && typeof openRegistrationPopup === "function") {
           openRegistrationPopup();
         } else {
           window.location.href = "profile.html";
@@ -1746,7 +1756,7 @@ function renderSections() {
         box.style.cursor = OWNER_EDIT_MODE ? "default" : "pointer";
         box.onclick = () => {
           if (OWNER_EDIT_MODE) return;
-          openOrderModal(sIdx, item.id);
+          if (typeof openOrderModal === "function") openOrderModal(sIdx, item.id);
         };
         box.innerHTML = `
           ${imgMarkup(item.img, cleanItemName, false)}
@@ -1993,7 +2003,9 @@ function renderPaginatedUsers() {
       ? `<img class="row-thumb round" src="${u.photo}" alt="${fullName}" />`
       : `<div class="row-thumb round">${fullName.charAt(0).toUpperCase()}</div>`;
 
-    const formattedPhone = u.otpVerified && u.phone ? formatIndianPhoneWithPrefix(u.phone) || u.phone : "";
+    const formattedPhone = u.otpVerified && u.phone
+      ? (typeof formatIndianPhoneWithPrefix === "function" ? (formatIndianPhoneWithPrefix(u.phone) || u.phone) : u.phone)
+      : "";
     const subText = isOwnerPage
       ? (formattedPhone || u.provider || "Active")
       : (u.provider || "");
@@ -2090,7 +2102,7 @@ function renderBuyersTab() {
   list.innerHTML = "";
 
   const savedPhone = storeData.userProfile?.isLoggedIn && storeData.userProfile?.otpVerified
-    ? (formatIndianPhoneWithPrefix(storeData.userProfile?.phone) || storeData.userProfile?.phone || "")
+    ? (typeof formatIndianPhoneWithPrefix === "function" ? (formatIndianPhoneWithPrefix(storeData.userProfile?.phone) || storeData.userProfile?.phone || "") : (storeData.userProfile?.phone || ""))
     : "";
   storeData.orders.slice().reverse().forEach((o) => {
     const thumbHtml = o.customerPhoto
@@ -2098,7 +2110,7 @@ function renderBuyersTab() {
       : `<div class="row-thumb round">${(o.customer || "C").charAt(0).toUpperCase()}</div>`;
 
     const orderPhone = o.otpVerified && o.customerPhone
-      ? (formatIndianPhoneWithPrefix(o.customerPhone) || o.customerPhone)
+      ? (typeof formatIndianPhoneWithPrefix === "function" ? (formatIndianPhoneWithPrefix(o.customerPhone) || o.customerPhone) : o.customerPhone)
       : "";
     const phoneLine = orderPhone || savedPhone;
     const cleanItem = String(o.itemName || "").trim() || "Item";
@@ -2245,7 +2257,7 @@ function removeCustomFolderEntry(eIdx) {
       pendingCallback = null;
       if (inputEl) inputEl.value = "";
       if (errEl) errEl.textContent = "";
-      clearPopupBackStateOnManualClose();
+      if (typeof clearPopupBackStateOnManualClose === "function") clearPopupBackStateOnManualClose();
     }
 
     function submitPin() {
@@ -2287,7 +2299,7 @@ function removeCustomFolderEntry(eIdx) {
     if (errEl) errEl.textContent = "";
     if (inputEl) inputEl.value = "";
     overlay.style.display = "flex";
-    pushPopupBackState();
+    if (typeof pushPopupBackState === "function") pushPopupBackState();
     setTimeout(() => {
       if (inputEl) inputEl.focus();
     }, 30);
