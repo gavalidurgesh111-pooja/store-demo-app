@@ -5,27 +5,32 @@ const SOFT_POPUP_BTN_BG = "#FFEDE5";
 const SOFT_POPUP_BTN_TEXT = "#9A3412";
 const SOFT_POPUP_BTN_BORDER = "#FDBA74";
 
-const EDITOR_FALLBACK_BOX_SIZES = {
-  miniBox: {
-    width: 92,
-    height: 122,
-    imgHeight: 74,
-    fontSize: 12,
-    bgColor: "#ffffff",
-    priceFontSize: 11,
-    priceColor: "#111827",
-    textBgTransparent: false
-  },
-  productBox: {
-    width: 150,
-    height: 215,
-    imgHeight: 125,
-    fontSize: 14,
-    bgColor: "#ffffff",
-    priceFontSize: 13,
-    priceColor: "#111827",
-    textBgTransparent: false
-  }
+const DEFAULT_OWNER_ADDRESS_OPTIONS = {
+  mode: "manual_gps",
+  allowUserEdit: true,
+  apiKey: ""
+};
+
+const DEFAULT_OWNER_ORDER_OPTIONS = {
+  chargeType: "free",
+  fixedCharge: 0,
+  freeAboveAmount: 0,
+  deliveryDays: "",
+  deliveryTime: "",
+  paymentCOD: true,
+  paymentOnline: false,
+  upiId: ""
+};
+
+const DEFAULT_OWNER_AUTH_OPTIONS = {
+  registrationEnabled: true,
+  loginEnabled: true,
+  forgotPasswordEnabled: true,
+  otpVerificationEnabled: true,
+  photoUploadEnabled: true,
+  avatarSelectionEnabled: true,
+  googleLoginEnabled: true,
+  facebookLoginEnabled: true
 };
 
 function safeGetStoreDataRef() {
@@ -48,21 +53,10 @@ function getOwnerAddressOptions(data) {
   const src = data && typeof data === "object" && data.addressConfig && typeof data.addressConfig === "object"
     ? data.addressConfig
     : {};
-  const fieldsSrc = src.addressFields && typeof src.addressFields === "object" ? src.addressFields : {};
   return {
     mode: src.mode === "external_api" ? "external_api" : "manual_gps",
     allowUserEdit: src.allowUserEdit !== undefined ? Boolean(src.allowUserEdit) : true,
-    apiKey: typeof src.apiKey === "string" ? src.apiKey : "",
-    gpsRequiredOnRegister: src.gpsRequiredOnRegister !== undefined ? Boolean(src.gpsRequiredOnRegister) : false,
-    saveGpsInAccount: src.saveGpsInAccount !== undefined ? Boolean(src.saveGpsInAccount) : true,
-    showGpsBelowAddressBox: src.showGpsBelowAddressBox !== undefined ? Boolean(src.showGpsBelowAddressBox) : true,
-    addressFields: {
-      houseNo: fieldsSrc.houseNo !== undefined ? Boolean(fieldsSrc.houseNo) : true,
-      streetLandmark: fieldsSrc.streetLandmark !== undefined ? Boolean(fieldsSrc.streetLandmark) : true,
-      city: fieldsSrc.city !== undefined ? Boolean(fieldsSrc.city) : true,
-      state: fieldsSrc.state !== undefined ? Boolean(fieldsSrc.state) : true,
-      pinCode: fieldsSrc.pinCode !== undefined ? Boolean(fieldsSrc.pinCode) : true
-    }
+    apiKey: typeof src.apiKey === "string" ? src.apiKey : ""
   };
 }
 
@@ -99,154 +93,9 @@ function getOwnerAuthOptions(data) {
   };
 }
 
-function syncAddressAndGpsRulesInProfile(addrCfg) {
-  try {
-    const cfg = addrCfg || getOwnerAddressOptions(safeGetStoreDataRef());
-    const profileModal = document.getElementById("userProfileModal");
-    if (!profileModal) return;
-
-    const fieldSpecs = [
-      {
-        key: "houseNo",
-        label: "घर नंबर (House No.)",
-        placeholder: "घर / फ़्लैट / दुकान नंबर लिखें",
-        selectors: ["#userHouseNo", "#houseNo", "[name='houseNo']", "[data-address-field='houseNo']"]
-      },
-      {
-        key: "streetLandmark",
-        label: "गली / आसपास की जगह (Street & Landmark)",
-        placeholder: "गली, मोहल्ला और पास की पहचान लिखें",
-        selectors: ["#userStreetLandmark", "#streetLandmark", "#userLandmark", "[name='streetLandmark']", "[data-address-field='streetLandmark']"]
-      },
-      {
-        key: "city",
-        label: "शहर (City)",
-        placeholder: "शहर का नाम लिखें",
-        selectors: ["#userCity", "#city", "[name='city']", "[data-address-field='city']"]
-      },
-      {
-        key: "state",
-        label: "राज्य (State)",
-        placeholder: "राज्य का नाम लिखें",
-        selectors: ["#userState", "#state", "[name='state']", "[data-address-field='state']"]
-      },
-      {
-        key: "pinCode",
-        label: "पिन नंबर (PIN Code)",
-        placeholder: "6 अंकों का पिनकोड लिखें",
-        selectors: ["#userPinCode", "#pinCode", "#pincode", "[name='pinCode']", "[data-address-field='pinCode']"]
-      }
-    ];
-
-    let addressAnchorEl = null;
-
-    fieldSpecs.forEach((spec) => {
-      const enabled = Boolean(cfg.addressFields && cfg.addressFields[spec.key]);
-      let foundEl = null;
-      for (const sel of spec.selectors) {
-        const candidate = profileModal.querySelector(sel);
-        if (candidate) {
-          foundEl = candidate;
-          break;
-        }
-      }
-
-      if (foundEl) {
-        foundEl.setAttribute("placeholder", spec.placeholder);
-        if (spec.key === "pinCode") {
-          foundEl.setAttribute("inputmode", "numeric");
-          foundEl.setAttribute("maxlength", "6");
-        }
-        const wrapper = foundEl.closest(".form-group, .field-group, .input-group, .profile-field") || foundEl.parentElement;
-        if (wrapper) {
-          if (enabled) wrapper.style.removeProperty("display");
-          else wrapper.style.setProperty("display", "none", "important");
-          addressAnchorEl = wrapper;
-        } else {
-          if (enabled) foundEl.style.removeProperty("display");
-          else foundEl.style.setProperty("display", "none", "important");
-          addressAnchorEl = foundEl;
-        }
-      } else if (enabled) {
-        let guideBox = profileModal.querySelector("#ownerAddressGuideBox");
-        if (!guideBox) {
-          guideBox = document.createElement("div");
-          guideBox.id = "ownerAddressGuideBox";
-          guideBox.style.cssText =
-            "margin-top:8px;padding:8px 10px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;display:grid;grid-template-columns:1fr;gap:6px;font-size:0.78rem;color:#1e293b;";
-          const baseAddrInput = profileModal.querySelector("#userAddress, #address, textarea[name='address'], input[name='address']");
-          const baseWrap = baseAddrInput
-            ? (baseAddrInput.closest(".form-group, .field-group, .input-group, .profile-field") || baseAddrInput.parentElement)
-            : null;
-          if (baseWrap && baseWrap.parentElement) {
-            baseWrap.insertAdjacentElement("afterend", guideBox);
-            addressAnchorEl = guideBox;
-          } else {
-            profileModal.appendChild(guideBox);
-            addressAnchorEl = guideBox;
-          }
-        }
-
-        let itemRow = guideBox.querySelector(`[data-guide-key="${spec.key}"]`);
-        if (!itemRow) {
-          itemRow = document.createElement("div");
-          itemRow.setAttribute("data-guide-key", spec.key);
-          itemRow.style.cssText = "display:flex;flex-direction:column;gap:2px;";
-
-          const lblSpan = document.createElement("span");
-          lblSpan.textContent = spec.label;
-          lblSpan.style.cssText = "font-weight:700;color:#334155;";
-
-          const hintSpan = document.createElement("span");
-          hintSpan.textContent = spec.placeholder;
-          hintSpan.style.cssText = "font-size:0.73rem;color:#64748b;";
-
-          itemRow.appendChild(lblSpan);
-          itemRow.appendChild(hintSpan);
-          guideBox.appendChild(itemRow);
-        }
-        if (!addressAnchorEl) addressAnchorEl = guideBox;
-      }
-    });
-
-    if (!addressAnchorEl) {
-      const fallbackAddr = profileModal.querySelector("#userAddress, #address, textarea[name='address'], input[name='address']");
-      addressAnchorEl = fallbackAddr
-        ? (fallbackAddr.closest(".form-group, .field-group, .input-group, .profile-field") || fallbackAddr.parentElement)
-        : null;
-    }
-
-    let gpsNoteEl = profileModal.querySelector("#ownerGpsBelowAddressNote");
-    if (cfg.showGpsBelowAddressBox) {
-      if (!gpsNoteEl) {
-        gpsNoteEl = document.createElement("div");
-        gpsNoteEl.id = "ownerGpsBelowAddressNote";
-        gpsNoteEl.style.cssText =
-          "margin-top:6px;padding:6px 10px;border-radius:8px;background:#f8fafc;border:1px dashed #cbd5e1;font-size:0.74rem;font-weight:600;color:#475569;";
-      }
-      const gpsStatusText = cfg.saveGpsInAccount
-        ? "GPS लोकेशन (Lat/Lng): रजिस्ट्रेशन में ज़रूरी नहीं, मिलने पर अकाउंट के साथ सेव रहेगी।"
-        : "GPS लोकेशन (Lat/Lng): रजिस्ट्रेशन में ज़रूरी नहीं।";
-      gpsNoteEl.textContent = gpsStatusText;
-
-      if (addressAnchorEl && addressAnchorEl.parentElement) {
-        if (gpsNoteEl.previousElementSibling !== addressAnchorEl) {
-          addressAnchorEl.insertAdjacentElement("afterend", gpsNoteEl);
-        }
-      } else if (!gpsNoteEl.parentElement) {
-        profileModal.appendChild(gpsNoteEl);
-      }
-      gpsNoteEl.style.removeProperty("display");
-    } else if (gpsNoteEl) {
-      gpsNoteEl.style.setProperty("display", "none", "important");
-    }
-  } catch (e) {}
-}
-
 function applyPhotoAndAvatarVisibilityInProfile(authCfg) {
   try {
-    const dataRef = safeGetStoreDataRef();
-    const cfg = authCfg || getOwnerAuthOptions(dataRef);
+    const cfg = authCfg || getOwnerAuthOptions(safeGetStoreDataRef());
     const photoOn = Boolean(cfg.photoUploadEnabled);
     const avatarOn = Boolean(cfg.avatarSelectionEnabled);
     const bothOff = !photoOn && !avatarOn;
@@ -283,8 +132,6 @@ function applyPhotoAndAvatarVisibilityInProfile(authCfg) {
         }
       }
     }
-
-    syncAddressAndGpsRulesInProfile(getOwnerAddressOptions(dataRef));
   } catch (e) {}
 }
 
@@ -341,10 +188,6 @@ function openOwnerChoicesSelectionModal() {
 
   let selAddrMode = addrOpts.mode;
   let selAllowEdit = addrOpts.allowUserEdit;
-  let selGpsRequiredOnRegister = addrOpts.gpsRequiredOnRegister;
-  let selSaveGpsInAccount = addrOpts.saveGpsInAccount;
-  let selShowGpsBelowAddressBox = addrOpts.showGpsBelowAddressBox;
-  const addressFieldsState = { ...addrOpts.addressFields };
   let selChargeType = orderOpts.chargeType;
   let selPayCOD = orderOpts.paymentCOD;
   let selPayOnline = orderOpts.paymentOnline;
@@ -377,6 +220,7 @@ function openOwnerChoicesSelectionModal() {
   header.appendChild(title);
   header.appendChild(closeBtn);
 
+  // 1. Login & Registration Choices
   const authBox = document.createElement("div");
   authBox.style.cssText =
     "border:1px solid #e2e8f0;background:#f8fafc;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;";
@@ -432,34 +276,30 @@ function openOwnerChoicesSelectionModal() {
     authBox.appendChild(row);
   });
 
+  // 2. Address Choices
   const addrBox = document.createElement("div");
   addrBox.style.cssText =
     "border:1px solid #e2e8f0;background:#f8fafc;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;";
 
   const addrHead = document.createElement("span");
-  addrHead.textContent = "Address & GPS Choice";
+  addrHead.textContent = "Address Choice";
   addrHead.style.cssText = `font-size:0.86rem;font-weight:800;color:${SOFT_POPUP_BTN_TEXT};`;
   addrBox.appendChild(addrHead);
-
-  const gpsInfoNote = document.createElement("span");
-  gpsInfoNote.textContent = "GPS सिर्फ़ Lat/Lng नंबर देता है—रजिस्ट्रेशन में ज़रूरी नहीं, अकाउंट में सेव रहता है और एड्रेस बॉक्स के नीचे दिखता है।";
-  gpsInfoNote.style.cssText = "font-size:0.73rem;line-height:1.35;color:#475569;";
-  addrBox.appendChild(gpsInfoNote);
 
   const addrModeRow = document.createElement("div");
   addrModeRow.style.cssText = "display:flex;gap:6px;";
 
   const manualModeBtn = document.createElement("button");
   manualModeBtn.type = "button";
-  manualModeBtn.textContent = "Manual / GPS (Lat-Lng)";
+  manualModeBtn.textContent = "Manual / GPS";
   manualModeBtn.style.cssText =
-    "flex:1;padding:7px 8px;border-radius:8px;font-size:0.76rem;font-weight:800;cursor:pointer;";
+    "flex:1;padding:7px 8px;border-radius:8px;font-size:0.78rem;font-weight:800;cursor:pointer;";
 
   const apiModeBtn = document.createElement("button");
   apiModeBtn.type = "button";
   apiModeBtn.textContent = "External API";
   apiModeBtn.style.cssText =
-    "flex:1;padding:7px 8px;border-radius:8px;font-size:0.76rem;font-weight:800;cursor:pointer;";
+    "flex:1;padding:7px 8px;border-radius:8px;font-size:0.78rem;font-weight:800;cursor:pointer;";
 
   const apiKeyInput = document.createElement("input");
   apiKeyInput.type = "text";
@@ -473,21 +313,6 @@ function openOwnerChoicesSelectionModal() {
   editAllowBtn.style.cssText =
     "padding:6px 10px;border-radius:8px;font-size:0.78rem;font-weight:800;cursor:pointer;";
 
-  const gpsRegReqBtn = document.createElement("button");
-  gpsRegReqBtn.type = "button";
-  gpsRegReqBtn.style.cssText =
-    "padding:6px 10px;border-radius:8px;font-size:0.76rem;font-weight:800;cursor:pointer;";
-
-  const gpsSaveAcctBtn = document.createElement("button");
-  gpsSaveAcctBtn.type = "button";
-  gpsSaveAcctBtn.style.cssText =
-    "padding:6px 10px;border-radius:8px;font-size:0.76rem;font-weight:800;cursor:pointer;";
-
-  const gpsBelowBoxBtn = document.createElement("button");
-  gpsBelowBoxBtn.type = "button";
-  gpsBelowBoxBtn.style.cssText =
-    "padding:6px 10px;border-radius:8px;font-size:0.76rem;font-weight:800;cursor:pointer;";
-
   const syncAddrUI = () => {
     if (selAddrMode === "external_api") {
       setButtonActiveAccentStyle(apiModeBtn);
@@ -500,20 +325,11 @@ function openOwnerChoicesSelectionModal() {
     }
 
     editAllowBtn.textContent = selAllowEdit ? "User Can Edit: Yes" : "User Can Edit: No";
-    if (selAllowEdit) setButtonActiveAccentStyle(editAllowBtn);
-    else setButtonSoftIdleStyle(editAllowBtn);
-
-    gpsRegReqBtn.textContent = selGpsRequiredOnRegister ? "GPS on Register: Required" : "GPS on Register: Optional (No)";
-    if (selGpsRequiredOnRegister) setButtonActiveAccentStyle(gpsRegReqBtn);
-    else setButtonSoftIdleStyle(gpsRegReqBtn);
-
-    gpsSaveAcctBtn.textContent = selSaveGpsInAccount ? "Save GPS in Account: Yes" : "Save GPS in Account: No";
-    if (selSaveGpsInAccount) setButtonActiveAccentStyle(gpsSaveAcctBtn);
-    else setButtonSoftIdleStyle(gpsSaveAcctBtn);
-
-    gpsBelowBoxBtn.textContent = selShowGpsBelowAddressBox ? "Show GPS Below Address: Yes" : "Show GPS Below Address: No";
-    if (selShowGpsBelowAddressBox) setButtonActiveAccentStyle(gpsBelowBoxBtn);
-    else setButtonSoftIdleStyle(gpsBelowBoxBtn);
+    if (selAllowEdit) {
+      setButtonActiveAccentStyle(editAllowBtn);
+    } else {
+      setButtonSoftIdleStyle(editAllowBtn);
+    }
   };
 
   manualModeBtn.onclick = () => {
@@ -531,75 +347,14 @@ function openOwnerChoicesSelectionModal() {
     syncAddrUI();
   };
 
-  gpsRegReqBtn.onclick = () => {
-    selGpsRequiredOnRegister = !selGpsRequiredOnRegister;
-    syncAddrUI();
-  };
-
-  gpsSaveAcctBtn.onclick = () => {
-    selSaveGpsInAccount = !selSaveGpsInAccount;
-    syncAddrUI();
-  };
-
-  gpsBelowBoxBtn.onclick = () => {
-    selShowGpsBelowAddressBox = !selShowGpsBelowAddressBox;
-    syncAddrUI();
-  };
-
-  const addrFieldsSubHead = document.createElement("span");
-  addrFieldsSubHead.textContent = "Address Details Shown to User";
-  addrFieldsSubHead.style.cssText = "font-size:0.78rem;font-weight:800;color:#1e293b;margin-top:2px;";
-
-  const addrFieldList = [
-    ["houseNo", "घर नंबर (House No.)"],
-    ["streetLandmark", "गली / आसपास की जगह (Street & Landmark)"],
-    ["city", "शहर (City)"],
-    ["state", "राज्य (State)"],
-    ["pinCode", "पिन नंबर (PIN Code)"]
-  ];
-
+  syncAddrUI();
+  addrModeRow.appendChild(manualModeBtn);
+  addrModeRow.appendChild(apiModeBtn);
   addrBox.appendChild(addrModeRow);
   addrBox.appendChild(apiKeyInput);
   addrBox.appendChild(editAllowBtn);
-  addrBox.appendChild(gpsRegReqBtn);
-  addrBox.appendChild(gpsSaveAcctBtn);
-  addrBox.appendChild(gpsBelowBoxBtn);
-  addrBox.appendChild(addrFieldsSubHead);
 
-  addrFieldList.forEach(([fKey, fLabel]) => {
-    const fRow = document.createElement("div");
-    fRow.style.cssText =
-      "display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 2px;";
-
-    const fLbl = document.createElement("span");
-    fLbl.textContent = fLabel;
-    fLbl.style.cssText = "font-size:0.78rem;font-weight:700;color:#1e293b;";
-
-    const fBtn = document.createElement("button");
-    fBtn.type = "button";
-    fBtn.style.cssText =
-      "min-width:74px;padding:4px 10px;border-radius:8px;font-size:0.74rem;font-weight:800;cursor:pointer;";
-
-    const syncFieldBtn = () => {
-      const on = Boolean(addressFieldsState[fKey]);
-      fBtn.textContent = on ? "Keep (ON)" : "Off";
-      if (on) setButtonActiveAccentStyle(fBtn);
-      else setButtonSoftIdleStyle(fBtn);
-    };
-
-    fBtn.onclick = () => {
-      addressFieldsState[fKey] = !addressFieldsState[fKey];
-      syncFieldBtn();
-    };
-
-    syncFieldBtn();
-    fRow.appendChild(fLbl);
-    fRow.appendChild(fBtn);
-    addrBox.appendChild(fRow);
-  });
-
-  syncAddrUI();
-
+  // 3. Order, Delivery & Payment Choices
   const orderBox = document.createElement("div");
   orderBox.style.cssText =
     "border:1px solid #e2e8f0;background:#f8fafc;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;";
@@ -748,16 +503,12 @@ function openOwnerChoicesSelectionModal() {
     "padding:8px 16px;border-radius:10px;font-size:0.84rem;font-weight:800;cursor:pointer;";
   applyBtn.onclick = () => {
     data.authServices = { ...authState };
+    applyPhotoAndAvatarVisibilityInProfile(data.authServices);
     data.addressConfig = {
       mode: selAddrMode,
       allowUserEdit: selAllowEdit,
-      apiKey: apiKeyInput.value.trim(),
-      gpsRequiredOnRegister: selGpsRequiredOnRegister,
-      saveGpsInAccount: selSaveGpsInAccount,
-      showGpsBelowAddressBox: selShowGpsBelowAddressBox,
-      addressFields: { ...addressFieldsState }
+      apiKey: apiKeyInput.value.trim()
     };
-    applyPhotoAndAvatarVisibilityInProfile(data.authServices);
     data.deliveryConfig = {
       chargeType: selChargeType,
       fixedCharge: Math.max(0, Number(fixedChargeInput.value) || 0),
@@ -1397,15 +1148,11 @@ function lockBackgroundScrollOnBottomSheet(modalEl, cardEl) {
 }
 
 // ==================== UNIFIED COVER MANAGER PANEL ====================
-function getInitialOwnerCoverHeight() {
-  try {
-    const wrap = document.querySelector(".cover-wrapper");
-    const measured = wrap ? Math.round(wrap.getBoundingClientRect().height) : 0;
-    return measured >= 110 && measured <= 380 ? measured : 170;
-  } catch (e) {
-    return 170;
-  }
-}
+const INITIAL_OWNER_COVER_HEIGHT = (() => {
+  const wrap = document.querySelector(".cover-wrapper");
+  const measured = wrap ? Math.round(wrap.getBoundingClientRect().height) : 0;
+  return measured >= 110 && measured <= 380 ? measured : 170;
+})();
 
 function openCoverManagerModal() {
   removeCoverManagerModalIfExists();
@@ -1414,7 +1161,7 @@ function openCoverManagerModal() {
   const fileInput = ensureOwnerInlineFileInput();
   const accentHex = getEditorFixedColor();
 
-  const ownerDefaultCoverH = getInitialOwnerCoverHeight();
+  const ownerDefaultCoverH = INITIAL_OWNER_COVER_HEIGHT;
   const savedCoverHeight = data.coverHeight ?? null;
   let draftH = Number.isFinite(Number(savedCoverHeight)) && Number(savedCoverHeight) > 0
     ? clampNum(savedCoverHeight, 110, 380, ownerDefaultCoverH)
@@ -1758,7 +1505,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
     sec.barGradBottom = prevBotCol;
     sec.barSpacing = prevSpacing;
     modal.remove();
-    if (typeof renderSections === "function") renderSections();
+    renderSections();
     attachOwnerStoreEditHandlers();
   };
 
@@ -1975,7 +1722,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
   applyBtn.onclick = () => {
     syncLiveStrip();
     modal.remove();
-    if (typeof renderSections === "function") renderSections();
+    renderSections();
     attachOwnerStoreEditHandlers();
   };
   bindSoftToAccentButton(applyBtn);
@@ -2000,7 +1747,7 @@ function openStripHeightEditorModal(sIdx, stripEl) {
       s.barGradBottom = useTwoColors ? draftBotCol : "";
     });
     modal.remove();
-    if (typeof renderSections === "function") renderSections();
+    renderSections();
     attachOwnerStoreEditHandlers();
     (data.sections || []).forEach((s, idx) => {
       const sEl = document.querySelector(`#sectionsContainer .row-section[data-section-index="${idx}"] .strip-bar`);
@@ -2138,7 +1885,7 @@ function openCustomAdEditorModal(sIdx) {
   clearAdBtn.onclick = () => {
     sec.customAd = null;
     modal.remove();
-    if (typeof renderSections === "function") renderSections();
+    renderSections();
     attachOwnerStoreEditHandlers();
   };
 
@@ -2163,7 +1910,7 @@ function openCustomAdEditorModal(sIdx) {
       };
     }
     modal.remove();
-    if (typeof renderSections === "function") renderSections();
+    renderSections();
     attachOwnerStoreEditHandlers();
   };
   bindSoftToAccentButton(applyBtn);
@@ -2182,6 +1929,11 @@ function openCustomAdEditorModal(sIdx) {
 }
 
 // ==================== BOX SIZE & STYLE PANEL ====================
+const FALLBACK_BOX_SIZES = {
+  miniBox: { width: 92, height: 122, imgHeight: 74, fontSize: 12, bgColor: "#ffffff", priceFontSize: 11, priceColor: "#111827", textBgTransparent: false },
+  productBox: { width: 150, height: 215, imgHeight: 125, fontSize: 14, bgColor: "#ffffff", priceFontSize: 13, priceColor: "#111827", textBgTransparent: false }
+};
+
 function getCurrentBoxSizesForEdit() {
   const data = getWorkingStoreData();
   if (typeof normalizeBoxSizes === "function") {
@@ -2189,10 +1941,10 @@ function getCurrentBoxSizesForEdit() {
     return data.boxSizes;
   }
   if (!data.boxSizes || typeof data.boxSizes !== "object") {
-    data.boxSizes = JSON.parse(JSON.stringify(EDITOR_FALLBACK_BOX_SIZES));
+    data.boxSizes = JSON.parse(JSON.stringify(FALLBACK_BOX_SIZES));
   }
-  data.boxSizes.miniBox = { ...EDITOR_FALLBACK_BOX_SIZES.miniBox, ...(data.boxSizes.miniBox || {}) };
-  data.boxSizes.productBox = { ...EDITOR_FALLBACK_BOX_SIZES.productBox, ...(data.boxSizes.productBox || {}) };
+  data.boxSizes.miniBox = { ...FALLBACK_BOX_SIZES.miniBox, ...(data.boxSizes.miniBox || {}) };
+  data.boxSizes.productBox = { ...FALLBACK_BOX_SIZES.productBox, ...(data.boxSizes.productBox || {}) };
   return data.boxSizes;
 }
 
@@ -2291,7 +2043,7 @@ function openBoxSizePanelModal(targetRowIdx = null) {
       window.applyBoxSizeStyles();
     }
     modal.remove();
-    if (typeof renderSections === "function") renderSections();
+    renderSections();
     attachOwnerStoreEditHandlers();
   };
 
@@ -2520,8 +2272,8 @@ function openBoxSizePanelModal(targetRowIdx = null) {
   resetBtn.style.cssText =
     "min-height:40px;padding:8px 10px;border-radius:10px;font-size:0.8rem;font-weight:700;cursor:pointer;flex-shrink:0;";
   resetBtn.onclick = () => {
-    sizes.miniBox = { ...EDITOR_FALLBACK_BOX_SIZES.miniBox };
-    sizes.productBox = { ...EDITOR_FALLBACK_BOX_SIZES.productBox };
+    sizes.miniBox = { ...FALLBACK_BOX_SIZES.miniBox };
+    sizes.productBox = { ...FALLBACK_BOX_SIZES.productBox };
     (data.sections || []).forEach((s) => {
       if (s) s.customBoxSizes = null;
     });
@@ -2529,7 +2281,7 @@ function openBoxSizePanelModal(targetRowIdx = null) {
     prodSec.syncAll();
     resetBoxItemsNameAndPrice(data);
     applyBoxSizePanelToDom(sizes);
-    if (typeof renderSections === "function") renderSections();
+    renderSections();
     attachOwnerStoreEditHandlers();
     highlightBoxPreview(".mini-box", sizes.miniBox.width, sizes.miniBox.height, accentHex);
     highlightBoxPreview(".item-box", sizes.productBox.width, sizes.productBox.height, accentHex);
@@ -2543,7 +2295,7 @@ function openBoxSizePanelModal(targetRowIdx = null) {
     applyBoxSizePanelToDom(sizes);
     clearBoxPreviewHighlights();
     modal.remove();
-    if (typeof renderSections === "function") renderSections();
+    renderSections();
     attachOwnerStoreEditHandlers();
   };
 
@@ -2640,8 +2392,7 @@ function getTargetBoxCard(sIdx, itemId) {
   const data = getWorkingStoreData();
   const sec = data.sections && data.sections[sIdx];
   if (!sec || !Array.isArray(sec.items)) return null;
-  const topCap = typeof MAX_TOP_ROW_BOXES !== "undefined" ? MAX_TOP_ROW_BOXES : 5;
-  const topRowLimit = Math.min(topCap, Math.max(0, Number(data.indexBoxLimit ?? topCap)));
+  const topRowLimit = Math.min(MAX_TOP_ROW_BOXES, Math.max(0, Number(data.indexBoxLimit ?? MAX_TOP_ROW_BOXES)));
   const list = sIdx === 0 ? sec.items.slice(0, topRowLimit) : sec.items;
   const idx = list.findIndex((i) => i.id === itemId);
   if (idx < 0) return null;
@@ -3370,7 +3121,7 @@ function openCustomTextStylePopup(config) {
       data.titleSize = st.fontSize;
       data.titleColor = st.color;
       modal.remove();
-      if (typeof renderHeader === "function") renderHeader();
+      renderHeader();
       attachOwnerStoreEditHandlers();
     } else if (isSection && secObj) {
       secObj.title = finalText;
@@ -3381,7 +3132,7 @@ function openCustomTextStylePopup(config) {
         });
       }
       modal.remove();
-      if (typeof renderSections === "function") renderSections();
+      renderSections();
       attachOwnerStoreEditHandlers();
     } else if (itemObj) {
       itemObj.name = finalText;
@@ -3407,7 +3158,7 @@ function openCustomTextStylePopup(config) {
         });
       }
       modal.remove();
-      if (typeof renderSections === "function") renderSections();
+      renderSections();
       attachOwnerStoreEditHandlers();
     }
   };
@@ -3614,7 +3365,7 @@ function bindCoverEditorEvents() {
   preview.style.touchAction = "none";
 
   editorArea.addEventListener("pointerdown", (e) => {
-    if (!rawImageObj || (typeof e.target.closest === "function" && e.target.closest("button"))) return;
+    if (!rawImageObj || e.target.closest("button")) return;
     isDraggingImg = true;
     startMouseX = e.clientX;
     startMouseY = e.clientY;
@@ -3684,7 +3435,7 @@ function bindCoverEditorEvents() {
 }
 
 function reopenAfterPhotoEditor(slotInfo) {
-  if (!slotInfo) return;
+  if (!OWNER_EDIT_MODE || !slotInfo) return;
   if (slotInfo.reopenCoverModal) {
     openCoverManagerModal();
   } else if (slotInfo.reopenBoxEditModal) {
@@ -3699,8 +3450,8 @@ function reopenAfterPhotoEditor(slotInfo) {
 }
 
 function cancelEditor() {
-  const slotInfo = typeof pendingOwnerEditSlot !== "undefined" && pendingOwnerEditSlot ? { ...pendingOwnerEditSlot } : null;
-  if (typeof pendingOwnerEditSlot !== "undefined") pendingOwnerEditSlot = null;
+  const slotInfo = pendingOwnerEditSlot ? { ...pendingOwnerEditSlot } : null;
+  pendingOwnerEditSlot = null;
 
   const screen = document.getElementById("screenPhotoEditor");
   const preview = document.getElementById("editorImagePreview");
@@ -3719,8 +3470,8 @@ function cancelEditor() {
 }
 
 function confirmEditor() {
-  const slotInfo = typeof pendingOwnerEditSlot !== "undefined" && pendingOwnerEditSlot ? { ...pendingOwnerEditSlot } : null;
-  if (typeof pendingOwnerEditSlot !== "undefined") pendingOwnerEditSlot = null;
+  const slotInfo = pendingOwnerEditSlot ? { ...pendingOwnerEditSlot } : null;
+  pendingOwnerEditSlot = null;
   const preview = document.getElementById("editorImagePreview");
   const box = document.getElementById("cropFrameBox")?.getBoundingClientRect();
   const cb = onCoverEditorDone;
@@ -3848,7 +3599,7 @@ function openCoverPhotoEditor(file, onDone, cropDims = null) {
 
 function peekNextCoverHint() {
   const track = document.getElementById("coverSliderTrack");
-  if (!track || (typeof OWNER_EDIT_MODE !== "undefined" && OWNER_EDIT_MODE)) return;
+  if (!track || OWNER_EDIT_MODE) return;
   const peekAmount = Math.min(80, Math.round(track.clientWidth * 0.22));
   if (peekAmount <= 0) return;
 
@@ -3873,11 +3624,11 @@ function ensureOwnerInlineFileInput() {
 
   input.onchange = async (e) => {
     const file = e.target.files && e.target.files[0];
-    const slotInfo = typeof pendingOwnerEditSlot !== "undefined" && pendingOwnerEditSlot ? { ...pendingOwnerEditSlot } : null;
+    const slotInfo = pendingOwnerEditSlot ? { ...pendingOwnerEditSlot } : null;
     e.target.value = "";
 
     if (!file || !slotInfo) {
-      if (typeof pendingOwnerEditSlot !== "undefined") pendingOwnerEditSlot = null;
+      pendingOwnerEditSlot = null;
       return;
     }
 
@@ -3918,7 +3669,7 @@ function ensureOwnerInlineFileInput() {
 
 function addCoverInEditMode() {
   const data = getWorkingStoreData();
-  const maxAllowed = typeof MAX_COVER_SLOTS !== "undefined" ? MAX_COVER_SLOTS : 10;
+  const maxAllowed = MAX_COVER_SLOTS;
   if (!Array.isArray(data.coverSlots)) data.coverSlots = [""];
   if (data.coverSlots.length >= maxAllowed) {
     alert(`Cover limit reached (${maxAllowed} max).`);
@@ -3957,9 +3708,7 @@ function addBoxToSection(sIdx) {
   const data = getWorkingStoreData();
   const sec = data.sections[sIdx];
   if (!sec) return;
-  const topCap = typeof MAX_TOP_ROW_BOXES !== "undefined" ? MAX_TOP_ROW_BOXES : 30;
-  const idxCap = typeof MAX_INDEX_BOXES !== "undefined" ? MAX_INDEX_BOXES : 50;
-  const rowCap = sIdx === 0 ? topCap : idxCap;
+  const rowCap = sIdx === 0 ? MAX_TOP_ROW_BOXES : MAX_INDEX_BOXES;
   const maxBoxes = Math.min(rowCap, Math.max(0, Number(data.indexBoxLimit ?? rowCap)));
   const currentCount = sec.items.length;
 
@@ -3979,7 +3728,7 @@ function addBoxToSection(sIdx) {
     nameStyle: null
   });
 
-  if (typeof renderSections === "function") renderSections();
+  renderSections();
   attachOwnerStoreEditHandlers();
 }
 
@@ -3991,14 +3740,13 @@ function removeBoxFromSection(sIdx) {
   if (sec.items.length <= minBoxes) return;
 
   sec.items.pop();
-  if (typeof renderSections === "function") renderSections();
+  renderSections();
   attachOwnerStoreEditHandlers();
 }
 
 function addBottomStoreRow() {
   const data = getWorkingStoreData();
-  const idxCap = typeof MAX_INDEX_BOXES !== "undefined" ? MAX_INDEX_BOXES : 50;
-  const maxRows = Math.min(idxCap, Math.max(1, Number(data.indexBoxLimit ?? idxCap)));
+  const maxRows = Math.min(MAX_INDEX_BOXES, Math.max(1, Number(data.indexBoxLimit ?? MAX_INDEX_BOXES)));
   if (data.sections.length >= maxRows) {
     alert(`Row limit reached (${maxRows} max).`);
     return;
@@ -4036,7 +3784,7 @@ function addBottomStoreRow() {
     customAd: null
   });
 
-  if (typeof renderSections === "function") renderSections();
+  renderSections();
   attachOwnerStoreEditHandlers();
 }
 
@@ -4044,7 +3792,7 @@ function removeBottomStoreRow() {
   const data = getWorkingStoreData();
   if (data.sections.length <= 1) return;
   data.sections.pop();
-  if (typeof renderSections === "function") renderSections();
+  renderSections();
   attachOwnerStoreEditHandlers();
 }
 
@@ -4059,7 +3807,7 @@ function enableStoreNameDragOnCover(coverWrap, overlayEl) {
   let startY = 0;
 
   overlayEl.onpointerdown = (e) => {
-    if (e.target && typeof e.target.closest === "function" && e.target.closest("button")) return;
+    if (e.target.closest("button")) return;
     e.stopPropagation();
     dragging = true;
     overlayEl.setPointerCapture(e.pointerId);
@@ -4096,8 +3844,7 @@ function enableStoreNameDragOnCover(coverWrap, overlayEl) {
 }
 
 function attachOwnerStoreEditHandlers() {
-  if (typeof OWNER_EDIT_MODE === "undefined" || !OWNER_EDIT_MODE) return;
-  if (!document.body || document.body.getAttribute("data-page") === "owner") return;
+  if (!OWNER_EDIT_MODE || document.body.getAttribute("data-page") === "owner") return;
 
   const data = getWorkingStoreData();
   removeOwnerStoreEditUI();
@@ -4126,14 +3873,12 @@ function attachOwnerStoreEditHandlers() {
   saveBtn.style.cssText =
     `padding:6px 14px;border:none;border-radius:8px;background:#ffffff;color:${SOFT_POPUP_BTN_TEXT};font-size:0.8rem;font-weight:800;cursor:pointer;`;
   saveBtn.onclick = () => {
-    if (typeof commitDraftStoreData === "function") commitDraftStoreData();
-    if (typeof storeData !== "undefined" && typeof draftStoreData !== "undefined") {
-      draftStoreData = JSON.parse(JSON.stringify(storeData));
-    }
-    if (typeof renderHeader === "function") renderHeader();
-    if (typeof renderSections === "function") renderSections();
+    commitDraftStoreData();
+    draftStoreData = JSON.parse(JSON.stringify(storeData));
+    renderHeader();
+    renderSections();
     attachOwnerStoreEditHandlers();
-    applyPhotoAndAvatarVisibilityInProfile(getOwnerAuthOptions(safeGetStoreDataRef()));
+    applyPhotoAndAvatarVisibilityInProfile(getOwnerAuthOptions(storeData));
     showBottomSavedPopup("Saved Successfully");
   };
 
@@ -4143,8 +3888,8 @@ function attachOwnerStoreEditHandlers() {
   backBtn.style.cssText =
     "padding:6px 10px;border:1px solid rgba(255,255,255,0.65);border-radius:8px;background:rgba(255,255,255,0.12);color:#ffffff;font-size:0.78rem;font-weight:700;cursor:pointer;";
   backBtn.onclick = () => {
-    if (typeof setOwnerEditMode === "function") setOwnerEditMode(false);
-    if (typeof draftStoreData !== "undefined") draftStoreData = null;
+    setOwnerEditMode(false);
+    draftStoreData = null;
     removeOwnerStoreEditUI();
     window.location.href = "index.html";
   };
@@ -4185,7 +3930,7 @@ function attachOwnerStoreEditHandlers() {
         (data.sections || []).forEach((s) => {
           s.barHidden = targetHide;
         });
-        if (typeof renderSections === "function") renderSections();
+        renderSections();
         attachOwnerStoreEditHandlers();
       },
       allStripsHidden
@@ -4212,12 +3957,9 @@ function attachOwnerStoreEditHandlers() {
     }
   }
 
-  const topCap = typeof MAX_TOP_ROW_BOXES !== "undefined" ? MAX_TOP_ROW_BOXES : 30;
-  const topRowLimit = Math.min(topCap, Math.max(0, Number(data.indexBoxLimit ?? topCap)));
-
   const sectionEls = document.querySelectorAll("#sectionsContainer .row-section");
   sectionEls.forEach((secEl, sIdx) => {
-    const sec = data.sections && data.sections[sIdx];
+    const sec = data.sections[sIdx];
     if (!sec) return;
     secEl.style.overflow = "visible";
 
@@ -4261,7 +4003,7 @@ function attachOwnerStoreEditHandlers() {
       hideStripBtn.onclick = (e) => {
         e.stopPropagation();
         sec.barHidden = true;
-        if (typeof renderSections === "function") renderSections();
+        renderSections();
         attachOwnerStoreEditHandlers();
       };
 
@@ -4284,7 +4026,7 @@ function attachOwnerStoreEditHandlers() {
         e.stopPropagation();
         sec.barHidden = false;
         sec.customAd = null;
-        if (typeof renderSections === "function") renderSections();
+        renderSections();
         attachOwnerStoreEditHandlers();
       };
 
@@ -4303,9 +4045,10 @@ function attachOwnerStoreEditHandlers() {
       secEl.prepend(restoreBarRow);
     }
 
+    const topRowLimit = Math.min(MAX_TOP_ROW_BOXES, Math.max(0, Number(data.indexBoxLimit ?? MAX_TOP_ROW_BOXES)));
     const cards = secEl.querySelectorAll(".mini-box:not(.user-photo-only-box), .item-box");
     cards.forEach((card, idx) => {
-      const item = sIdx === 0 ? (sec.items || []).slice(0, topRowLimit)[idx] : (sec.items || [])[idx];
+      const item = sIdx === 0 ? sec.items.slice(0, topRowLimit)[idx] : sec.items[idx];
       if (!item) return;
 
       card.style.position = "relative";
@@ -4431,7 +4174,7 @@ function attachOwnerStoreEditHandlers() {
   document.addEventListener(
     "touchend",
     (e) => {
-      if (e.target && typeof e.target.closest === "function" && (e.target.closest("#screenPhotoEditor") || e.target.closest("#userStylishPhotoEditorModal"))) {
+      if (e.target && (e.target.closest("#screenPhotoEditor") || e.target.closest("#userStylishPhotoEditorModal"))) {
         return;
       }
       const now = Date.now();
@@ -4446,7 +4189,7 @@ function attachOwnerStoreEditHandlers() {
   document.addEventListener(
     "touchmove",
     (e) => {
-      if (e.target && typeof e.target.closest === "function" && (e.target.closest("#screenPhotoEditor") || e.target.closest("#userStylishPhotoEditorModal"))) {
+      if (e.target && (e.target.closest("#screenPhotoEditor") || e.target.closest("#userStylishPhotoEditorModal"))) {
         return;
       }
       if (e.touches && e.touches.length > 1) {
@@ -4460,7 +4203,7 @@ function attachOwnerStoreEditHandlers() {
     document.addEventListener(
       evName,
       (e) => {
-        if (e.target && typeof e.target.closest === "function" && (e.target.closest("#screenPhotoEditor") || e.target.closest("#userStylishPhotoEditorModal"))) {
+        if (e.target && (e.target.closest("#screenPhotoEditor") || e.target.closest("#userStylishPhotoEditorModal"))) {
           return;
         }
         e.preventDefault();
@@ -4470,25 +4213,10 @@ function attachOwnerStoreEditHandlers() {
   });
 })();
 
-function initOwnerEditWhenReady() {
-  try {
-    if (!document.body || document.body.getAttribute("data-page") !== "store") return;
-    if (typeof OWNER_EDIT_MODE === "undefined" || !OWNER_EDIT_MODE) return;
-
-    if (typeof draftStoreData !== "undefined" && !draftStoreData && typeof initDraftStoreData === "function") {
-      initDraftStoreData();
-    }
-    if (typeof renderHeader === "function") renderHeader();
-    if (typeof renderSections === "function") renderSections();
-    attachOwnerStoreEditHandlers();
-    applyPhotoAndAvatarVisibilityInProfile(getOwnerAuthOptions(safeGetStoreDataRef()));
-  } catch (e) {
-    console.error("OWNER_EDIT_INIT_ERROR:", e);
-  }
-}
-
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initOwnerEditWhenReady, { once: true });
-} else {
-  initOwnerEditWhenReady();
+if (document.body.getAttribute("data-page") === "store" && OWNER_EDIT_MODE) {
+  if (!draftStoreData) initDraftStoreData();
+  renderHeader();
+  renderSections();
+  attachOwnerStoreEditHandlers();
+  applyPhotoAndAvatarVisibilityInProfile(getOwnerAuthOptions(safeGetStoreDataRef()));
 }
