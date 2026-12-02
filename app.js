@@ -1654,7 +1654,6 @@ function applyBoxSizeStyles() {
       const userProfileBox = secEl.querySelector(".mini-box.user-photo-only-box");
       const topRowWrapper = secEl.querySelector(".top-row-pinned-layout");
       if (userProfileBox) {
-        userProfileBox.classList.remove("round", "circle");
         const w = sizes.miniBox.width;
         const h = sizes.miniBox.height;
         const stickyBg = sizes.miniBox.textBgTransparent
@@ -1674,7 +1673,6 @@ function applyBoxSizeStyles() {
         userProfileBox.style.setProperty("z-index", "30", "important");
         userProfileBox.style.setProperty("background", stickyBg, "important");
         userProfileBox.style.setProperty("background-color", stickyBg, "important");
-        userProfileBox.style.setProperty("border-radius", "0px", "important");
         userProfileBox.style.setProperty("overflow", "hidden", "important");
         userProfileBox.style.setProperty("transform", "none", "important");
 
@@ -2660,7 +2658,7 @@ function renderSections() {
         }
       };
       fifthBox.innerHTML = savedPhoto
-        ? `<img src="${savedPhoto}" alt="User Photo" style="width:100%;height:100%;object-fit:cover;object-position:center;display:block;border-radius:0px;transform:none;" />`
+        ? `<img src="${savedPhoto}" alt="User Photo" style="width:100%;height:100%;object-fit:cover;object-position:center;display:block;transform:none;" />`
         : `<div class="user-placeholder-label">Profile</div>`;
 
       sec.items.slice(0, topRowLimit).forEach((item) => {
