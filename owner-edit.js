@@ -8,7 +8,17 @@ const SOFT_POPUP_BTN_BORDER = "#FDBA74";
 const DEFAULT_OWNER_ADDRESS_OPTIONS = {
   mode: "manual_gps",
   allowUserEdit: true,
-  apiKey: ""
+  apiKey: "",
+  gpsRequiredOnRegister: false,
+  saveGpsInAccount: true,
+  showGpsBelowAddressBox: true,
+  addressFields: {
+    houseNo: true,
+    streetLandmark: true,
+    city: true,
+    state: true,
+    pinCode: true
+  }
 };
 
 const DEFAULT_OWNER_ORDER_OPTIONS = {
@@ -53,10 +63,21 @@ function getOwnerAddressOptions(data) {
   const src = data && typeof data === "object" && data.addressConfig && typeof data.addressConfig === "object"
     ? data.addressConfig
     : {};
+  const fieldsSrc = src.addressFields && typeof src.addressFields === "object" ? src.addressFields : {};
   return {
     mode: src.mode === "external_api" ? "external_api" : "manual_gps",
     allowUserEdit: src.allowUserEdit !== undefined ? Boolean(src.allowUserEdit) : true,
-    apiKey: typeof src.apiKey === "string" ? src.apiKey : ""
+    apiKey: typeof src.apiKey === "string" ? src.apiKey : "",
+    gpsRequiredOnRegister: src.gpsRequiredOnRegister !== undefined ? Boolean(src.gpsRequiredOnRegister) : false,
+    saveGpsInAccount: src.saveGpsInAccount !== undefined ? Boolean(src.saveGpsInAccount) : true,
+    showGpsBelowAddressBox: src.showGpsBelowAddressBox !== undefined ? Boolean(src.showGpsBelowAddressBox) : true,
+    addressFields: {
+      houseNo: fieldsSrc.houseNo !== undefined ? Boolean(fieldsSrc.houseNo) : true,
+      streetLandmark: fieldsSrc.streetLandmark !== undefined ? Boolean(fieldsSrc.streetLandmark) : true,
+      city: fieldsSrc.city !== undefined ? Boolean(fieldsSrc.city) : true,
+      state: fieldsSrc.state !== undefined ? Boolean(fieldsSrc.state) : true,
+      pinCode: fieldsSrc.pinCode !== undefined ? Boolean(fieldsSrc.pinCode) : true
+    }
   };
 }
 
@@ -67,7 +88,7 @@ function getOwnerOrderOptions(data) {
   return {
     chargeType: ["free", "fixed", "free_above"].includes(src.chargeType) ? src.chargeType : "free",
     fixedCharge: Number.isFinite(Number(src.fixedCharge)) ? Number(src.fixedCharge) : 0,
-    freeAboveAmount: Number.isFinite(Number(src.freeAboveAmount)) ? Number(src.freeAboveAmount) : 0,
+    freeAboveAmount: Number.isFinite(Number(src.freeAboveAmount)) ? Number(freeAboveAmount) : 0,
     deliveryDays: typeof src.deliveryDays === "string" ? src.deliveryDays : "",
     deliveryTime: typeof src.deliveryTime === "string" ? src.deliveryTime : "",
     paymentCOD: src.paymentCOD !== undefined ? Boolean(src.paymentCOD) : true,
@@ -93,9 +114,154 @@ function getOwnerAuthOptions(data) {
   };
 }
 
+function syncAddressAndGpsRulesInProfile(addrCfg) {
+  try {
+    const cfg = addrCfg || getOwnerAddressOptions(safeGetStoreDataRef());
+    const profileModal = document.getElementById("userProfileModal");
+    if (!profileModal) return;
+
+    const fieldSpecs = [
+      {
+        key: "houseNo",
+        label: "घर नंबर (House No.)",
+        placeholder: "घर / फ़्लैट / दुकान नंबर लिखें",
+        selectors: ["#userHouseNo", "#houseNo", "[name='houseNo']", "[data-address-field='houseNo']"]
+      },
+      {
+        key: "streetLandmark",
+        label: "गली / आसपास की जगह (Street & Landmark)",
+        placeholder: "गली, मोहल्ला और पास की पहचान लिखें",
+        selectors: ["#userStreetLandmark", "#streetLandmark", "#userLandmark", "[name='streetLandmark']", "[data-address-field='streetLandmark']"]
+      },
+      {
+        key: "city",
+        label: "शहर (City)",
+        placeholder: "शहर का नाम लिखें",
+        selectors: ["#userCity", "#city", "[name='city']", "[data-address-field='city']"]
+      },
+      {
+        key: "state",
+        label: "राज्य (State)",
+        placeholder: "राज्य का नाम लिखें",
+        selectors: ["#userState", "#state", "[name='state']", "[data-address-field='state']"]
+      },
+      {
+        key: "pinCode",
+        label: "पिन नंबर (PIN Code)",
+        placeholder: "6 अंकों का पिनकोड लिखें",
+        selectors: ["#userPinCode", "#pinCode", "#pincode", "[name='pinCode']", "[data-address-field='pinCode']"]
+      }
+    ];
+
+    let addressAnchorEl = null;
+
+    fieldSpecs.forEach((spec) => {
+      const enabled = Boolean(cfg.addressFields && cfg.addressFields[spec.key]);
+      let foundEl = null;
+      for (const sel of spec.selectors) {
+        const candidate = profileModal.querySelector(sel);
+        if (candidate) {
+          foundEl = candidate;
+          break;
+        }
+      }
+
+      if (foundEl) {
+        foundEl.setAttribute("placeholder", spec.placeholder);
+        if (spec.key === "pinCode") {
+          foundEl.setAttribute("inputmode", "numeric");
+          foundEl.setAttribute("maxlength", "6");
+        }
+        const wrapper = foundEl.closest(".form-group, .field-group, .input-group, .profile-field") || foundEl.parentElement;
+        if (wrapper) {
+          if (enabled) wrapper.style.removeProperty("display");
+          else wrapper.style.setProperty("display", "none", "important");
+          addressAnchorEl = wrapper;
+        } else {
+          if (enabled) foundEl.style.removeProperty("display");
+          else foundEl.style.setProperty("display", "none", "important");
+          addressAnchorEl = foundEl;
+        }
+      } else if (enabled) {
+        let guideBox = profileModal.querySelector("#ownerAddressGuideBox");
+        if (!guideBox) {
+          guideBox = document.createElement("div");
+          guideBox.id = "ownerAddressGuideBox";
+          guideBox.style.cssText =
+            "margin-top:8px;padding:8px 10px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;display:grid;grid-template-columns:1fr;gap:6px;font-size:0.78rem;color:#1e293b;";
+          const baseAddrInput = profileModal.querySelector("#userAddress, #address, textarea[name='address'], input[name='address']");
+          const baseWrap = baseAddrInput
+            ? (baseAddrInput.closest(".form-group, .field-group, .input-group, .profile-field") || baseAddrInput.parentElement)
+            : null;
+          if (baseWrap && baseWrap.parentElement) {
+            baseWrap.insertAdjacentElement("afterend", guideBox);
+            addressAnchorEl = guideBox;
+          } else {
+            profileModal.appendChild(guideBox);
+            addressAnchorEl = guideBox;
+          }
+        }
+
+        let itemRow = guideBox.querySelector(`[data-guide-key="${spec.key}"]`);
+        if (!itemRow) {
+          itemRow = document.createElement("div");
+          itemRow.setAttribute("data-guide-key", spec.key);
+          itemRow.style.cssText = "display:flex;flex-direction:column;gap:2px;";
+
+          const lblSpan = document.createElement("span");
+          lblSpan.textContent = spec.label;
+          lblSpan.style.cssText = "font-weight:700;color:#334155;";
+
+          const hintSpan = document.createElement("span");
+          hintSpan.textContent = spec.placeholder;
+          hintSpan.style.cssText = "font-size:0.73rem;color:#64748b;";
+
+          itemRow.appendChild(lblSpan);
+          itemRow.appendChild(hintSpan);
+          guideBox.appendChild(itemRow);
+        }
+        if (!addressAnchorEl) addressAnchorEl = guideBox;
+      }
+    });
+
+    if (!addressAnchorEl) {
+      const fallbackAddr = profileModal.querySelector("#userAddress, #address, textarea[name='address'], input[name='address']");
+      addressAnchorEl = fallbackAddr
+        ? (fallbackAddr.closest(".form-group, .field-group, .input-group, .profile-field") || fallbackAddr.parentElement)
+        : null;
+    }
+
+    let gpsNoteEl = profileModal.querySelector("#ownerGpsBelowAddressNote");
+    if (cfg.showGpsBelowAddressBox) {
+      if (!gpsNoteEl) {
+        gpsNoteEl = document.createElement("div");
+        gpsNoteEl.id = "ownerGpsBelowAddressNote";
+        gpsNoteEl.style.cssText =
+          "margin-top:6px;padding:6px 10px;border-radius:8px;background:#f8fafc;border:1px dashed #cbd5e1;font-size:0.74rem;font-weight:600;color:#475569;";
+      }
+      const gpsStatusText = cfg.saveGpsInAccount
+        ? "GPS लोकेशन (Lat/Lng): रजिस्ट्रेशन में ज़रूरी नहीं, मिलने पर अकाउंट के साथ सेव रहेगी।"
+        : "GPS लोकेशन (Lat/Lng): रजिस्ट्रेशन में ज़रूरी नहीं।";
+      gpsNoteEl.textContent = gpsStatusText;
+
+      if (addressAnchorEl && addressAnchorEl.parentElement) {
+        if (gpsNoteEl.previousElementSibling !== addressAnchorEl) {
+          addressAnchorEl.insertAdjacentElement("afterend", gpsNoteEl);
+        }
+      } else if (!gpsNoteEl.parentElement) {
+        profileModal.appendChild(gpsNoteEl);
+      }
+      gpsNoteEl.style.removeProperty("display");
+    } else if (gpsNoteEl) {
+      gpsNoteEl.style.setProperty("display", "none", "important");
+    }
+  } catch (e) {}
+}
+
 function applyPhotoAndAvatarVisibilityInProfile(authCfg) {
   try {
-    const cfg = authCfg || getOwnerAuthOptions(safeGetStoreDataRef());
+    const dataRef = safeGetStoreDataRef();
+    const cfg = authCfg || getOwnerAuthOptions(dataRef);
     const photoOn = Boolean(cfg.photoUploadEnabled);
     const avatarOn = Boolean(cfg.avatarSelectionEnabled);
     const bothOff = !photoOn && !avatarOn;
@@ -132,6 +298,8 @@ function applyPhotoAndAvatarVisibilityInProfile(authCfg) {
         }
       }
     }
+
+    syncAddressAndGpsRulesInProfile(getOwnerAddressOptions(dataRef));
   } catch (e) {}
 }
 
@@ -188,6 +356,10 @@ function openOwnerChoicesSelectionModal() {
 
   let selAddrMode = addrOpts.mode;
   let selAllowEdit = addrOpts.allowUserEdit;
+  let selGpsRequiredOnRegister = addrOpts.gpsRequiredOnRegister;
+  let selSaveGpsInAccount = addrOpts.saveGpsInAccount;
+  let selShowGpsBelowAddressBox = addrOpts.showGpsBelowAddressBox;
+  const addressFieldsState = { ...addrOpts.addressFields };
   let selChargeType = orderOpts.chargeType;
   let selPayCOD = orderOpts.paymentCOD;
   let selPayOnline = orderOpts.paymentOnline;
@@ -282,24 +454,29 @@ function openOwnerChoicesSelectionModal() {
     "border:1px solid #e2e8f0;background:#f8fafc;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;";
 
   const addrHead = document.createElement("span");
-  addrHead.textContent = "Address Choice";
+  addrHead.textContent = "Address & GPS Choice";
   addrHead.style.cssText = `font-size:0.86rem;font-weight:800;color:${SOFT_POPUP_BTN_TEXT};`;
   addrBox.appendChild(addrHead);
+
+  const gpsInfoNote = document.createElement("span");
+  gpsInfoNote.textContent = "GPS सिर्फ़ Lat/Lng नंबर देता है—रजिस्ट्रेशन में ज़रूरी नहीं, अकाउंट में सेव रहता है और एड्रेस बॉक्स के नीचे दिखता है।";
+  gpsInfoNote.style.cssText = "font-size:0.73rem;line-height:1.35;color:#475569;";
+  addrBox.appendChild(gpsInfoNote);
 
   const addrModeRow = document.createElement("div");
   addrModeRow.style.cssText = "display:flex;gap:6px;";
 
   const manualModeBtn = document.createElement("button");
   manualModeBtn.type = "button";
-  manualModeBtn.textContent = "Manual / GPS";
+  manualModeBtn.textContent = "Manual / GPS (Lat-Lng)";
   manualModeBtn.style.cssText =
-    "flex:1;padding:7px 8px;border-radius:8px;font-size:0.78rem;font-weight:800;cursor:pointer;";
+    "flex:1;padding:7px 8px;border-radius:8px;font-size:0.76rem;font-weight:800;cursor:pointer;";
 
   const apiModeBtn = document.createElement("button");
   apiModeBtn.type = "button";
   apiModeBtn.textContent = "External API";
   apiModeBtn.style.cssText =
-    "flex:1;padding:7px 8px;border-radius:8px;font-size:0.78rem;font-weight:800;cursor:pointer;";
+    "flex:1;padding:7px 8px;border-radius:8px;font-size:0.76rem;font-weight:800;cursor:pointer;";
 
   const apiKeyInput = document.createElement("input");
   apiKeyInput.type = "text";
@@ -313,6 +490,21 @@ function openOwnerChoicesSelectionModal() {
   editAllowBtn.style.cssText =
     "padding:6px 10px;border-radius:8px;font-size:0.78rem;font-weight:800;cursor:pointer;";
 
+  const gpsRegReqBtn = document.createElement("button");
+  gpsRegReqBtn.type = "button";
+  gpsRegReqBtn.style.cssText =
+    "padding:6px 10px;border-radius:8px;font-size:0.76rem;font-weight:800;cursor:pointer;";
+
+  const gpsSaveAcctBtn = document.createElement("button");
+  gpsSaveAcctBtn.type = "button";
+  gpsSaveAcctBtn.style.cssText =
+    "padding:6px 10px;border-radius:8px;font-size:0.76rem;font-weight:800;cursor:pointer;";
+
+  const gpsBelowBoxBtn = document.createElement("button");
+  gpsBelowBoxBtn.type = "button";
+  gpsBelowBoxBtn.style.cssText =
+    "padding:6px 10px;border-radius:8px;font-size:0.76rem;font-weight:800;cursor:pointer;";
+
   const syncAddrUI = () => {
     if (selAddrMode === "external_api") {
       setButtonActiveAccentStyle(apiModeBtn);
@@ -325,11 +517,20 @@ function openOwnerChoicesSelectionModal() {
     }
 
     editAllowBtn.textContent = selAllowEdit ? "User Can Edit: Yes" : "User Can Edit: No";
-    if (selAllowEdit) {
-      setButtonActiveAccentStyle(editAllowBtn);
-    } else {
-      setButtonSoftIdleStyle(editAllowBtn);
-    }
+    if (selAllowEdit) setButtonActiveAccentStyle(editAllowBtn);
+    else setButtonSoftIdleStyle(editAllowBtn);
+
+    gpsRegReqBtn.textContent = selGpsRequiredOnRegister ? "GPS on Register: Required" : "GPS on Register: Optional (No)";
+    if (selGpsRequiredOnRegister) setButtonActiveAccentStyle(gpsRegReqBtn);
+    else setButtonSoftIdleStyle(gpsRegReqBtn);
+
+    gpsSaveAcctBtn.textContent = selSaveGpsInAccount ? "Save GPS in Account: Yes" : "Save GPS in Account: No";
+    if (selSaveGpsInAccount) setButtonActiveAccentStyle(gpsSaveAcctBtn);
+    else setButtonSoftIdleStyle(gpsSaveAcctBtn);
+
+    gpsBelowBoxBtn.textContent = selShowGpsBelowAddressBox ? "Show GPS Below Address: Yes" : "Show GPS Below Address: No";
+    if (selShowGpsBelowAddressBox) setButtonActiveAccentStyle(gpsBelowBoxBtn);
+    else setButtonSoftIdleStyle(gpsBelowBoxBtn);
   };
 
   manualModeBtn.onclick = () => {
@@ -347,12 +548,74 @@ function openOwnerChoicesSelectionModal() {
     syncAddrUI();
   };
 
-  syncAddrUI();
-  addrModeRow.appendChild(manualModeBtn);
-  addrModeRow.appendChild(apiModeBtn);
+  gpsRegReqBtn.onclick = () => {
+    selGpsRequiredOnRegister = !selGpsRequiredOnRegister;
+    syncAddrUI();
+  };
+
+  gpsSaveAcctBtn.onclick = () => {
+    selSaveGpsInAccount = !selSaveGpsInAccount;
+    syncAddrUI();
+  };
+
+  gpsBelowBoxBtn.onclick = () => {
+    selShowGpsBelowAddressBox = !selShowGpsBelowAddressBox;
+    syncAddrUI();
+  };
+
+  const addrFieldsSubHead = document.createElement("span");
+  addrFieldsSubHead.textContent = "Address Details Shown to User";
+  addrFieldsSubHead.style.cssText = "font-size:0.78rem;font-weight:800;color:#1e293b;margin-top:2px;";
+
+  const addrFieldList = [
+    ["houseNo", "घर नंबर (House No.)"],
+    ["streetLandmark", "गली / आसपास की जगह (Street & Landmark)"],
+    ["city", "शहर (City)"],
+    ["state", "राज्य (State)"],
+    ["pinCode", "पिन नंबर (PIN Code)"]
+  ];
+
   addrBox.appendChild(addrModeRow);
   addrBox.appendChild(apiKeyInput);
   addrBox.appendChild(editAllowBtn);
+  addrBox.appendChild(gpsRegReqBtn);
+  addrBox.appendChild(gpsSaveAcctBtn);
+  addrBox.appendChild(gpsBelowBoxBtn);
+  addrBox.appendChild(addrFieldsSubHead);
+
+  addrFieldList.forEach(([fKey, fLabel]) => {
+    const fRow = document.createElement("div");
+    fRow.style.cssText =
+      "display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 2px;";
+
+    const fLbl = document.createElement("span");
+    fLbl.textContent = fLabel;
+    fLbl.style.cssText = "font-size:0.78rem;font-weight:700;color:#1e293b;";
+
+    const fBtn = document.createElement("button");
+    fBtn.type = "button";
+    fBtn.style.cssText =
+      "min-width:74px;padding:4px 10px;border-radius:8px;font-size:0.74rem;font-weight:800;cursor:pointer;";
+
+    const syncFieldBtn = () => {
+      const on = Boolean(addressFieldsState[fKey]);
+      fBtn.textContent = on ? "Keep (ON)" : "Off";
+      if (on) setButtonActiveAccentStyle(fBtn);
+      else setButtonSoftIdleStyle(fBtn);
+    };
+
+    fBtn.onclick = () => {
+      addressFieldsState[fKey] = !addressFieldsState[fKey];
+      syncFieldBtn();
+    };
+
+    syncFieldBtn();
+    fRow.appendChild(fLbl);
+    fRow.appendChild(fBtn);
+    addrBox.appendChild(fRow);
+  });
+
+  syncAddrUI();
 
   // 3. Order, Delivery & Payment Choices
   const orderBox = document.createElement("div");
@@ -503,12 +766,16 @@ function openOwnerChoicesSelectionModal() {
     "padding:8px 16px;border-radius:10px;font-size:0.84rem;font-weight:800;cursor:pointer;";
   applyBtn.onclick = () => {
     data.authServices = { ...authState };
-    applyPhotoAndAvatarVisibilityInProfile(data.authServices);
     data.addressConfig = {
       mode: selAddrMode,
       allowUserEdit: selAllowEdit,
-      apiKey: apiKeyInput.value.trim()
+      apiKey: apiKeyInput.value.trim(),
+      gpsRequiredOnRegister: selGpsRequiredOnRegister,
+      saveGpsInAccount: selSaveGpsInAccount,
+      showGpsBelowAddressBox: selShowGpsBelowAddressBox,
+      addressFields: { ...addressFieldsState }
     };
+    applyPhotoAndAvatarVisibilityInProfile(data.authServices);
     data.deliveryConfig = {
       chargeType: selChargeType,
       fixedCharge: Math.max(0, Number(fixedChargeInput.value) || 0),
@@ -2793,7 +3060,7 @@ function openCustomTextStylePopup(config) {
         opt.value === st.fontFamily &&
         (opt.italic ? "italic" : "normal") === st.fontStyle &&
         Number(opt.weight) === Number(st.fontWeight) &&
-        Number(opt.letterSpacing) === Number(st.letterSpacing);
+        Number(o.letterSpacing) === Number(st.letterSpacing);
       ctrl.setSelected(active);
     });
     syncChooseFontBtnLabel();
