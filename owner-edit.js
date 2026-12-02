@@ -67,7 +67,7 @@ function getOwnerOrderOptions(data) {
   return {
     chargeType: ["free", "fixed", "free_above"].includes(src.chargeType) ? src.chargeType : "free",
     fixedCharge: Number.isFinite(Number(src.fixedCharge)) ? Number(src.fixedCharge) : 0,
-    freeAboveAmount: Number.isFinite(Number(src.freeAboveAmount)) ? Number(freeAboveAmount) : 0,
+    freeAboveAmount: Number.isFinite(Number(src.freeAboveAmount)) ? Number(src.freeAboveAmount) : 0,
     deliveryDays: typeof src.deliveryDays === "string" ? src.deliveryDays : "",
     deliveryTime: typeof src.deliveryTime === "string" ? src.deliveryTime : "",
     paymentCOD: src.paymentCOD !== undefined ? Boolean(src.paymentCOD) : true,
