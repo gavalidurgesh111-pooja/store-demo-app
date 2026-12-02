@@ -1435,11 +1435,15 @@ function lockBackgroundScrollOnBottomSheet(modalEl, cardEl) {
 }
 
 // ==================== UNIFIED COVER MANAGER PANEL ====================
-const INITIAL_OWNER_COVER_HEIGHT = (() => {
-  const wrap = document.querySelector(".cover-wrapper");
-  const measured = wrap ? Math.round(wrap.getBoundingClientRect().height) : 0;
-  return measured >= 110 && measured <= 380 ? measured : 170;
-})();
+function getInitialOwnerCoverHeight() {
+  try {
+    const wrap = document.querySelector(".cover-wrapper");
+    const measured = wrap ? Math.round(wrap.getBoundingClientRect().height) : 0;
+    return measured >= 110 && measured <= 380 ? measured : 170;
+  } catch (e) {
+    return 170;
+  }
+}
 
 function openCoverManagerModal() {
   removeCoverManagerModalIfExists();
@@ -1448,7 +1452,7 @@ function openCoverManagerModal() {
   const fileInput = ensureOwnerInlineFileInput();
   const accentHex = getEditorFixedColor();
 
-  const ownerDefaultCoverH = INITIAL_OWNER_COVER_HEIGHT;
+  const ownerDefaultCoverH = getInitialOwnerCoverHeight();
   const savedCoverHeight = data.coverHeight ?? null;
   let draftH = Number.isFinite(Number(savedCoverHeight)) && Number(savedCoverHeight) > 0
     ? clampNum(savedCoverHeight, 110, 380, ownerDefaultCoverH)
@@ -3717,7 +3721,7 @@ function bindCoverEditorEvents() {
 }
 
 function reopenAfterPhotoEditor(slotInfo) {
-  if (!OWNER_EDIT_MODE || !slotInfo) return;
+  if (!slotInfo) return;
   if (slotInfo.reopenCoverModal) {
     openCoverManagerModal();
   } else if (slotInfo.reopenBoxEditModal) {
@@ -3732,8 +3736,8 @@ function reopenAfterPhotoEditor(slotInfo) {
 }
 
 function cancelEditor() {
-  const slotInfo = pendingOwnerEditSlot ? { ...pendingOwnerEditSlot } : null;
-  pendingOwnerEditSlot = null;
+  const slotInfo = typeof pendingOwnerEditSlot !== "undefined" && pendingOwnerEditSlot ? { ...pendingOwnerEditSlot } : null;
+  if (typeof pendingOwnerEditSlot !== "undefined") pendingOwnerEditSlot = null;
 
   const screen = document.getElementById("screenPhotoEditor");
   const preview = document.getElementById("editorImagePreview");
@@ -3752,8 +3756,8 @@ function cancelEditor() {
 }
 
 function confirmEditor() {
-  const slotInfo = pendingOwnerEditSlot ? { ...pendingOwnerEditSlot } : null;
-  pendingOwnerEditSlot = null;
+  const slotInfo = typeof pendingOwnerEditSlot !== "undefined" && pendingOwnerEditSlot ? { ...pendingOwnerEditSlot } : null;
+  if (typeof pendingOwnerEditSlot !== "undefined") pendingOwnerEditSlot = null;
   const preview = document.getElementById("editorImagePreview");
   const box = document.getElementById("cropFrameBox")?.getBoundingClientRect();
   const cb = onCoverEditorDone;
@@ -3881,7 +3885,7 @@ function openCoverPhotoEditor(file, onDone, cropDims = null) {
 
 function peekNextCoverHint() {
   const track = document.getElementById("coverSliderTrack");
-  if (!track || OWNER_EDIT_MODE) return;
+  if (!track || (typeof OWNER_EDIT_MODE !== "undefined" && OWNER_EDIT_MODE)) return;
   const peekAmount = Math.min(80, Math.round(track.clientWidth * 0.22));
   if (peekAmount <= 0) return;
 
@@ -3906,11 +3910,11 @@ function ensureOwnerInlineFileInput() {
 
   input.onchange = async (e) => {
     const file = e.target.files && e.target.files[0];
-    const slotInfo = pendingOwnerEditSlot ? { ...pendingOwnerEditSlot } : null;
+    const slotInfo = typeof pendingOwnerEditSlot !== "undefined" && pendingOwnerEditSlot ? { ...pendingOwnerEditSlot } : null;
     e.target.value = "";
 
     if (!file || !slotInfo) {
-      pendingOwnerEditSlot = null;
+      if (typeof pendingOwnerEditSlot !== "undefined") pendingOwnerEditSlot = null;
       return;
     }
 
@@ -3951,7 +3955,7 @@ function ensureOwnerInlineFileInput() {
 
 function addCoverInEditMode() {
   const data = getWorkingStoreData();
-  const maxAllowed = MAX_COVER_SLOTS;
+  const maxAllowed = typeof MAX_COVER_SLOTS !== "undefined" ? MAX_COVER_SLOTS : 5;
   if (!Array.isArray(data.coverSlots)) data.coverSlots = [""];
   if (data.coverSlots.length >= maxAllowed) {
     alert(`Cover limit reached (${maxAllowed} max).`);
@@ -3990,7 +3994,9 @@ function addBoxToSection(sIdx) {
   const data = getWorkingStoreData();
   const sec = data.sections[sIdx];
   if (!sec) return;
-  const rowCap = sIdx === 0 ? MAX_TOP_ROW_BOXES : MAX_INDEX_BOXES;
+  const topCap = typeof MAX_TOP_ROW_BOXES !== "undefined" ? MAX_TOP_ROW_BOXES : 5;
+  const idxCap = typeof MAX_INDEX_BOXES !== "undefined" ? MAX_INDEX_BOXES : 20;
+  const rowCap = sIdx === 0 ? topCap : idxCap;
   const maxBoxes = Math.min(rowCap, Math.max(0, Number(data.indexBoxLimit ?? rowCap)));
   const currentCount = sec.items.length;
 
@@ -4028,7 +4034,8 @@ function removeBoxFromSection(sIdx) {
 
 function addBottomStoreRow() {
   const data = getWorkingStoreData();
-  const maxRows = Math.min(MAX_INDEX_BOXES, Math.max(1, Number(data.indexBoxLimit ?? MAX_INDEX_BOXES)));
+  const idxCap = typeof MAX_INDEX_BOXES !== "undefined" ? MAX_INDEX_BOXES : 20;
+  const maxRows = Math.min(idxCap, Math.max(1, Number(data.indexBoxLimit ?? idxCap)));
   if (data.sections.length >= maxRows) {
     alert(`Row limit reached (${maxRows} max).`);
     return;
@@ -4126,7 +4133,8 @@ function enableStoreNameDragOnCover(coverWrap, overlayEl) {
 }
 
 function attachOwnerStoreEditHandlers() {
-  if (!OWNER_EDIT_MODE || document.body.getAttribute("data-page") === "owner") return;
+  if (typeof OWNER_EDIT_MODE === "undefined" || !OWNER_EDIT_MODE) return;
+  if (!document.body || document.body.getAttribute("data-page") === "owner") return;
 
   const data = getWorkingStoreData();
   removeOwnerStoreEditUI();
@@ -4155,12 +4163,12 @@ function attachOwnerStoreEditHandlers() {
   saveBtn.style.cssText =
     `padding:6px 14px;border:none;border-radius:8px;background:#ffffff;color:${SOFT_POPUP_BTN_TEXT};font-size:0.8rem;font-weight:800;cursor:pointer;`;
   saveBtn.onclick = () => {
-    commitDraftStoreData();
-    draftStoreData = JSON.parse(JSON.stringify(storeData));
-    renderHeader();
-    renderSections();
+    if (typeof commitDraftStoreData === "function") commitDraftStoreData();
+    if (typeof storeData !== "undefined") draftStoreData = JSON.parse(JSON.stringify(storeData));
+    if (typeof renderHeader === "function") renderHeader();
+    if (typeof renderSections === "function") renderSections();
     attachOwnerStoreEditHandlers();
-    applyPhotoAndAvatarVisibilityInProfile(getOwnerAuthOptions(storeData));
+    applyPhotoAndAvatarVisibilityInProfile(getOwnerAuthOptions(safeGetStoreDataRef()));
     showBottomSavedPopup("Saved Successfully");
   };
 
@@ -4170,8 +4178,8 @@ function attachOwnerStoreEditHandlers() {
   backBtn.style.cssText =
     "padding:6px 10px;border:1px solid rgba(255,255,255,0.65);border-radius:8px;background:rgba(255,255,255,0.12);color:#ffffff;font-size:0.78rem;font-weight:700;cursor:pointer;";
   backBtn.onclick = () => {
-    setOwnerEditMode(false);
-    draftStoreData = null;
+    if (typeof setOwnerEditMode === "function") setOwnerEditMode(false);
+    if (typeof draftStoreData !== "undefined") draftStoreData = null;
     removeOwnerStoreEditUI();
     window.location.href = "index.html";
   };
@@ -4212,7 +4220,7 @@ function attachOwnerStoreEditHandlers() {
         (data.sections || []).forEach((s) => {
           s.barHidden = targetHide;
         });
-        renderSections();
+        if (typeof renderSections === "function") renderSections();
         attachOwnerStoreEditHandlers();
       },
       allStripsHidden
@@ -4239,9 +4247,12 @@ function attachOwnerStoreEditHandlers() {
     }
   }
 
+  const topCap = typeof MAX_TOP_ROW_BOXES !== "undefined" ? MAX_TOP_ROW_BOXES : 5;
+  const topRowLimit = Math.min(topCap, Math.max(0, Number(data.indexBoxLimit ?? topCap)));
+
   const sectionEls = document.querySelectorAll("#sectionsContainer .row-section");
   sectionEls.forEach((secEl, sIdx) => {
-    const sec = data.sections[sIdx];
+    const sec = data.sections && data.sections[sIdx];
     if (!sec) return;
     secEl.style.overflow = "visible";
 
@@ -4285,7 +4296,7 @@ function attachOwnerStoreEditHandlers() {
       hideStripBtn.onclick = (e) => {
         e.stopPropagation();
         sec.barHidden = true;
-        renderSections();
+        if (typeof renderSections === "function") renderSections();
         attachOwnerStoreEditHandlers();
       };
 
@@ -4308,7 +4319,7 @@ function attachOwnerStoreEditHandlers() {
         e.stopPropagation();
         sec.barHidden = false;
         sec.customAd = null;
-        renderSections();
+        if (typeof renderSections === "function") renderSections();
         attachOwnerStoreEditHandlers();
       };
 
@@ -4327,10 +4338,9 @@ function attachOwnerStoreEditHandlers() {
       secEl.prepend(restoreBarRow);
     }
 
-    const topRowLimit = Math.min(MAX_TOP_ROW_BOXES, Math.max(0, Number(data.indexBoxLimit ?? MAX_TOP_ROW_BOXES)));
     const cards = secEl.querySelectorAll(".mini-box:not(.user-photo-only-box), .item-box");
     cards.forEach((card, idx) => {
-      const item = sIdx === 0 ? sec.items.slice(0, topRowLimit)[idx] : sec.items[idx];
+      const item = sIdx === 0 ? (sec.items || []).slice(0, topRowLimit)[idx] : (sec.items || [])[idx];
       if (!item) return;
 
       card.style.position = "relative";
@@ -4495,10 +4505,25 @@ function attachOwnerStoreEditHandlers() {
   });
 })();
 
-if (document.body.getAttribute("data-page") === "store" && OWNER_EDIT_MODE) {
-  if (!draftStoreData) initDraftStoreData();
-  renderHeader();
-  renderSections();
-  attachOwnerStoreEditHandlers();
-  applyPhotoAndAvatarVisibilityInProfile(getOwnerAuthOptions(safeGetStoreDataRef()));
+function initOwnerEditWhenReady() {
+  try {
+    if (!document.body || document.body.getAttribute("data-page") !== "store") return;
+    if (typeof OWNER_EDIT_MODE === "undefined" || !OWNER_EDIT_MODE) return;
+
+    if (typeof draftStoreData !== "undefined" && !draftStoreData && typeof initDraftStoreData === "function") {
+      initDraftStoreData();
+    }
+    if (typeof renderHeader === "function") renderHeader();
+    if (typeof renderSections === "function") renderSections();
+    attachOwnerStoreEditHandlers();
+    applyPhotoAndAvatarVisibilityInProfile(getOwnerAuthOptions(safeGetStoreDataRef()));
+  } catch (e) {
+    console.error("OWNER_EDIT_INIT_ERROR:", e);
+  }
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initOwnerEditWhenReady, { once: true });
+} else {
+  initOwnerEditWhenReady();
 }
