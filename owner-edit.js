@@ -4213,7 +4213,7 @@ function attachOwnerStoreEditHandlers() {
   });
 })();
 
-if (document.body.getAttribute("data-page") === "store" && OWNER_EDIT_MODE) {
+if (document.body && document.body.getAttribute("data-page") === "store" && typeof OWNER_EDIT_MODE !== "undefined" && OWNER_EDIT_MODE) {
   if (!draftStoreData) initDraftStoreData();
   renderHeader();
   renderSections();
