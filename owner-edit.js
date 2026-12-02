@@ -1,4 +1,4 @@
-console.log("OWNER_EDIT_COMPLETE_V101");
+Console.log("OWNER_EDIT_COMPLETE_V101");
 
 const FIXED_EDITOR_COLOR = "#FF631C";
 const SOFT_POPUP_BTN_BG = "#FFEDE5";
@@ -33,8 +33,26 @@ const DEFAULT_OWNER_AUTH_OPTIONS = {
   facebookLoginEnabled: true
 };
 
+function safeGetStoreDataRef() {
+  try {
+    if (typeof draftStoreData !== "undefined" && draftStoreData && typeof draftStoreData === "object") {
+      return draftStoreData;
+    }
+    if (typeof storeData !== "undefined" && storeData && typeof storeData === "object") {
+      return storeData;
+    }
+    if (typeof getWorkingStoreData === "function") {
+      const wd = getWorkingStoreData();
+      if (wd && typeof wd === "object") return wd;
+    }
+  } catch (e) {}
+  return {};
+}
+
 function getOwnerAddressOptions(data) {
-  const src = data && data.addressConfig && typeof data.addressConfig === "object" ? data.addressConfig : {};
+  const src = data && typeof data === "object" && data.addressConfig && typeof data.addressConfig === "object"
+    ? data.addressConfig
+    : {};
   return {
     mode: src.mode === "external_api" ? "external_api" : "manual_gps",
     allowUserEdit: src.allowUserEdit !== undefined ? Boolean(src.allowUserEdit) : true,
@@ -43,7 +61,9 @@ function getOwnerAddressOptions(data) {
 }
 
 function getOwnerOrderOptions(data) {
-  const src = data && data.deliveryConfig && typeof data.deliveryConfig === "object" ? data.deliveryConfig : {};
+  const src = data && typeof data === "object" && data.deliveryConfig && typeof data.deliveryConfig === "object"
+    ? data.deliveryConfig
+    : {};
   return {
     chargeType: ["free", "fixed", "free_above"].includes(src.chargeType) ? src.chargeType : "free",
     fixedCharge: Number.isFinite(Number(src.fixedCharge)) ? Number(src.fixedCharge) : 0,
@@ -57,7 +77,9 @@ function getOwnerOrderOptions(data) {
 }
 
 function getOwnerAuthOptions(data) {
-  const src = data && data.authServices && typeof data.authServices === "object" ? data.authServices : {};
+  const src = data && typeof data === "object" && data.authServices && typeof data.authServices === "object"
+    ? data.authServices
+    : {};
   const legacyPhoto = src.photoUploadEnabled !== undefined ? Boolean(src.photoUploadEnabled) : true;
   return {
     registrationEnabled: src.registrationEnabled !== undefined ? Boolean(src.registrationEnabled) : true,
@@ -71,65 +93,58 @@ function getOwnerAuthOptions(data) {
   };
 }
 
-function resolveEffectiveDataForAuthOptions() {
-  if (typeof draftStoreData !== "undefined" && draftStoreData) {
-    return draftStoreData;
-  }
-  if (typeof storeData !== "undefined" && storeData) {
-    return storeData;
-  }
-  if (typeof getWorkingStoreData === "function") {
-    return getWorkingStoreData();
-  }
-  return null;
-}
-
 function applyPhotoAndAvatarVisibilityInProfile(authCfg) {
-  const dataRef = resolveEffectiveDataForAuthOptions();
-  const cfg = authCfg || getOwnerAuthOptions(dataRef);
-  const photoOn = Boolean(cfg.photoUploadEnabled);
-  const avatarOn = Boolean(cfg.avatarSelectionEnabled);
-  const bothOff = !photoOn && !avatarOn;
+  try {
+    const cfg = authCfg || getOwnerAuthOptions(safeGetStoreDataRef());
+    const photoOn = Boolean(cfg.photoUploadEnabled);
+    const avatarOn = Boolean(cfg.avatarSelectionEnabled);
+    const bothOff = !photoOn && !avatarOn;
 
-  const avatarCircle = document.getElementById("avatarCircleTrigger");
-  if (avatarCircle) {
-    if (bothOff) {
-      avatarCircle.style.setProperty("display", "none", "important");
-    } else {
-      avatarCircle.style.removeProperty("display");
-    }
-  }
-
-  const photoMgrModal = document.getElementById("photoManagerModal");
-  if (photoMgrModal) {
-    photoMgrModal.querySelectorAll("button, label").forEach((el) => {
-      if (el.closest("#cartoonAvatarsGrid") || el.closest("#photoManagerPreview")) return;
-      const txt = (el.textContent || "").trim().toLowerCase();
-      const onclickAttr = (el.getAttribute("onclick") || "").toLowerCase();
-      if (txt.includes("upload") || txt.includes("photo") || onclickAttr.includes("userphotoinput")) {
-        if (photoOn) el.style.removeProperty("display");
-        else el.style.setProperty("display", "none", "important");
-      }
-    });
-
-    const avatarGrid = photoMgrModal.querySelector("#cartoonAvatarsGrid");
-    if (avatarGrid) {
-      if (avatarOn) avatarGrid.style.removeProperty("display");
-      else avatarGrid.style.setProperty("display", "none", "important");
-      const prevSibling = avatarGrid.previousElementSibling;
-      if (prevSibling && prevSibling.children.length === 0) {
-        if (avatarOn) prevSibling.style.removeProperty("display");
-        else prevSibling.style.setProperty("display", "none", "important");
+    const avatarCircle = document.getElementById("avatarCircleTrigger");
+    if (avatarCircle) {
+      if (bothOff) {
+        avatarCircle.style.setProperty("display", "none", "important");
+      } else {
+        avatarCircle.style.removeProperty("display");
       }
     }
-  }
+
+    const photoMgrModal = document.getElementById("photoManagerModal");
+    if (photoMgrModal) {
+      photoMgrModal.querySelectorAll("button, label").forEach((el) => {
+        if (el.closest("#cartoonAvatarsGrid") || el.closest("#photoManagerPreview")) return;
+        const txt = (el.textContent || "").trim().toLowerCase();
+        const onclickAttr = (el.getAttribute("onclick") || "").toLowerCase();
+        if (txt.includes("upload") || txt.includes("photo") || onclickAttr.includes("userphotoinput")) {
+          if (photoOn) el.style.removeProperty("display");
+          else el.style.setProperty("display", "none", "important");
+        }
+      });
+
+      const avatarGrid = photoMgrModal.querySelector("#cartoonAvatarsGrid");
+      if (avatarGrid) {
+        if (avatarOn) avatarGrid.style.removeProperty("display");
+        else avatarGrid.style.setProperty("display", "none", "important");
+        const prevSibling = avatarGrid.previousElementSibling;
+        if (prevSibling && prevSibling.children.length === 0) {
+          if (avatarOn) prevSibling.style.removeProperty("display");
+          else prevSibling.style.setProperty("display", "none", "important");
+        }
+      }
+    }
+  } catch (e) {}
 }
 
+let isSyncingPhotoVisibility = false;
 (function watchProfilePhotoVisibility() {
   const runSync = () => {
+    if (isSyncingPhotoVisibility) return;
+    isSyncingPhotoVisibility = true;
     try {
       applyPhotoAndAvatarVisibilityInProfile();
-    } catch (e) {}
+    } finally {
+      isSyncingPhotoVisibility = false;
+    }
   };
 
   if (document.readyState === "loading") {
@@ -138,7 +153,8 @@ function applyPhotoAndAvatarVisibilityInProfile(authCfg) {
     runSync();
   }
 
-  if (document.body && typeof MutationObserver === "function") {
+  const startObserver = () => {
+    if (!document.body || typeof MutationObserver !== "function") return;
     const observer = new MutationObserver(() => {
       runSync();
     });
@@ -148,6 +164,12 @@ function applyPhotoAndAvatarVisibilityInProfile(authCfg) {
       attributes: true,
       attributeFilter: ["class", "style"]
     });
+  };
+
+  if (document.body) {
+    startObserver();
+  } else {
+    document.addEventListener("DOMContentLoaded", startObserver, { once: true });
   }
 })();
 
@@ -158,7 +180,7 @@ function removeOwnerSelectionModalIfExists() {
 
 function openOwnerChoicesSelectionModal() {
   removeOwnerSelectionModalIfExists();
-  const data = getWorkingStoreData();
+  const data = safeGetStoreDataRef();
 
   const addrOpts = getOwnerAddressOptions(data);
   const orderOpts = getOwnerOrderOptions(data);
@@ -4196,5 +4218,5 @@ if (document.body.getAttribute("data-page") === "store" && OWNER_EDIT_MODE) {
   renderHeader();
   renderSections();
   attachOwnerStoreEditHandlers();
-  applyPhotoAndAvatarVisibilityInProfile(getOwnerAuthOptions(getWorkingStoreData()));
+  applyPhotoAndAvatarVisibilityInProfile(getOwnerAuthOptions(safeGetStoreDataRef()));
 }
