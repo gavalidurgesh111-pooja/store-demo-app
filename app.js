@@ -116,6 +116,15 @@ const CARTOON_AVATARS = [
   "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'><rect width='120' height='120' rx='60' fill='%23e0f2fe'/><ellipse cx='46' cy='24' rx='6' ry='16' fill='%23ffffff'/><ellipse cx='74' cy='24' rx='6' ry='16' fill='%23ffffff'/><circle cx='60' cy='54' r='23' fill='%23ffffff'/><circle cx='51' cy='51' r='3' fill='%23111827'/><circle cx='69' cy='51' r='3' fill='%23111827'/><circle cx='60' cy='57' r='3' fill='%23f43f5e'/><path d='M52 64q8 6 16 0' stroke='%23111827' stroke-width='2.5' fill='none' stroke-linecap='round'/><path d='M30 110c5-20 16-28 30-28s25 8 30 28' fill='%230284c7'/></svg>"
 ];
 
+function formatAvatarForStoreBox(src) {
+  if (!src) return "";
+  const str = String(src);
+  if (str.startsWith("data:image/svg+xml")) {
+    return str.replace(/rx='60'/g, "rx='0'").replace(/rx="60"/g, 'rx="0"');
+  }
+  return str;
+}
+
 const DEFAULT_SECTION_TITLES = Array.from({ length: 15 }, () => "Name");
 
 let againSendOtpCount = 0;
@@ -2576,7 +2585,7 @@ function renderSections() {
   if (!container) return;
   container.innerHTML = "";
   const up = data.userProfile || {};
-  const savedPhoto = up.isLoggedIn && up.photo ? up.photo : "";
+  const savedPhoto = up.isLoggedIn && up.photo ? formatAvatarForStoreBox(up.photo) : "";
   const maxBoxes = Math.min(MAX_INDEX_BOXES, Math.max(0, Number(data.indexBoxLimit ?? MAX_INDEX_BOXES)));
 
   data.sections.forEach((sec, sIdx) => {
@@ -2658,7 +2667,7 @@ function renderSections() {
         }
       };
       fifthBox.innerHTML = savedPhoto
-        ? `<img src="${savedPhoto}" alt="User Photo" style="width:100%;height:100%;object-fit:cover;object-position:center;display:block;transform:none;" />`
+        ? `<img src="${savedPhoto}" alt="User Photo" style="width:100%;height:100%;object-fit:cover;object-position:center;display:block;border-radius:0px;transform:none;" />`
         : `<div class="user-placeholder-label">Profile</div>`;
 
       sec.items.slice(0, topRowLimit).forEach((item) => {
