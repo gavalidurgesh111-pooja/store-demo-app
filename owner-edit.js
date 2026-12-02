@@ -28,6 +28,7 @@ const DEFAULT_OWNER_AUTH_OPTIONS = {
   forgotPasswordEnabled: true,
   otpVerificationEnabled: true,
   photoUploadEnabled: true,
+  avatarSelectionEnabled: true,
   googleLoginEnabled: true,
   facebookLoginEnabled: true
 };
@@ -57,15 +58,50 @@ function getOwnerOrderOptions(data) {
 
 function getOwnerAuthOptions(data) {
   const src = data && data.authServices && typeof data.authServices === "object" ? data.authServices : {};
+  const legacyPhoto = src.photoUploadEnabled !== undefined ? Boolean(src.photoUploadEnabled) : true;
   return {
     registrationEnabled: src.registrationEnabled !== undefined ? Boolean(src.registrationEnabled) : true,
     loginEnabled: src.loginEnabled !== undefined ? Boolean(src.loginEnabled) : true,
     forgotPasswordEnabled: src.forgotPasswordEnabled !== undefined ? Boolean(src.forgotPasswordEnabled) : true,
     otpVerificationEnabled: src.otpVerificationEnabled !== undefined ? Boolean(src.otpVerificationEnabled) : true,
-    photoUploadEnabled: src.photoUploadEnabled !== undefined ? Boolean(src.photoUploadEnabled) : true,
+    photoUploadEnabled: legacyPhoto,
+    avatarSelectionEnabled: src.avatarSelectionEnabled !== undefined ? Boolean(src.avatarSelectionEnabled) : legacyPhoto,
     googleLoginEnabled: src.googleLoginEnabled !== undefined ? Boolean(src.googleLoginEnabled) : true,
     facebookLoginEnabled: src.facebookLoginEnabled !== undefined ? Boolean(src.facebookLoginEnabled) : true
   };
+}
+
+function applyPhotoAndAvatarVisibilityInProfile(authCfg) {
+  const cfg = authCfg || getOwnerAuthOptions(getWorkingStoreData());
+  const photoOn = Boolean(cfg.photoUploadEnabled);
+  const avatarOn = Boolean(cfg.avatarSelectionEnabled);
+  const bothOff = !photoOn && !avatarOn;
+
+  const avatarCircle = document.getElementById("avatarCircleTrigger");
+  if (avatarCircle) {
+    avatarCircle.style.display = bothOff ? "none" : "";
+  }
+
+  const photoMgrModal = document.getElementById("photoManagerModal");
+  if (photoMgrModal) {
+    photoMgrModal.querySelectorAll("button, label").forEach((el) => {
+      if (el.closest("#cartoonAvatarsGrid") || el.closest("#photoManagerPreview")) return;
+      const txt = (el.textContent || "").trim().toLowerCase();
+      const onclickAttr = (el.getAttribute("onclick") || "").toLowerCase();
+      if (txt.includes("upload") || txt.includes("photo") || onclickAttr.includes("userphotoinput")) {
+        el.style.display = photoOn ? "" : "none";
+      }
+    });
+
+    const avatarGrid = photoMgrModal.querySelector("#cartoonAvatarsGrid");
+    if (avatarGrid) {
+      avatarGrid.style.display = avatarOn ? "" : "none";
+      const prevSibling = avatarGrid.previousElementSibling;
+      if (prevSibling && prevSibling.children.length === 0) {
+        prevSibling.style.display = avatarOn ? "" : "none";
+      }
+    }
+  }
 }
 
 function removeOwnerSelectionModalIfExists() {
@@ -130,7 +166,8 @@ function openOwnerChoicesSelectionModal() {
     ["loginEnabled", "Login"],
     ["forgotPasswordEnabled", "Forgot Password"],
     ["otpVerificationEnabled", "OTP Verification"],
-    ["photoUploadEnabled", "Photo / Avatar"],
+    ["photoUploadEnabled", "Photo"],
+    ["avatarSelectionEnabled", "Avatar"],
     ["googleLoginEnabled", "Google"],
     ["facebookLoginEnabled", "Facebook"]
   ];
@@ -397,6 +434,7 @@ function openOwnerChoicesSelectionModal() {
     "padding:8px 16px;border-radius:10px;font-size:0.84rem;font-weight:800;cursor:pointer;";
   applyBtn.onclick = () => {
     data.authServices = { ...authState };
+    applyPhotoAndAvatarVisibilityInProfile(data.authServices);
     data.addressConfig = {
       mode: selAddrMode,
       allowUserEdit: selAllowEdit,
