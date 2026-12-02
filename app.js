@@ -17,24 +17,14 @@ const DEFAULT_STRIP_BG_COLOR = "#FFEDE5";
 const DEFAULT_STRIP_TEXT_COLOR = "#9A3412";
 
 const DEFAULT_ADDRESS_CONFIG = {
-  mode: "manual_gps",
+  mode: "manual_gps", // "manual_gps" | "external_api"
   allowUserEdit: true,
   providerName: "external",
-  apiKey: "",
-  gpsRequiredOnRegister: false,
-  saveGpsInAccount: true,
-  showGpsBelowAddressBox: true,
-  addressFields: {
-    houseNo: true,
-    streetLandmark: true,
-    city: true,
-    state: true,
-    pinCode: true
-  }
+  apiKey: ""
 };
 
 const DEFAULT_DELIVERY_CONFIG = {
-  chargeType: "fixed",
+  chargeType: "fixed", // "free" | "fixed" | "free_above"
   fixedCharge: 40,
   freeAboveAmount: 499,
   deliveryDays: "2-3 Days",
@@ -51,8 +41,7 @@ const DEFAULT_AUTH_SERVICES_CONFIG = {
   otpVerificationEnabled: true,
   googleLoginEnabled: true,
   facebookLoginEnabled: true,
-  photoUploadEnabled: true,
-  avatarSelectionEnabled: true
+  photoUploadEnabled: true
 };
 
 const DEFAULT_BOX_SIZES = {
@@ -166,22 +155,12 @@ function formatAvatarForStoreBox(src) {
 
 function normalizeAddressConfig(raw) {
   const src = raw && typeof raw === "object" ? raw : {};
-  const fSrc = src.addressFields && typeof src.addressFields === "object" ? src.addressFields : {};
+  const mode = src.mode === "external_api" ? "external_api" : "manual_gps";
   return {
-    mode: src.mode === "external_api" ? "external_api" : "manual_gps",
+    mode,
     allowUserEdit: src.allowUserEdit !== undefined ? Boolean(src.allowUserEdit) : true,
     providerName: typeof src.providerName === "string" && src.providerName.trim() ? src.providerName.trim() : "external",
-    apiKey: typeof src.apiKey === "string" ? src.apiKey.trim() : "",
-    gpsRequiredOnRegister: src.gpsRequiredOnRegister !== undefined ? Boolean(src.gpsRequiredOnRegister) : false,
-    saveGpsInAccount: src.saveGpsInAccount !== undefined ? Boolean(src.saveGpsInAccount) : true,
-    showGpsBelowAddressBox: src.showGpsBelowAddressBox !== undefined ? Boolean(src.showGpsBelowAddressBox) : true,
-    addressFields: {
-      houseNo: fSrc.houseNo !== undefined ? Boolean(fSrc.houseNo) : true,
-      streetLandmark: fSrc.streetLandmark !== undefined ? Boolean(fSrc.streetLandmark) : true,
-      city: fSrc.city !== undefined ? Boolean(fSrc.city) : true,
-      state: fSrc.state !== undefined ? Boolean(fSrc.state) : true,
-      pinCode: fSrc.pinCode !== undefined ? Boolean(fSrc.pinCode) : true
-    }
+    apiKey: typeof src.apiKey === "string" ? src.apiKey.trim() : ""
   };
 }
 
@@ -210,7 +189,6 @@ function normalizeDeliveryConfig(raw) {
 
 function normalizeAuthServicesConfig(raw) {
   const src = raw && typeof raw === "object" ? raw : {};
-  const photoOn = src.photoUploadEnabled !== undefined ? Boolean(src.photoUploadEnabled) : true;
   return {
     registrationEnabled: src.registrationEnabled !== undefined ? Boolean(src.registrationEnabled) : true,
     loginEnabled: src.loginEnabled !== undefined ? Boolean(src.loginEnabled) : true,
@@ -218,8 +196,7 @@ function normalizeAuthServicesConfig(raw) {
     otpVerificationEnabled: src.otpVerificationEnabled !== undefined ? Boolean(src.otpVerificationEnabled) : true,
     googleLoginEnabled: src.googleLoginEnabled !== undefined ? Boolean(src.googleLoginEnabled) : true,
     facebookLoginEnabled: src.facebookLoginEnabled !== undefined ? Boolean(src.facebookLoginEnabled) : true,
-    photoUploadEnabled: photoOn,
-    avatarSelectionEnabled: src.avatarSelectionEnabled !== undefined ? Boolean(src.avatarSelectionEnabled) : photoOn
+    photoUploadEnabled: src.photoUploadEnabled !== undefined ? Boolean(src.photoUploadEnabled) : true
   };
 }
 
@@ -373,18 +350,12 @@ function requestLiveLocationForInput(targetInputId) {
     (pos) => {
       const lat = Number(pos.coords.latitude).toFixed(5);
       const lng = Number(pos.coords.longitude).toFixed(5);
-      const data = getWorkingStoreData();
-      const addrCfg = normalizeAddressConfig(data.addressConfig);
+      const addrCfg = normalizeAddressConfig(getWorkingStoreData().addressConfig);
 
       const applyFill = (textVal) => {
         inputEl.value = textVal;
         inputEl.dispatchEvent(new Event("input", { bubbles: true }));
       };
-
-      if (addrCfg.saveGpsInAccount && data.userProfile) {
-        data.userProfile.gpsLat = lat;
-        data.userProfile.gpsLng = lng;
-      }
 
       if (addrCfg.mode === "external_api" && addrCfg.apiKey) {
         fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`)
@@ -411,7 +382,7 @@ function requestLiveLocationForInput(targetInputId) {
 }
 
 function attachAddressToolsToContainer(hostParent, anchorEl, inputId, allowEdit = true) {
-  if (!hostParent || !anchorEl || !anchorEl.parentElement) return;
+  if (!hostParent || !anchorEl) return;
   const wrapId = `${inputId}AddressToolsWrap`;
   let wrap = document.getElementById(wrapId);
   if (!wrap) {
@@ -477,7 +448,7 @@ function ensureUserAddressInputInForm() {
     addrInput = document.createElement("input");
     addrInput.type = "text";
     addrInput.id = "userAddress";
-    addrInput.placeholder = "House No., Street/Landmark, City, State, PIN Code";
+    addrInput.placeholder = "Address";
     addrInput.style.cssText =
       "width:100%;padding:9px 11px;border-radius:10px;border:1px solid #CBD5E1;background:#FFFFFF;color:#111827;font-size:0.88rem;box-sizing:border-box;margin-top:8px;";
 
@@ -634,7 +605,7 @@ function applyAuthServicesRestrictions() {
     if (fBtn) fBtn.style.display = authCfg.facebookLoginEnabled ? "" : "none";
 
     const avatarTrigger = document.getElementById("avatarCircleTrigger");
-    if (avatarTrigger && !authCfg.photoUploadEnabled && !authCfg.avatarSelectionEnabled) {
+    if (avatarTrigger && !authCfg.photoUploadEnabled) {
       avatarTrigger.style.pointerEvents = "none";
       avatarTrigger.style.opacity = "0.6";
     }
@@ -1611,7 +1582,7 @@ function syncNoBgCleanStyleTag(miniNoBg, prodNoBg) {
 }
 
 function formatItemPriceDisplay(item) {
-  if (!item) return "₹0";
+  if (!item) return "$0";
   if (item.priceText !== undefined && item.priceText !== null && String(item.priceText).trim() !== "") {
     const raw = String(item.priceText).trim();
     return raw.startsWith("$") || raw.startsWith("₹") ? raw : `₹${raw}`;
@@ -2502,9 +2473,7 @@ function buildInitialData() {
       password: "",
       otpVerified: false,
       provider: "",
-      linkedProviders: [],
-      gpsLat: "",
-      gpsLng: ""
+      linkedProviders: []
     }
   };
 }
@@ -4006,9 +3975,7 @@ function logoutUserAccount() {
     password: "",
     otpVerified: false,
     provider: "",
-    linkedProviders: [],
-    gpsLat: "",
-    gpsLng: ""
+    linkedProviders: []
   };
   saveData();
 
@@ -4353,9 +4320,7 @@ function verifyForgotPasswordOtp() {
     password: finalPass,
     otpVerified: true,
     provider: acc.provider || linkedList[0] || "",
-    linkedProviders: linkedList,
-    gpsLat: acc.gpsLat || "",
-    gpsLng: acc.gpsLng || ""
+    linkedProviders: linkedList
   };
 
   storeData.userProfile = restoredProfile;
@@ -4441,9 +4406,7 @@ function submitUserLogin() {
     password: normalizePasswordValue(acc.password || passVal),
     otpVerified: true,
     provider: acc.provider || linkedList[0] || "",
-    linkedProviders: linkedList,
-    gpsLat: acc.gpsLat || "",
-    gpsLng: acc.gpsLng || ""
+    linkedProviders: linkedList
   };
 
   storeData.userProfile = restoredProfile;
@@ -4466,8 +4429,8 @@ function submitUserLogin() {
 
 function handleAvatarCircleClick() {
   const authCfg = normalizeAuthServicesConfig(getWorkingStoreData().authServices);
-  if (!authCfg.photoUploadEnabled && !authCfg.avatarSelectionEnabled) {
-    showDemoAlertPopup("Photo and avatar selection are currently disabled by store owner");
+  if (!authCfg.photoUploadEnabled) {
+    showDemoAlertPopup("Photo upload is currently disabled by store owner");
     return;
   }
 
@@ -4501,8 +4464,7 @@ function denyMediaPermission() {
 function allowMediaPermission() {
   storeData.mediaPermissionGranted = true;
   saveData();
-  const permModal = document.getElementById("permissionModal");
-  if (permModal) permModal.classList.remove("active");
+  document.getElementById("permissionModal").classList.remove("active");
   clearPopupBackStateOnManualClose();
   openPhotoManagerModal();
 }
@@ -4918,7 +4880,7 @@ function startOtpTimer(seconds = 30) {
   syncSendOtpButtonState();
   let left = seconds;
   const timerEl = document.getElementById("otpTimerText");
-  if (timerEl) timerEl.textContent = `${left}s`;
+  timerEl.textContent = `${left}s`;
   setAgainSendOtpVisibility(false);
 
   otpCountdownInterval = setInterval(() => {
@@ -4926,11 +4888,10 @@ function startOtpTimer(seconds = 30) {
     if (left <= 0) {
       clearInterval(otpCountdownInterval);
       isOtpTimerRunning = false;
-      if (timerEl) timerEl.textContent = "0s";
-      const statusEl = document.getElementById("otpStatusMsg");
-      if (statusEl) statusEl.textContent = "Time expired.";
+      timerEl.textContent = "0s";
+      document.getElementById("otpStatusMsg").textContent = "Time expired.";
       setAgainSendOtpVisibility(true);
-    } else if (timerEl) {
+    } else {
       timerEl.textContent = `${left}s`;
     }
   }, 1000);
@@ -4974,11 +4935,9 @@ function sendOtpForNumber() {
     setSendOtpButtonGlowState(false);
 
     againSendOtpCount = 0;
-    const otpInp = document.getElementById("userOtpInput");
-    if (otpInp) otpInp.value = "";
+    document.getElementById("userOtpInput").value = "";
     syncVerifyOtpButtonOnInput();
-    const stEl = document.getElementById("otpStatusMsg");
-    if (stEl) stEl.textContent = "OTP sent (Demo OTP: 1234)";
+    document.getElementById("otpStatusMsg").textContent = "OTP sent (Demo OTP: 1234)";
     setOtpStripVisibility(true);
     startOtpTimer(30);
   });
@@ -5010,17 +4969,15 @@ function againSendOtpForNumber() {
       againSendOtpCount += 1;
     }
     setAgainSendOtpVisibility(false);
-    const otpInp = document.getElementById("userOtpInput");
-    if (otpInp) otpInp.value = "";
+    document.getElementById("userOtpInput").value = "";
     syncVerifyOtpButtonOnInput();
-    const stEl = document.getElementById("otpStatusMsg");
-    if (stEl) stEl.textContent = "OTP sent (Demo OTP: 1234)";
+    document.getElementById("otpStatusMsg").textContent = "OTP sent (Demo OTP: 1234)";
     startOtpTimer(30);
   }, 180);
 }
 
 function verifyUserOtp() {
-  const code = (document.getElementById("userOtpInput")?.value || "").trim();
+  const code = document.getElementById("userOtpInput").value.trim();
   if (code.length < 4) return;
   const verifyBtn = document.getElementById("verifyOtpBtn");
 
@@ -5030,7 +4987,7 @@ function verifyUserOtp() {
   syncSendOtpButtonState();
 
   setTimeout(() => {
-    const rawPhone = (document.getElementById("userPhone")?.value || "").trim();
+    const rawPhone = document.getElementById("userPhone").value.trim();
     const passEl = document.getElementById("userPassword");
     if (passEl) enforceEightCharPasswordCap(passEl);
     const passVal = passEl ? normalizePasswordValue(passEl.value) : normalizePasswordValue(storeData.userProfile.password || "");
@@ -5044,8 +5001,7 @@ function verifyUserOtp() {
     setPasswordPopupVisibility(false);
     const loginBtn = document.getElementById("openLoginPopupBtn");
     if (loginBtn && formattedPhone) loginBtn.style.display = "none";
-    const badge = document.getElementById("phoneVerifiedBadge");
-    if (badge) badge.textContent = "Number Verified";
+    document.getElementById("phoneVerifiedBadge").textContent = "Number Verified";
   }, 180);
 }
 
@@ -5091,7 +5047,7 @@ function saveUserProfile() {
   ensureUserAddressInputInForm();
   const authCfg = normalizeAuthServicesConfig(getWorkingStoreData().authServices);
   const prevProfile = storeData.userProfile || {};
-  const enteredPhone = (document.getElementById("userPhone")?.value || "").trim();
+  const enteredPhone = document.getElementById("userPhone").value.trim();
   const isPhoneVerified = authCfg.otpVerificationEnabled
     ? (Boolean(prevProfile.otpVerified) && isValidIndianMobileNumber(enteredPhone))
     : isValidIndianMobileNumber(enteredPhone);
@@ -5101,7 +5057,7 @@ function saveUserProfile() {
     return;
   }
 
-  const rawAge = (document.getElementById("userAge")?.value || "").trim();
+  const rawAge = document.getElementById("userAge").value.trim();
   const validAge = normalizeValidAgeValue(rawAge);
   if (rawAge && !validAge) {
     showDemoAlertPopup(`Age must be between ${MIN_USER_AGE} and ${MAX_USER_AGE}`);
@@ -5122,10 +5078,10 @@ function saveUserProfile() {
     fixedRegistration: true,
     isLoggedIn: true,
     photo: draftPhoto,
-    firstName: (document.getElementById("userFirstName")?.value || "").trim(),
-    surname: (document.getElementById("userSurname")?.value || "").trim(),
+    firstName: document.getElementById("userFirstName").value.trim(),
+    surname: document.getElementById("userSurname").value.trim(),
     age: validAge,
-    gender: document.getElementById("userGender")?.value || "",
+    gender: document.getElementById("userGender").value,
     address: addrVal,
     phone: phoneToSave,
     password: enteredPassword || normalizePasswordValue(prevProfile.password || ""),
@@ -5161,71 +5117,60 @@ function saveUserProfile() {
   }
 }
 
-function lockPageZoomForUserOwnerAndEdit() {
-  const pageName = document.body ? document.body.getAttribute("data-page") : "";
-  const isTargetPage = pageName === "store" || pageName === "profile" || pageName === "owner" || Boolean(window.OWNER_EDIT_MODE);
-  if (!isTargetPage) return;
+populateAgeDropdownList();
+initPasswordEightCharGuards();
+syncSendOtpVisibilityOnPassword();
+cleanPopupLabelsAndTitles();
 
-  let vp = document.querySelector('meta[name="viewport"]');
-  if (!vp) {
-    vp = document.createElement("meta");
-    vp.name = "viewport";
-    (document.head || document.documentElement).appendChild(vp);
+window.addEventListener("storage", () => {
+  applyNoTapHighlightRule();
+  try {
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (parsed) storeData = normalizeStoreData(parsed);
+  } catch (err) {}
+  renderHeader();
+  renderSections();
+  applyBoxSizeStyles();
+  cleanPopupLabelsAndTitles();
+  if (OWNER_EDIT_MODE && !draftStoreData) {
+    initDraftStoreData();
   }
-  vp.setAttribute("content", "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no");
-
-  const zoomStyleId = "storePageZoomLockStyle";
-  if (!document.getElementById(zoomStyleId)) {
-    const st = document.createElement("style");
-    st.id = zoomStyleId;
-    st.textContent = `
-      html, body {
-        touch-action: pan-x pan-y !important;
-        -ms-touch-action: pan-x pan-y !important;
-      }
-      #userStylishPhotoEditorModal,
-      #userStylishPhotoEditorModal * {
-        touch-action: none !important;
-      }
-    `;
-    (document.head || document.documentElement).appendChild(st);
+  if (OWNER_EDIT_MODE && typeof attachOwnerStoreEditHandlers === "function") {
+    attachOwnerStoreEditHandlers();
   }
+});
 
-  let lastTouchEnd = 0;
-  document.addEventListener(
-    "touchend",
-    (e) => {
-      if (e.target && typeof e.target.closest === "function" && e.target.closest("#userStylishPhotoEditorModal")) return;
-      const now = Date.now();
-      if (now - lastTouchEnd <= 300) {
-        e.preventDefault();
-      }
-      lastTouchEnd = now;
-    },
-    { passive: false }
-  );
+const currentPage = document.body.getAttribute("data-page");
+if (currentPage === "store") {
+  if (OWNER_EDIT_MODE && !draftStoreData) initDraftStoreData();
+  renderHeader();
+  renderSections();
+  applyBoxSizeStyles();
+  if (OWNER_EDIT_MODE && typeof attachOwnerStoreEditHandlers === "function") {
+    attachOwnerStoreEditHandlers();
+  }
+} else if (currentPage === "profile") {
+  openRegistrationPopup();
+} else if (currentPage === "owner") {
+  applyBoxSizeStyles();
+  let alreadyVerified = false;
+  try {
+    if (sessionStorage.getItem("ownerPinVerifiedForNextPage") === "1") {
+      alreadyVerified = true;
+      sessionStorage.removeItem("ownerPinVerifiedForNextPage");
+    }
+  } catch (err) {}
 
-  document.addEventListener(
-    "touchmove",
-    (e) => {
-      if (e.target && typeof e.target.closest === "function" && e.target.closest("#userStylishPhotoEditorModal")) return;
-      if (e.touches && e.touches.length > 1) {
-        e.preventDefault();
-      }
-    },
-    { passive: false }
-  );
-
-  ["gesturestart", "gesturechange", "gestureend", "dblclick"].forEach((evName) => {
-    document.addEventListener(
-      evName,
-      (e) => {
-        if (e.target && typeof e.target.closest === "function" && e.target.closest("#userStylishPhotoEditorModal")) return;
-        e.preventDefault();
-      },
-      { passive: false }
-    );
-  });
+  if (alreadyVerified) {
+    const pinModal = document.getElementById("pinModal");
+    if (pinModal) pinModal.classList.remove("active");
+    const panel = document.getElementById("ownerPanel");
+    if (panel) panel.classList.add("active");
+    if (typeof renderOwnerWorkspace === "function") renderOwnerWorkspace();
+  } else {
+    const pinModal = document.getElementById("pinModal");
+    if (pinModal) pinModal.classList.add("active");
+  }
 }
 
 (function attachUsersManagePinPopup() {
@@ -5244,7 +5189,7 @@ function lockPageZoomForUserOwnerAndEdit() {
     overlay = document.createElement("div");
     overlay.id = POPUP_ID;
     overlay.style.cssText =
-      "display:none;position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,0.65);align-items:center;justify-content:center;padding:16px;";
+      "display:none;position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;padding:16px;";
 
     overlay.innerHTML = `
       <div style="width:100%;max-width:340px;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:14px;padding:16px;box-shadow:0 12px 30px rgba(0,0,0,0.35);display:flex;flex-direction:column;gap:12px;">
@@ -5258,7 +5203,7 @@ function lockPageZoomForUserOwnerAndEdit() {
       </div>
     `;
 
-    (document.body || document.documentElement).appendChild(overlay);
+    document.body.appendChild(overlay);
 
     const inputEl = document.getElementById(INPUT_ID);
     const errEl = document.getElementById(ERR_ID);
@@ -5290,18 +5235,16 @@ function lockPageZoomForUserOwnerAndEdit() {
       }
     }
 
-    if (cancelBtn) cancelBtn.addEventListener("click", closePopup);
-    if (submitBtn) submitBtn.addEventListener("click", submitPin);
-    if (inputEl) {
-      inputEl.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          submitPin();
-        } else if (e.key === "Escape") {
-          closePopup();
-        }
-      });
-    }
+    cancelBtn.addEventListener("click", closePopup);
+    submitBtn.addEventListener("click", submitPin);
+    inputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        submitPin();
+      } else if (e.key === "Escape") {
+        closePopup();
+      }
+    });
 
     return overlay;
   }
@@ -5332,9 +5275,7 @@ function lockPageZoomForUserOwnerAndEdit() {
   document.addEventListener(
     "click",
     (e) => {
-      const trigger = e.target && typeof e.target.closest === "function"
-        ? e.target.closest("button, a, span, [role='button'], .manage-btn, .owner-trigger")
-        : null;
+      const trigger = e.target.closest("button, a, span, [role='button'], .manage-btn, .owner-trigger");
       if (!trigger || trigger.closest(`#${POPUP_ID}`)) return;
       if (!isManageControl(trigger)) return;
 
@@ -5488,71 +5429,69 @@ function lockPageZoomForUserOwnerAndEdit() {
   });
 })();
 
-function initMainStoreAppWhenReady() {
-  try {
-    populateAgeDropdownList();
-    initPasswordEightCharGuards();
-    syncSendOtpVisibilityOnPassword();
-    cleanPopupLabelsAndTitles();
-    lockPageZoomForUserOwnerAndEdit();
+(function lockPageZoomForUserOwnerAndEdit() {
+  const pageName = document.body ? document.body.getAttribute("data-page") : "";
+  const isTargetPage = pageName === "store" || pageName === "profile" || pageName === "owner" || Boolean(window.OWNER_EDIT_MODE);
+  if (!isTargetPage) return;
 
-    const currentPage = document.body ? document.body.getAttribute("data-page") : "";
-    if (currentPage === "store") {
-      if (OWNER_EDIT_MODE && !draftStoreData) initDraftStoreData();
-      renderHeader();
-      renderSections();
-      applyBoxSizeStyles();
-      if (OWNER_EDIT_MODE && typeof attachOwnerStoreEditHandlers === "function") {
-        attachOwnerStoreEditHandlers();
+  let vp = document.querySelector('meta[name="viewport"]');
+  if (!vp) {
+    vp = document.createElement("meta");
+    vp.name = "viewport";
+    document.head.appendChild(vp);
+  }
+  vp.setAttribute("content", "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no");
+
+  const zoomStyleId = "storePageZoomLockStyle";
+  if (!document.getElementById(zoomStyleId)) {
+    const st = document.createElement("style");
+    st.id = zoomStyleId;
+    st.textContent = `
+      html, body {
+        touch-action: pan-x pan-y !important;
+        -ms-touch-action: pan-x pan-y !important;
       }
-    } else if (currentPage === "profile") {
-      openRegistrationPopup();
-    } else if (currentPage === "owner") {
-      applyBoxSizeStyles();
-      let alreadyVerified = false;
-      try {
-        if (sessionStorage.getItem("ownerPinVerifiedForNextPage") === "1") {
-          alreadyVerified = true;
-          sessionStorage.removeItem("ownerPinVerifiedForNextPage");
-        }
-      } catch (err) {}
-
-      if (alreadyVerified) {
-        const pinModal = document.getElementById("pinModal");
-        if (pinModal) pinModal.classList.remove("active");
-        const panel = document.getElementById("ownerPanel");
-        if (panel) panel.classList.add("active");
-        if (typeof renderOwnerWorkspace === "function") renderOwnerWorkspace();
-      } else {
-        const pinModal = document.getElementById("pinModal");
-        if (pinModal) pinModal.classList.add("active");
+      #userStylishPhotoEditorModal,
+      #userStylishPhotoEditorModal * {
+        touch-action: none !important;
       }
-    }
-  } catch (err) {
-    console.error("STORE_MAIN_INIT_ERROR:", err);
+    `;
+    (document.head || document.documentElement).appendChild(st);
   }
-}
 
-window.addEventListener("storage", () => {
-  applyNoTapHighlightRule();
-  try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (parsed) storeData = normalizeStoreData(parsed);
-  } catch (err) {}
-  renderHeader();
-  renderSections();
-  applyBoxSizeStyles();
-  cleanPopupLabelsAndTitles();
-  if (OWNER_EDIT_MODE && !draftStoreData) {
-    initDraftStoreData();
-  }
-  if (OWNER_EDIT_MODE && typeof attachOwnerStoreEditHandlers === "function") {
-    attachOwnerStoreEditHandlers();
-  }
-});
+  let lastTouchEnd = 0;
+  document.addEventListener(
+    "touchend",
+    (e) => {
+      if (e.target && e.target.closest("#userStylishPhotoEditorModal")) return;
+      const now = Date.now();
+      if (now - lastTouchEnd <= 300) {
+        e.preventDefault();
+      }
+      lastTouchEnd = now;
+    },
+    { passive: false }
+  );
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initMainStoreAppWhenReady, { once: true });
-} else {
-  initMainStoreAppWhenReady();
-}
+  document.addEventListener(
+    "touchmove",
+    (e) => {
+      if (e.target && e.target.closest("#userStylishPhotoEditorModal")) return;
+      if (e.touches && e.touches.length > 1) {
+        e.preventDefault();
+      }
+    },
+    { passive: false }
+  );
+
+  ["gesturestart", "gesturechange", "gestureend", "dblclick"].forEach((evName) => {
+    document.addEventListener(
+      evName,
+      (e) => {
+        if (e.target && e.target.closest("#userStylishPhotoEditorModal")) return;
+        e.preventDefault();
+      },
+      { passive: false }
+    );
+  });
+})();
