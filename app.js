@@ -2471,10 +2471,9 @@ function removeCustomFolderEntry(eIdx) {
 })();
 
 function startModularStoreApp() {
-  if (typeof populateAgeDropdownList === "function") populateAgeDropdownList();
-  if (typeof initPasswordEightCharGuards === "function") initPasswordEightCharGuards();
-  if (typeof syncSendOtpVisibilityOnPassword === "function") syncSendOtpVisibilityOnPassword();
-  if (typeof cleanPopupLabelsAndTitles === "function") cleanPopupLabelsAndTitles();
+  if (typeof initUserProfilePaymentModule === "function") {
+    initUserProfilePaymentModule();
+  }
 
   const currentPage = document.body ? document.body.getAttribute("data-page") : "";
   if (currentPage === "store") {
@@ -2482,7 +2481,9 @@ function startModularStoreApp() {
     renderHeader();
     renderSections();
     applyBoxSizeStyles();
-    if (OWNER_EDIT_MODE && typeof attachOwnerStoreEditHandlers === "function") {
+    if (OWNER_EDIT_MODE && typeof initOwnerEditWhenReady === "function") {
+      initOwnerEditWhenReady();
+    } else if (OWNER_EDIT_MODE && typeof attachOwnerStoreEditHandlers === "function") {
       attachOwnerStoreEditHandlers();
     }
   } else if (currentPage === "profile") {
@@ -2510,11 +2511,7 @@ function startModularStoreApp() {
   }
 }
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", startModularStoreApp, { once: true });
-} else {
-  setTimeout(startModularStoreApp, 0);
-}
+window.addEventListener("load", startModularStoreApp, { once: true });
 
 window.addEventListener("storage", () => {
   applyNoTapHighlightRule();
