@@ -227,7 +227,51 @@ window.addEventListener("popstate", () => {
   }
 });
 
+function placeAvatarCircleAtTop() {
+  const avatarTrigger = document.getElementById("avatarCircleTrigger");
+  if (!avatarTrigger) return;
+
+  if (avatarTrigger.parentElement) {
+    avatarTrigger.parentElement.style.setProperty("display", "flex", "important");
+    avatarTrigger.parentElement.style.setProperty("flex-direction", "column", "important");
+  }
+  avatarTrigger.style.setProperty("order", "-1", "important");
+  avatarTrigger.style.setProperty("align-self", "center", "important");
+  avatarTrigger.style.setProperty("margin-top", "2px", "important");
+  avatarTrigger.style.setProperty("margin-bottom", "10px", "important");
+}
+
+function ensureUserAddressInputInForm() {
+  if (document.getElementById("userAddress")) return;
+  const regModal = document.getElementById("userProfileModal");
+  if (!regModal) return;
+
+  const phoneEl = document.getElementById("userPhone");
+  const genderEl = document.getElementById("userGender");
+  const anchorEl = (phoneEl && phoneEl.closest(".field-group, .form-group, .input-box, .row, div:not(.modal-card)"))
+    || phoneEl
+    || (genderEl && genderEl.closest(".field-group, .form-group, .input-box, .row, div:not(.modal-card)"))
+    || genderEl;
+
+  const addrInput = document.createElement("input");
+  addrInput.type = "text";
+  addrInput.id = "userAddress";
+  addrInput.placeholder = "Address";
+  addrInput.style.cssText =
+    "width:100%;padding:9px 11px;border-radius:10px;border:1px solid #CBD5E1;background:#FFFFFF;color:#111827;font-size:0.88rem;box-sizing:border-box;margin-top:8px;";
+
+  if (anchorEl && anchorEl.parentElement) {
+    anchorEl.parentElement.insertBefore(addrInput, anchorEl.nextSibling);
+  } else {
+    const card = regModal.querySelector(".modal-card") || regModal;
+    card.appendChild(addrInput);
+  }
+}
+
 function cleanPopupLabelsAndTitles() {
+  placeAvatarCircleAtTop();
+  ensureUserAddressInputInForm();
+
   const up = (typeof storeData !== "undefined" && storeData && storeData.userProfile) ? storeData.userProfile : {};
   const isLoggedInAccount = Boolean(up.isLoggedIn && up.otpVerified && up.phone);
   const isEditMode = Boolean(isLoggedInAccount && isProfileEditUnlocked);
@@ -273,6 +317,14 @@ function cleanPopupLabelsAndTitles() {
 
   const loginModal = document.getElementById("userLoginModal");
   if (loginModal) {
+    const loginPassInp = document.getElementById("loginPasswordInput");
+    if (loginPassInp) {
+      const ph = loginPassInp.getAttribute("placeholder") || "";
+      if (/\(\s*max\s*8\s*\)/i.test(ph)) {
+        loginPassInp.setAttribute("placeholder", ph.replace(/\(\s*max\s*8\s*\)/gi, "").trim() || "Enter Password");
+      }
+    }
+
     const forgotView = document.getElementById("forgotRecoveryView");
     const isForgotOpen = forgotView && forgotView.style.display !== "none";
     const loginTitle = loginModal.querySelector("#loginPopupTitle, .modal-title, h2, h3");
@@ -2053,6 +2105,7 @@ function buildInitialData() {
       surname: "",
       age: "",
       gender: "",
+      address: "",
       phone: "",
       password: "",
       otpVerified: false,
@@ -2071,6 +2124,9 @@ function normalizeStoreData(raw) {
       ? { ...base.userProfile, ...data.userProfile }
       : { ...base.userProfile };
 
+  if (typeof data.userProfile.address !== "string") {
+    data.userProfile.address = "";
+  }
   if (!Array.isArray(data.userProfile.linkedProviders)) {
     data.userProfile.linkedProviders = data.userProfile.provider ? [data.userProfile.provider] : [];
   }
@@ -3141,6 +3197,7 @@ function removeCustomFolderEntry(eIdx) {
 }
 
 function updateMainAvatarCircleUI() {
+  placeAvatarCircleAtTop();
   const trigger = document.getElementById("avatarCircleTrigger");
   if (!trigger) return;
   if (draftPhoto) {
@@ -3298,6 +3355,7 @@ function syncLinkedAccountLabels() {
 }
 
 function syncRegistrationViewMode() {
+  ensureUserAddressInputInForm();
   const up = storeData.userProfile || {};
   const isLoggedInAccount = Boolean(up.isLoggedIn && up.otpVerified && up.phone);
   const isVerifiedNumber = Boolean(up.otpVerified && up.phone);
@@ -3308,6 +3366,7 @@ function syncRegistrationViewMode() {
   const surEl = document.getElementById("userSurname");
   const ageEl = document.getElementById("userAge");
   const genEl = document.getElementById("userGender");
+  const addrEl = document.getElementById("userAddress");
   const phoneEl = document.getElementById("userPhone");
   const avatarTrigger = document.getElementById("avatarCircleTrigger");
 
@@ -3315,6 +3374,7 @@ function syncRegistrationViewMode() {
   if (surEl) surEl.disabled = !canEditFields;
   if (ageEl) ageEl.disabled = !canEditFields;
   if (genEl) genEl.disabled = !canEditFields;
+  if (addrEl) addrEl.disabled = !canEditFields;
   if (phoneEl) phoneEl.disabled = isLoggedInAccount ? true : !canEditFields;
   if (avatarTrigger) {
     avatarTrigger.style.pointerEvents = canEditFields ? "auto" : "none";
@@ -3366,6 +3426,7 @@ function enableProfileEditMode() {
 
 function populateRegistrationFieldsFromProfile(profileObj) {
   populateAgeDropdownList();
+  ensureUserAddressInputInForm();
   const up = profileObj || {};
   const activeSession = Boolean(up.isLoggedIn && up.otpVerified && up.phone);
 
@@ -3376,6 +3437,7 @@ function populateRegistrationFieldsFromProfile(profileObj) {
   const surEl = document.getElementById("userSurname");
   const ageEl = document.getElementById("userAge");
   const genEl = document.getElementById("userGender");
+  const addrEl = document.getElementById("userAddress");
   const phoneEl = document.getElementById("userPhone");
   const passEl = document.getElementById("userPassword");
 
@@ -3383,6 +3445,7 @@ function populateRegistrationFieldsFromProfile(profileObj) {
   if (surEl) surEl.value = activeSession ? (up.surname || "") : "";
   if (ageEl) ageEl.value = activeSession ? normalizeValidAgeValue(up.age || "") : "";
   if (genEl) genEl.value = activeSession ? (up.gender || "") : "";
+  if (addrEl) addrEl.value = activeSession ? (up.address || "") : "";
   if (phoneEl) phoneEl.value = activeSession ? extractIndianTenDigits(up.phone || "") : "";
   if (passEl) {
     passEl.value = activeSession ? normalizePasswordValue(up.password || "") : "";
@@ -3408,6 +3471,7 @@ function populateRegistrationFieldsFromProfile(profileObj) {
 
 function openRegistrationPopup() {
   populateAgeDropdownList();
+  ensureUserAddressInputInForm();
   const modal = document.getElementById("userProfileModal");
   if (!modal) return;
   const wasActive = modal.classList.contains("active");
@@ -3518,6 +3582,7 @@ function logoutUserAccount() {
     surname: "",
     age: "",
     gender: "",
+    address: "",
     phone: "",
     password: "",
     otpVerified: false,
@@ -3850,6 +3915,7 @@ function verifyForgotPasswordOtp() {
     surname: acc.surname || "",
     age: normalizeValidAgeValue(acc.age || ""),
     gender: acc.gender || "",
+    address: acc.address || "",
     phone: forgotTargetPhone,
     password: finalPass,
     otpVerified: true,
@@ -3935,6 +4001,7 @@ function submitUserLogin() {
     surname: acc.surname || "",
     age: normalizeValidAgeValue(acc.age || ""),
     gender: acc.gender || "",
+    address: acc.address || "",
     phone: formatIndianPhoneWithPrefix(acc.phone || phoneVal),
     password: normalizePasswordValue(acc.password || passVal),
     otpVerified: true,
@@ -4554,6 +4621,7 @@ function socialRegister(provider) {
 }
 
 function saveUserProfile() {
+  ensureUserAddressInputInForm();
   const prevProfile = storeData.userProfile || {};
   const enteredPhone = document.getElementById("userPhone").value.trim();
   const isPhoneVerified = Boolean(prevProfile.otpVerified) && isValidIndianMobileNumber(enteredPhone);
@@ -4570,6 +4638,9 @@ function saveUserProfile() {
     return;
   }
 
+  const addrEl = document.getElementById("userAddress");
+  const addrVal = addrEl ? addrEl.value.trim() : (prevProfile.address || "");
+
   const passEl = document.getElementById("userPassword");
   if (passEl) enforceEightCharPasswordCap(passEl);
   const enteredPassword = passEl ? normalizePasswordValue(passEl.value) : normalizePasswordValue(prevProfile.password || "");
@@ -4585,6 +4656,7 @@ function saveUserProfile() {
     surname: document.getElementById("userSurname").value.trim(),
     age: validAge,
     gender: document.getElementById("userGender").value,
+    address: addrVal,
     phone: phoneToSave,
     password: enteredPassword || normalizePasswordValue(prevProfile.password || ""),
     otpVerified: true,
@@ -4633,6 +4705,7 @@ window.addEventListener("storage", () => {
   renderHeader();
   renderSections();
   applyBoxSizeStyles();
+  cleanPopupLabelsAndTitles();
   if (OWNER_EDIT_MODE && !draftStoreData) {
     initDraftStoreData();
   }
