@@ -5,6 +5,29 @@ const SOFT_POPUP_BTN_BG = "#FFEDE5";
 const SOFT_POPUP_BTN_TEXT = "#9A3412";
 const SOFT_POPUP_BTN_BORDER = "#FDBA74";
 
+const FALLBACK_BOX_SIZES = {
+  miniBox: {
+    width: 92,
+    height: 122,
+    imgHeight: 74,
+    fontSize: 12,
+    bgColor: "#ffffff",
+    priceFontSize: 11,
+    priceColor: "#111827",
+    textBgTransparent: false
+  },
+  productBox: {
+    width: 150,
+    height: 215,
+    imgHeight: 125,
+    fontSize: 14,
+    bgColor: "#ffffff",
+    priceFontSize: 13,
+    priceColor: "#111827",
+    textBgTransparent: false
+  }
+};
+
 const DEFAULT_OWNER_ADDRESS_OPTIONS = {
   mode: "manual_gps",
   allowUserEdit: true,
@@ -392,7 +415,6 @@ function openOwnerChoicesSelectionModal() {
   header.appendChild(title);
   header.appendChild(closeBtn);
 
-  // 1. Login & Registration Choices
   const authBox = document.createElement("div");
   authBox.style.cssText =
     "border:1px solid #e2e8f0;background:#f8fafc;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;";
@@ -448,7 +470,6 @@ function openOwnerChoicesSelectionModal() {
     authBox.appendChild(row);
   });
 
-  // 2. Address Choices
   const addrBox = document.createElement("div");
   addrBox.style.cssText =
     "border:1px solid #e2e8f0;background:#f8fafc;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;";
@@ -617,7 +638,6 @@ function openOwnerChoicesSelectionModal() {
 
   syncAddrUI();
 
-  // 3. Order, Delivery & Payment Choices
   const orderBox = document.createElement("div");
   orderBox.style.cssText =
     "border:1px solid #e2e8f0;background:#f8fafc;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;";
@@ -2196,11 +2216,6 @@ function openCustomAdEditorModal(sIdx) {
 }
 
 // ==================== BOX SIZE & STYLE PANEL ====================
-const FALLBACK_BOX_SIZES = {
-  miniBox: { width: 92, height: 122, imgHeight: 74, fontSize: 12, bgColor: "#ffffff", priceFontSize: 11, priceColor: "#111827", textBgTransparent: false },
-  productBox: { width: 150, height: 215, imgHeight: 125, fontSize: 14, bgColor: "#ffffff", priceFontSize: 13, priceColor: "#111827", textBgTransparent: false }
-};
-
 function getCurrentBoxSizesForEdit() {
   const data = getWorkingStoreData();
   if (typeof normalizeBoxSizes === "function") {
