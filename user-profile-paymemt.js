@@ -22,13 +22,25 @@ function normalizeAddressConfig(raw) {
 
 function normalizeDeliveryConfig(raw) {
   const src = raw && typeof raw === "object" ? raw : {};
-  const chargeType = ["free", "fixed", "free_above"].includes(src.chargeType) ? src.chargeType : "fixed";
-  const fixedCharge = Math.max(0, Number(src.fixedCharge ?? DEFAULT_DELIVERY_CONFIG.fixedCharge) || 0);
-  const freeAboveAmount = Math.max(0, Number(src.freeAboveAmount ?? DEFAULT_DELIVERY_CONFIG.freeAboveAmount) || 0);
-  const deliveryDays = String(src.deliveryDays ?? DEFAULT_DELIVERY_CONFIG.deliveryDays).trim() || "2-3 Days";
-  const deliveryTime = String(src.deliveryTime ?? DEFAULT_DELIVERY_CONFIG.deliveryTime).trim() || "Anytime";
-  const paymentCOD = src.paymentCOD !== undefined ? Boolean(src.paymentCOD) : true;
-  const paymentOnline = src.paymentOnline !== undefined ? Boolean(src.paymentOnline) : true;
+  const fallbackCfg = typeof DEFAULT_DELIVERY_CONFIG !== "undefined"
+    ? DEFAULT_DELIVERY_CONFIG
+    : {
+        chargeType: "fixed",
+        fixedCharge: 40,
+        freeAboveAmount: 499,
+        deliveryDays: "2-3 Days",
+        deliveryTime: "Before 8 PM",
+        paymentCOD: true,
+        paymentOnline: true,
+        upiId: ""
+      };
+  const chargeType = ["free", "fixed", "free_above"].includes(src.chargeType) ? src.chargeType : fallbackCfg.chargeType;
+  const fixedCharge = Math.max(0, Number(src.fixedCharge ?? fallbackCfg.fixedCharge) || 0);
+  const freeAboveAmount = Math.max(0, Number(src.freeAboveAmount ?? fallbackCfg.freeAboveAmount) || 0);
+  const deliveryDays = String(src.deliveryDays ?? fallbackCfg.deliveryDays).trim() || "2-3 Days";
+  const deliveryTime = String(src.deliveryTime ?? fallbackCfg.deliveryTime).trim() || "Anytime";
+  const paymentCOD = src.paymentCOD !== undefined ? Boolean(src.paymentCOD) : fallbackCfg.paymentCOD;
+  const paymentOnline = src.paymentOnline !== undefined ? Boolean(src.paymentOnline) : fallbackCfg.paymentOnline;
   const upiId = typeof src.upiId === "string" ? src.upiId.trim() : "";
 
   return {
@@ -126,7 +138,7 @@ function getTopActivePopupCloseFn() {
   }
   if (document.getElementById("permissionModal")?.classList.contains("active")) {
     return () => {
-      document.getElementById("permissionModal").classList.remove("active");
+      document.getElementById("permissionModal")?.classList.remove("active");
       const profileModal = document.getElementById("userProfileModal");
       if (profileModal) profileModal.classList.add("active");
       syncUserPopupBackdropScrollLock();
@@ -220,7 +232,7 @@ function requestLiveLocationForInput(targetInputId) {
 }
 
 function attachAddressToolsToContainer(hostParent, anchorEl, inputId, allowEdit = true) {
-  if (!hostParent || !anchorEl) return;
+  if (!hostParent || !anchorEl || !anchorEl.parentElement) return;
   const wrapId = `${inputId}AddressToolsWrap`;
   let wrap = document.getElementById(wrapId);
   if (!wrap) {
@@ -574,9 +586,11 @@ function cleanPopupLabelsAndTitles() {
 function populateAgeDropdownList() {
   const ageSelect = document.getElementById("userAge");
   if (!ageSelect) return;
+  const minA = typeof MIN_USER_AGE !== "undefined" ? MIN_USER_AGE : 10;
+  const maxA = typeof MAX_USER_AGE !== "undefined" ? MAX_USER_AGE : 99;
   const currentVal = ageSelect.value;
   ageSelect.innerHTML = `<option value="">Select</option>`;
-  for (let a = MIN_USER_AGE; a <= MAX_USER_AGE; a++) {
+  for (let a = minA; a <= maxA; a++) {
     const opt = document.createElement("option");
     opt.value = String(a);
     opt.textContent = String(a);
@@ -588,19 +602,23 @@ function populateAgeDropdownList() {
 }
 
 function normalizeValidAgeValue(rawAge) {
+  const minA = typeof MIN_USER_AGE !== "undefined" ? MIN_USER_AGE : 10;
+  const maxA = typeof MAX_USER_AGE !== "undefined" ? MAX_USER_AGE : 99;
   const num = parseInt(String(rawAge || "").trim(), 10);
   if (!Number.isFinite(num)) return "";
-  if (num < MIN_USER_AGE || num > MAX_USER_AGE) return "";
+  if (num < minA || num > maxA) return "";
   return String(num);
 }
 
 function normalizePasswordValue(rawPass) {
-  return String(rawPass ?? "").slice(0, MAX_PASSWORD_CHARS);
+  const maxP = typeof MAX_PASSWORD_CHARS !== "undefined" ? MAX_PASSWORD_CHARS : 8;
+  return String(rawPass ?? "").slice(0, maxP);
 }
 
 function enforceEightCharPasswordCap(inputEl) {
   if (!inputEl) return;
-  inputEl.setAttribute("maxlength", String(MAX_PASSWORD_CHARS));
+  const maxP = typeof MAX_PASSWORD_CHARS !== "undefined" ? MAX_PASSWORD_CHARS : 8;
+  inputEl.setAttribute("maxlength", String(maxP));
   const capped = normalizePasswordValue(inputEl.value);
   if (inputEl.value !== capped) {
     inputEl.value = capped;
@@ -626,18 +644,20 @@ function syncSendOtpVisibilityOnPassword() {
     return;
   }
 
+  const maxP = typeof MAX_PASSWORD_CHARS !== "undefined" ? MAX_PASSWORD_CHARS : 8;
   const hasValidPhone = Boolean(phoneEl && isValidIndianMobileNumber(phoneEl.value));
   const passLen = passEl ? normalizePasswordValue(passEl.value).trim().length : 0;
-  const hasFullEightPass = passLen === MAX_PASSWORD_CHARS;
+  const hasFullEightPass = passLen === maxP;
   sendBtn.style.display = (hasValidPhone && hasFullEightPass) ? "inline-block" : "none";
 }
 
 function initPasswordEightCharGuards() {
+  const maxP = typeof MAX_PASSWORD_CHARS !== "undefined" ? MAX_PASSWORD_CHARS : 8;
   const passIds = ["userPassword", "loginPasswordInput", "forgotNewPasswordInput"];
   passIds.forEach((id) => {
     const el = document.getElementById(id);
     if (!el) return;
-    el.setAttribute("maxlength", String(MAX_PASSWORD_CHARS));
+    el.setAttribute("maxlength", String(maxP));
     el.addEventListener("input", () => {
       enforceEightCharPasswordCap(el);
       if (id === "userPassword") {
@@ -737,6 +757,7 @@ function getForgotQuotaKey(phoneRaw) {
 
 function readForgotQuotaRecord(phoneRaw) {
   const key = getForgotQuotaKey(phoneRaw);
+  const cooldown = typeof FORGOT_COOLDOWN_MS !== "undefined" ? FORGOT_COOLDOWN_MS : 24 * 60 * 60 * 1000;
   const now = Date.now();
   try {
     const raw = JSON.parse(localStorage.getItem(key) || "null");
@@ -744,7 +765,7 @@ function readForgotQuotaRecord(phoneRaw) {
       return { count: 0, windowStart: now };
     }
     const start = Number(raw.windowStart) || now;
-    if (now - start >= FORGOT_COOLDOWN_MS) {
+    if (now - start >= cooldown) {
       const fresh = { count: 0, windowStart: now };
       localStorage.setItem(key, JSON.stringify(fresh));
       return fresh;
@@ -769,8 +790,9 @@ function consumeForgotAttempt(phoneRaw) {
 }
 
 function formatRemainingCooldown(windowStart) {
+  const cooldown = typeof FORGOT_COOLDOWN_MS !== "undefined" ? FORGOT_COOLDOWN_MS : 24 * 60 * 60 * 1000;
   const elapsed = Date.now() - (Number(windowStart) || Date.now());
-  const leftMs = Math.max(1000, FORGOT_COOLDOWN_MS - elapsed);
+  const leftMs = Math.max(1000, cooldown - elapsed);
   const totalMins = Math.ceil(leftMs / (60 * 1000));
   const hrs = Math.floor(totalMins / 60);
   const mins = totalMins % 60;
@@ -1232,7 +1254,7 @@ function bindUserPopupsScrollPrevent() {
   document.addEventListener(
     "touchmove",
     (e) => {
-      const hitPopup = popupIds.some((sel) => e.target && e.target.closest(sel));
+      const hitPopup = popupIds.some((sel) => e.target && typeof e.target.closest === "function" && e.target.closest(sel));
       if (!hitPopup) return;
       e.preventDefault();
     },
@@ -1242,7 +1264,7 @@ function bindUserPopupsScrollPrevent() {
   document.addEventListener(
     "wheel",
     (e) => {
-      const hitPopup = popupIds.some((sel) => e.target && e.target.closest(sel));
+      const hitPopup = popupIds.some((sel) => e.target && typeof e.target.closest === "function" && e.target.closest(sel));
       if (!hitPopup) return;
       e.preventDefault();
     },
@@ -1314,22 +1336,32 @@ function openOrderModal(sectionIdx, itemId) {
   if (!item) return;
   activeOrderItem = item;
   const priceDisplay = formatItemPriceDisplay(item);
-  document.getElementById("modalItemTitle").textContent = item.name !== undefined && item.name !== null && String(item.name).length > 0
-    ? String(item.name)
-    : "Item";
-  document.getElementById("modalItemPrice").textContent = `Price: ${priceDisplay}`;
+  const titleEl = document.getElementById("modalItemTitle");
+  const priceEl = document.getElementById("modalItemPrice");
+  if (titleEl) {
+    titleEl.textContent = item.name !== undefined && item.name !== null && String(item.name).length > 0
+      ? String(item.name)
+      : "Item";
+  }
+  if (priceEl) priceEl.textContent = `Price: ${priceDisplay}`;
 
   const up = data.userProfile || {};
   const fullName = up.isLoggedIn ? [up.firstName, up.surname].filter(Boolean).join(" ") : "";
-  document.getElementById("orderCustomer").value = fullName;
-  document.getElementById("orderQty").value = "1";
+  const custEl = document.getElementById("orderCustomer");
+  const qtyEl = document.getElementById("orderQty");
+  if (custEl) custEl.value = fullName;
+  if (qtyEl) qtyEl.value = "1";
   ensureOrderPopupEnhancements(item);
-  document.getElementById("orderModal").classList.add("active");
-  pushPopupBackState();
+  const orderModal = document.getElementById("orderModal");
+  if (orderModal) {
+    orderModal.classList.add("active");
+    pushPopupBackState();
+  }
 }
 
 function closeOrderModal() {
-  document.getElementById("orderModal").classList.remove("active");
+  const orderModal = document.getElementById("orderModal");
+  if (orderModal) orderModal.classList.remove("active");
   activeOrderItem = null;
   clearPopupBackStateOnManualClose();
 }
@@ -1340,8 +1372,8 @@ function confirmOrder() {
   const up = storeData.userProfile || {};
   const loggedInUser = Boolean(up.isLoggedIn && up.otpVerified);
   const defaultName = loggedInUser ? ([up.firstName, up.surname].filter(Boolean).join(" ") || "Customer") : "Customer";
-  const customer = document.getElementById("orderCustomer").value.trim() || defaultName;
-  const qty = Math.max(1, parseInt(document.getElementById("orderQty").value, 10) || 1);
+  const customer = (document.getElementById("orderCustomer")?.value || "").trim() || defaultName;
+  const qty = Math.max(1, parseInt(document.getElementById("orderQty")?.value || "1", 10) || 1);
   const unitPrice = getNumericItemPrice(activeOrderItem);
   const subtotal = Number((unitPrice * qty).toFixed(2));
   const deliveryCharge = calculateDeliveryCharge(subtotal, delCfg);
@@ -1994,8 +2026,9 @@ function startForgotPasswordFlow() {
     return;
   }
 
+  const maxAttempts = typeof MAX_FORGOT_ATTEMPTS_PER_DAY !== "undefined" ? MAX_FORGOT_ATTEMPTS_PER_DAY : 3;
   const quota = readForgotQuotaRecord(rawPhone);
-  if (quota.count >= MAX_FORGOT_ATTEMPTS_PER_DAY) {
+  if (quota.count >= maxAttempts) {
     const leftText = formatRemainingCooldown(quota.windowStart);
     showDemoAlertPopup(`Daily limit of 3 Forgot Password attempts reached. Try again after 24 hours (${leftText} left).`);
     return;
@@ -2029,8 +2062,9 @@ function startForgotPasswordFlow() {
 
 function sendOtpForForgotNewPassword() {
   if (!forgotTargetPhone) return;
+  const maxAttempts = typeof MAX_FORGOT_ATTEMPTS_PER_DAY !== "undefined" ? MAX_FORGOT_ATTEMPTS_PER_DAY : 3;
   const quota = readForgotQuotaRecord(forgotTargetPhone);
-  if (quota.count >= MAX_FORGOT_ATTEMPTS_PER_DAY) {
+  if (quota.count >= maxAttempts) {
     const leftText = formatRemainingCooldown(quota.windowStart);
     showDemoAlertPopup(`Daily limit of 3 Forgot Password attempts reached. Try again after 24 hours (${leftText} left).`);
     return;
@@ -2262,7 +2296,8 @@ function denyMediaPermission() {
 function allowMediaPermission() {
   storeData.mediaPermissionGranted = true;
   saveData();
-  document.getElementById("permissionModal").classList.remove("active");
+  const permModal = document.getElementById("permissionModal");
+  if (permModal) permModal.classList.remove("active");
   clearPopupBackStateOnManualClose();
   openPhotoManagerModal();
 }
@@ -2310,7 +2345,7 @@ function renderPhotoManagerPreview() {
 
 function buildCartoonAvatarsGrid() {
   const grid = document.getElementById("cartoonAvatarsGrid");
-  if (!grid) return;
+  if (!grid || typeof CARTOON_AVATARS === "undefined") return;
   grid.innerHTML = "";
   CARTOON_AVATARS.forEach((url) => {
     const img = document.createElement("img");
@@ -2619,7 +2654,7 @@ function openStylishUserPhotoCropEditor(dataUrl, outSize = 400) {
 window.openStylishUserPhotoCropEditor = openStylishUserPhotoCropEditor;
 
 async function handleUserPhotoUpload(event) {
-  const file = event.target.files[0];
+  const file = event.target.files?.[0];
   if (!file) return;
   const rawData = await readImageAsDataURL(file, 900);
   if (rawData) {
@@ -2678,7 +2713,7 @@ function startOtpTimer(seconds = 30) {
   syncSendOtpButtonState();
   let left = seconds;
   const timerEl = document.getElementById("otpTimerText");
-  timerEl.textContent = `${left}s`;
+  if (timerEl) timerEl.textContent = `${left}s`;
   setAgainSendOtpVisibility(false);
 
   otpCountdownInterval = setInterval(() => {
@@ -2686,10 +2721,11 @@ function startOtpTimer(seconds = 30) {
     if (left <= 0) {
       clearInterval(otpCountdownInterval);
       isOtpTimerRunning = false;
-      timerEl.textContent = "0s";
-      document.getElementById("otpStatusMsg").textContent = "Time expired.";
+      if (timerEl) timerEl.textContent = "0s";
+      const stEl = document.getElementById("otpStatusMsg");
+      if (stEl) stEl.textContent = "Time expired.";
       setAgainSendOtpVisibility(true);
-    } else {
+    } else if (timerEl) {
       timerEl.textContent = `${left}s`;
     }
   }, 1000);
@@ -2703,7 +2739,7 @@ function sendOtpForNumber() {
   }
 
   if (isOtpTimerRunning || hasSentOtpOnce || isProfileEditUnlocked) return;
-  const rawPhone = document.getElementById("userPhone").value;
+  const rawPhone = document.getElementById("userPhone")?.value || "";
   if (!isValidIndianMobileNumber(rawPhone)) {
     showDemoAlertPopup("Please enter a valid 10-digit mobile number (+91)");
     return;
@@ -2719,10 +2755,11 @@ function sendOtpForNumber() {
     return;
   }
 
+  const maxP = typeof MAX_PASSWORD_CHARS !== "undefined" ? MAX_PASSWORD_CHARS : 8;
   const passEl = document.getElementById("userPassword");
   if (passEl) enforceEightCharPasswordCap(passEl);
   const enteredPass = passEl ? normalizePasswordValue(passEl.value) : "";
-  if (enteredPass.length !== MAX_PASSWORD_CHARS) {
+  if (enteredPass.length !== maxP) {
     showDemoAlertPopup("Please enter an 8-character password");
     return;
   }
@@ -2733,9 +2770,11 @@ function sendOtpForNumber() {
     setSendOtpButtonGlowState(false);
 
     againSendOtpCount = 0;
-    document.getElementById("userOtpInput").value = "";
+    const otpInp = document.getElementById("userOtpInput");
+    if (otpInp) otpInp.value = "";
     syncVerifyOtpButtonOnInput();
-    document.getElementById("otpStatusMsg").textContent = "OTP sent (Demo OTP: 1234)";
+    const stEl = document.getElementById("otpStatusMsg");
+    if (stEl) stEl.textContent = "OTP sent (Demo OTP: 1234)";
     setOtpStripVisibility(true);
     startOtpTimer(30);
   });
@@ -2743,16 +2782,17 @@ function sendOtpForNumber() {
 
 function againSendOtpForNumber() {
   if (isOtpTimerRunning) return;
-  const rawPhone = document.getElementById("userPhone").value;
+  const rawPhone = document.getElementById("userPhone")?.value || "";
   if (!isValidIndianMobileNumber(rawPhone)) {
     showDemoAlertPopup("Please enter a valid 10-digit mobile number (+91)");
     return;
   }
 
+  const maxP = typeof MAX_PASSWORD_CHARS !== "undefined" ? MAX_PASSWORD_CHARS : 8;
   const passEl = document.getElementById("userPassword");
   if (passEl) enforceEightCharPasswordCap(passEl);
   const enteredPass = passEl ? normalizePasswordValue(passEl.value) : "";
-  if (enteredPass.length !== MAX_PASSWORD_CHARS) {
+  if (enteredPass.length !== maxP) {
     showDemoAlertPopup("Please enter an 8-character password");
     return;
   }
@@ -2767,15 +2807,17 @@ function againSendOtpForNumber() {
       againSendOtpCount += 1;
     }
     setAgainSendOtpVisibility(false);
-    document.getElementById("userOtpInput").value = "";
+    const otpInp = document.getElementById("userOtpInput");
+    if (otpInp) otpInp.value = "";
     syncVerifyOtpButtonOnInput();
-    document.getElementById("otpStatusMsg").textContent = "OTP sent (Demo OTP: 1234)";
+    const stEl = document.getElementById("otpStatusMsg");
+    if (stEl) stEl.textContent = "OTP sent (Demo OTP: 1234)";
     startOtpTimer(30);
   }, 180);
 }
 
 function verifyUserOtp() {
-  const code = document.getElementById("userOtpInput").value.trim();
+  const code = (document.getElementById("userOtpInput")?.value || "").trim();
   if (code.length < 4) return;
   const verifyBtn = document.getElementById("verifyOtpBtn");
 
@@ -2785,7 +2827,7 @@ function verifyUserOtp() {
   syncSendOtpButtonState();
 
   setTimeout(() => {
-    const rawPhone = document.getElementById("userPhone").value.trim();
+    const rawPhone = (document.getElementById("userPhone")?.value || "").trim();
     const passEl = document.getElementById("userPassword");
     if (passEl) enforceEightCharPasswordCap(passEl);
     const passVal = passEl ? normalizePasswordValue(passEl.value) : normalizePasswordValue(storeData.userProfile.password || "");
@@ -2799,7 +2841,8 @@ function verifyUserOtp() {
     setPasswordPopupVisibility(false);
     const loginBtn = document.getElementById("openLoginPopupBtn");
     if (loginBtn && formattedPhone) loginBtn.style.display = "none";
-    document.getElementById("phoneVerifiedBadge").textContent = "Number Verified";
+    const badge = document.getElementById("phoneVerifiedBadge");
+    if (badge) badge.textContent = "Number Verified";
   }, 180);
 }
 
@@ -2845,7 +2888,7 @@ function saveUserProfile() {
   ensureUserAddressInputInForm();
   const authCfg = normalizeAuthServicesConfig(getWorkingStoreData().authServices);
   const prevProfile = storeData.userProfile || {};
-  const enteredPhone = document.getElementById("userPhone").value.trim();
+  const enteredPhone = (document.getElementById("userPhone")?.value || "").trim();
   const isPhoneVerified = authCfg.otpVerificationEnabled
     ? (Boolean(prevProfile.otpVerified) && isValidIndianMobileNumber(enteredPhone))
     : isValidIndianMobileNumber(enteredPhone);
@@ -2855,10 +2898,12 @@ function saveUserProfile() {
     return;
   }
 
-  const rawAge = document.getElementById("userAge").value.trim();
+  const minA = typeof MIN_USER_AGE !== "undefined" ? MIN_USER_AGE : 10;
+  const maxA = typeof MAX_USER_AGE !== "undefined" ? MAX_USER_AGE : 99;
+  const rawAge = (document.getElementById("userAge")?.value || "").trim();
   const validAge = normalizeValidAgeValue(rawAge);
   if (rawAge && !validAge) {
-    showDemoAlertPopup(`Age must be between ${MIN_USER_AGE} and ${MAX_USER_AGE}`);
+    showDemoAlertPopup(`Age must be between ${minA} and ${maxA}`);
     return;
   }
 
@@ -2876,10 +2921,10 @@ function saveUserProfile() {
     fixedRegistration: true,
     isLoggedIn: true,
     photo: draftPhoto,
-    firstName: document.getElementById("userFirstName").value.trim(),
-    surname: document.getElementById("userSurname").value.trim(),
+    firstName: (document.getElementById("userFirstName")?.value || "").trim(),
+    surname: (document.getElementById("userSurname")?.value || "").trim(),
     age: validAge,
-    gender: document.getElementById("userGender").value,
+    gender: document.getElementById("userGender")?.value || "",
     address: addrVal,
     phone: phoneToSave,
     password: enteredPassword || normalizePasswordValue(prevProfile.password || ""),
@@ -2913,4 +2958,20 @@ function saveUserProfile() {
   } else {
     window.location.href = "index.html";
   }
+}
+
+function initUserProfilePaymentModule() {
+  populateAgeDropdownList();
+  initPasswordEightCharGuards();
+  syncSendOtpVisibilityOnPassword();
+  cleanPopupLabelsAndTitles();
+  if (document.body && document.body.getAttribute("data-page") === "profile") {
+    openRegistrationPopup();
+  }
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initUserProfilePaymentModule, { once: true });
+} else {
+  initUserProfilePaymentModule();
 }
