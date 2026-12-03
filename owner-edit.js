@@ -5,17 +5,6 @@ const SOFT_POPUP_BTN_BG = "#FFEDE5";
 const SOFT_POPUP_BTN_TEXT = "#9A3412";
 const SOFT_POPUP_BTN_BORDER = "#FDBA74";
 
-const DEFAULT_OWNER_ORDER_OPTIONS = {
-  chargeType: "free",
-  fixedCharge: 0,
-  freeAboveAmount: 0,
-  deliveryDays: "",
-  deliveryTime: "",
-  paymentCOD: true,
-  paymentOnline: false,
-  upiId: ""
-};
-
 const DEFAULT_OWNER_AUTH_OPTIONS = {
   registrationEnabled: true,
   loginEnabled: true,
@@ -41,22 +30,6 @@ function safeGetStoreDataRef() {
     }
   } catch (e) {}
   return {};
-}
-
-function getOwnerOrderOptions(data) {
-  const src = data && typeof data === "object" && data.deliveryConfig && typeof data.deliveryConfig === "object"
-    ? data.deliveryConfig
-    : {};
-  return {
-    chargeType: ["free", "fixed", "free_above"].includes(src.chargeType) ? src.chargeType : "free",
-    fixedCharge: Number.isFinite(Number(src.fixedCharge)) ? Number(src.fixedCharge) : 0,
-    freeAboveAmount: Number.isFinite(Number(src.freeAboveAmount)) ? Number(src.freeAboveAmount) : 0,
-    deliveryDays: typeof src.deliveryDays === "string" ? src.deliveryDays : "",
-    deliveryTime: typeof src.deliveryTime === "string" ? src.deliveryTime : "",
-    paymentCOD: src.paymentCOD !== undefined ? Boolean(src.paymentCOD) : true,
-    paymentOnline: Boolean(src.paymentOnline),
-    upiId: typeof src.upiId === "string" ? src.upiId : ""
-  };
 }
 
 function getOwnerAuthOptions(data) {
@@ -165,12 +138,7 @@ function openOwnerChoicesSelectionModal() {
   removeOwnerSelectionModalIfExists();
   const data = safeGetStoreDataRef();
 
-  const orderOpts = getOwnerOrderOptions(data);
   const authOpts = getOwnerAuthOptions(data);
-
-  let selChargeType = orderOpts.chargeType;
-  let selPayCOD = orderOpts.paymentCOD;
-  let selPayOnline = orderOpts.paymentOnline;
   const authState = { ...authOpts };
 
   const modal = document.createElement("div");
@@ -256,145 +224,6 @@ function openOwnerChoicesSelectionModal() {
     authBox.appendChild(row);
   });
 
-  // 2. Order, Delivery & Payment Choices
-  const orderBox = document.createElement("div");
-  orderBox.style.cssText =
-    "border:1px solid #e2e8f0;background:#f8fafc;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;";
-
-  const orderHead = document.createElement("span");
-  orderHead.textContent = "Order, Delivery & Payment Choices";
-  orderHead.style.cssText = `font-size:0.86rem;font-weight:800;color:${SOFT_POPUP_BTN_TEXT};`;
-  orderBox.appendChild(orderHead);
-
-  const chargeRow = document.createElement("div");
-  chargeRow.style.cssText = "display:flex;gap:6px;";
-
-  const chargeTypes = [
-    ["free", "Free"],
-    ["fixed", "Fixed"],
-    ["free_above", "Free Above"]
-  ];
-  const chargeBtns = {};
-
-  const fixedChargeInput = document.createElement("input");
-  fixedChargeInput.type = "number";
-  fixedChargeInput.min = "0";
-  fixedChargeInput.value = String(orderOpts.fixedCharge);
-  fixedChargeInput.placeholder = "Charge Amount";
-  fixedChargeInput.style.cssText =
-    "width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;color:#111827;background:#ffffff;box-sizing:border-box;";
-
-  const freeAboveInput = document.createElement("input");
-  freeAboveInput.type = "number";
-  freeAboveInput.min = "0";
-  freeAboveInput.value = String(orderOpts.freeAboveAmount);
-  freeAboveInput.placeholder = "Free Above Amount";
-  freeAboveInput.style.cssText =
-    "width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;color:#111827;background:#ffffff;box-sizing:border-box;";
-
-  const syncChargeUI = () => {
-    chargeTypes.forEach(([cKey]) => {
-      const b = chargeBtns[cKey];
-      if (!b) return;
-      if (selChargeType === cKey) {
-        setButtonActiveAccentStyle(b);
-      } else {
-        setButtonSoftIdleStyle(b);
-      }
-    });
-    fixedChargeInput.style.display = selChargeType === "free" ? "none" : "block";
-    freeAboveInput.style.display = selChargeType === "free_above" ? "block" : "none";
-  };
-
-  chargeTypes.forEach(([cKey, cLbl]) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.textContent = cLbl;
-    b.style.cssText =
-      "flex:1;padding:6px 8px;border-radius:8px;font-size:0.76rem;font-weight:800;cursor:pointer;";
-    b.onclick = () => {
-      selChargeType = cKey;
-      syncChargeUI();
-    };
-    chargeBtns[cKey] = b;
-    chargeRow.appendChild(b);
-  });
-
-  syncChargeUI();
-
-  const daysInput = document.createElement("input");
-  daysInput.type = "text";
-  daysInput.value = orderOpts.deliveryDays;
-  daysInput.placeholder = "Delivery Days (e.g. 2-3 Days)";
-  daysInput.style.cssText =
-    "width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;color:#111827;background:#ffffff;box-sizing:border-box;";
-
-  const timeInput = document.createElement("input");
-  timeInput.type = "text";
-  timeInput.value = orderOpts.deliveryTime;
-  timeInput.placeholder = "Delivery Time (e.g. Before 8 PM)";
-  timeInput.style.cssText =
-    "width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;color:#111827;background:#ffffff;box-sizing:border-box;";
-
-  const payRow = document.createElement("div");
-  payRow.style.cssText = "display:flex;gap:6px;";
-
-  const codBtn = document.createElement("button");
-  codBtn.type = "button";
-  codBtn.style.cssText =
-    "flex:1;padding:6px 8px;border-radius:8px;font-size:0.76rem;font-weight:800;cursor:pointer;";
-
-  const onlineBtn = document.createElement("button");
-  onlineBtn.type = "button";
-  onlineBtn.style.cssText =
-    "flex:1;padding:6px 8px;border-radius:8px;font-size:0.76rem;font-weight:800;cursor:pointer;";
-
-  const upiInput = document.createElement("input");
-  upiInput.type = "text";
-  upiInput.value = orderOpts.upiId;
-  upiInput.placeholder = "UPI ID (if Online selected)";
-  upiInput.style.cssText =
-    "width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;color:#111827;background:#ffffff;box-sizing:border-box;";
-
-  const syncPayUI = () => {
-    codBtn.textContent = selPayCOD ? "COD: ON" : "COD: Off";
-    if (selPayCOD) setButtonActiveAccentStyle(codBtn);
-    else setButtonSoftIdleStyle(codBtn);
-
-    onlineBtn.textContent = selPayOnline ? "Online: ON" : "Online: Off";
-    if (selPayOnline) {
-      setButtonActiveAccentStyle(onlineBtn);
-      upiInput.style.display = "block";
-    } else {
-      setButtonSoftIdleStyle(onlineBtn);
-      upiInput.style.display = "none";
-    }
-  };
-
-  codBtn.onclick = () => {
-    selPayCOD = !selPayCOD;
-    if (!selPayCOD && !selPayOnline) selPayCOD = true;
-    syncPayUI();
-  };
-
-  onlineBtn.onclick = () => {
-    selPayOnline = !selPayOnline;
-    if (!selPayCOD && !selPayOnline) selPayCOD = true;
-    syncPayUI();
-  };
-
-  syncPayUI();
-  payRow.appendChild(codBtn);
-  payRow.appendChild(onlineBtn);
-
-  orderBox.appendChild(chargeRow);
-  orderBox.appendChild(fixedChargeInput);
-  orderBox.appendChild(freeAboveInput);
-  orderBox.appendChild(daysInput);
-  orderBox.appendChild(timeInput);
-  orderBox.appendChild(payRow);
-  orderBox.appendChild(upiInput);
-
   const footer = document.createElement("div");
   footer.style.cssText = "display:flex;justify-content:flex-end;gap:8px;margin-top:4px;";
 
@@ -406,16 +235,6 @@ function openOwnerChoicesSelectionModal() {
   applyBtn.onclick = () => {
     data.authServices = { ...authState };
     applyPhotoAndAvatarVisibilityInProfile(data.authServices);
-    data.deliveryConfig = {
-      chargeType: selChargeType,
-      fixedCharge: Math.max(0, Number(fixedChargeInput.value) || 0),
-      freeAboveAmount: Math.max(0, Number(freeAboveInput.value) || 0),
-      deliveryDays: daysInput.value.trim(),
-      deliveryTime: timeInput.value.trim(),
-      paymentCOD: selPayCOD,
-      paymentOnline: selPayOnline,
-      upiId: upiInput.value.trim()
-    };
     modal.remove();
   };
   bindSoftToAccentButton(applyBtn);
@@ -424,7 +243,6 @@ function openOwnerChoicesSelectionModal() {
 
   card.appendChild(header);
   card.appendChild(authBox);
-  card.appendChild(orderBox);
   card.appendChild(footer);
   modal.appendChild(card);
   document.body.appendChild(modal);
