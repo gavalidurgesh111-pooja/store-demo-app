@@ -5,12 +5,6 @@ const SOFT_POPUP_BTN_BG = "#FFEDE5";
 const SOFT_POPUP_BTN_TEXT = "#9A3412";
 const SOFT_POPUP_BTN_BORDER = "#FDBA74";
 
-const DEFAULT_OWNER_ADDRESS_OPTIONS = {
-  mode: "manual_gps",
-  allowUserEdit: true,
-  apiKey: ""
-};
-
 const DEFAULT_OWNER_ORDER_OPTIONS = {
   chargeType: "free",
   fixedCharge: 0,
@@ -47,17 +41,6 @@ function safeGetStoreDataRef() {
     }
   } catch (e) {}
   return {};
-}
-
-function getOwnerAddressOptions(data) {
-  const src = data && typeof data === "object" && data.addressConfig && typeof data.addressConfig === "object"
-    ? data.addressConfig
-    : {};
-  return {
-    mode: src.mode === "external_api" ? "external_api" : "manual_gps",
-    allowUserEdit: src.allowUserEdit !== undefined ? Boolean(src.allowUserEdit) : true,
-    apiKey: typeof src.apiKey === "string" ? src.apiKey : ""
-  };
 }
 
 function getOwnerOrderOptions(data) {
@@ -182,12 +165,9 @@ function openOwnerChoicesSelectionModal() {
   removeOwnerSelectionModalIfExists();
   const data = safeGetStoreDataRef();
 
-  const addrOpts = getOwnerAddressOptions(data);
   const orderOpts = getOwnerOrderOptions(data);
   const authOpts = getOwnerAuthOptions(data);
 
-  let selAddrMode = addrOpts.mode;
-  let selAllowEdit = addrOpts.allowUserEdit;
   let selChargeType = orderOpts.chargeType;
   let selPayCOD = orderOpts.paymentCOD;
   let selPayOnline = orderOpts.paymentOnline;
@@ -276,85 +256,7 @@ function openOwnerChoicesSelectionModal() {
     authBox.appendChild(row);
   });
 
-  // 2. Address Choices
-  const addrBox = document.createElement("div");
-  addrBox.style.cssText =
-    "border:1px solid #e2e8f0;background:#f8fafc;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;";
-
-  const addrHead = document.createElement("span");
-  addrHead.textContent = "Address Choice";
-  addrHead.style.cssText = `font-size:0.86rem;font-weight:800;color:${SOFT_POPUP_BTN_TEXT};`;
-  addrBox.appendChild(addrHead);
-
-  const addrModeRow = document.createElement("div");
-  addrModeRow.style.cssText = "display:flex;gap:6px;";
-
-  const manualModeBtn = document.createElement("button");
-  manualModeBtn.type = "button";
-  manualModeBtn.textContent = "Manual / GPS";
-  manualModeBtn.style.cssText =
-    "flex:1;padding:7px 8px;border-radius:8px;font-size:0.78rem;font-weight:800;cursor:pointer;";
-
-  const apiModeBtn = document.createElement("button");
-  apiModeBtn.type = "button";
-  apiModeBtn.textContent = "External API";
-  apiModeBtn.style.cssText =
-    "flex:1;padding:7px 8px;border-radius:8px;font-size:0.78rem;font-weight:800;cursor:pointer;";
-
-  const apiKeyInput = document.createElement("input");
-  apiKeyInput.type = "text";
-  apiKeyInput.value = addrOpts.apiKey;
-  apiKeyInput.placeholder = "External API Key (if External API selected)";
-  apiKeyInput.style.cssText =
-    "width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;color:#111827;background:#ffffff;box-sizing:border-box;";
-
-  const editAllowBtn = document.createElement("button");
-  editAllowBtn.type = "button";
-  editAllowBtn.style.cssText =
-    "padding:6px 10px;border-radius:8px;font-size:0.78rem;font-weight:800;cursor:pointer;";
-
-  const syncAddrUI = () => {
-    if (selAddrMode === "external_api") {
-      setButtonActiveAccentStyle(apiModeBtn);
-      setButtonSoftIdleStyle(manualModeBtn);
-      apiKeyInput.style.display = "block";
-    } else {
-      setButtonActiveAccentStyle(manualModeBtn);
-      setButtonSoftIdleStyle(apiModeBtn);
-      apiKeyInput.style.display = "none";
-    }
-
-    editAllowBtn.textContent = selAllowEdit ? "User Can Edit: Yes" : "User Can Edit: No";
-    if (selAllowEdit) {
-      setButtonActiveAccentStyle(editAllowBtn);
-    } else {
-      setButtonSoftIdleStyle(editAllowBtn);
-    }
-  };
-
-  manualModeBtn.onclick = () => {
-    selAddrMode = "manual_gps";
-    syncAddrUI();
-  };
-
-  apiModeBtn.onclick = () => {
-    selAddrMode = "external_api";
-    syncAddrUI();
-  };
-
-  editAllowBtn.onclick = () => {
-    selAllowEdit = !selAllowEdit;
-    syncAddrUI();
-  };
-
-  syncAddrUI();
-  addrModeRow.appendChild(manualModeBtn);
-  addrModeRow.appendChild(apiModeBtn);
-  addrBox.appendChild(addrModeRow);
-  addrBox.appendChild(apiKeyInput);
-  addrBox.appendChild(editAllowBtn);
-
-  // 3. Order, Delivery & Payment Choices
+  // 2. Order, Delivery & Payment Choices
   const orderBox = document.createElement("div");
   orderBox.style.cssText =
     "border:1px solid #e2e8f0;background:#f8fafc;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;";
@@ -504,11 +406,6 @@ function openOwnerChoicesSelectionModal() {
   applyBtn.onclick = () => {
     data.authServices = { ...authState };
     applyPhotoAndAvatarVisibilityInProfile(data.authServices);
-    data.addressConfig = {
-      mode: selAddrMode,
-      allowUserEdit: selAllowEdit,
-      apiKey: apiKeyInput.value.trim()
-    };
     data.deliveryConfig = {
       chargeType: selChargeType,
       fixedCharge: Math.max(0, Number(fixedChargeInput.value) || 0),
@@ -527,7 +424,6 @@ function openOwnerChoicesSelectionModal() {
 
   card.appendChild(header);
   card.appendChild(authBox);
-  card.appendChild(addrBox);
   card.appendChild(orderBox);
   card.appendChild(footer);
   modal.appendChild(card);
