@@ -16,13 +16,6 @@ const DEFAULT_THEME_COLOR = "#FF631C";
 const DEFAULT_STRIP_BG_COLOR = "#FFEDE5";
 const DEFAULT_STRIP_TEXT_COLOR = "#9A3412";
 
-const DEFAULT_ADDRESS_CONFIG = {
-  mode: "manual_gps", // "manual_gps" | "external_api"
-  allowUserEdit: true,
-  providerName: "external",
-  apiKey: ""
-};
-
 const DEFAULT_DELIVERY_CONFIG = {
   chargeType: "fixed", // "free" | "fixed" | "free_above"
   fixedCharge: 40,
@@ -151,17 +144,6 @@ function formatAvatarForStoreBox(src) {
     return str.replace(/rx='60'/g, "rx='0'").replace(/rx="60"/g, 'rx="0"');
   }
   return str;
-}
-
-function normalizeAddressConfig(raw) {
-  const src = raw && typeof raw === "object" ? raw : {};
-  const mode = src.mode === "external_api" ? "external_api" : "manual_gps";
-  return {
-    mode,
-    allowUserEdit: src.allowUserEdit !== undefined ? Boolean(src.allowUserEdit) : true,
-    providerName: typeof src.providerName === "string" && src.providerName.trim() ? src.providerName.trim() : "external",
-    apiKey: typeof src.apiKey === "string" ? src.apiKey.trim() : ""
-  };
 }
 
 function normalizeDeliveryConfig(raw) {
@@ -337,143 +319,12 @@ function placeAvatarCircleAtTop() {
   avatarTrigger.style.setProperty("margin-bottom", "10px", "important");
 }
 
-function requestLiveLocationForInput(targetInputId) {
-  const inputEl = document.getElementById(targetInputId);
-  if (!inputEl) return;
-
-  if (!navigator.geolocation) {
-    showDemoAlertPopup("Location is not supported on this device/browser");
-    return;
-  }
-
-  navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      const lat = Number(pos.coords.latitude).toFixed(5);
-      const lng = Number(pos.coords.longitude).toFixed(5);
-      const addrCfg = normalizeAddressConfig(getWorkingStoreData().addressConfig);
-
-      const applyFill = (textVal) => {
-        inputEl.value = textVal;
-        inputEl.dispatchEvent(new Event("input", { bubbles: true }));
-      };
-
-      if (addrCfg.mode === "external_api" && addrCfg.apiKey) {
-        fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`)
-          .then((r) => r.json())
-          .then((d) => {
-            if (d && d.display_name) {
-              applyFill(d.display_name);
-            } else {
-              applyFill(`GPS: ${lat}, ${lng}`);
-            }
-          })
-          .catch(() => {
-            applyFill(`GPS: ${lat}, ${lng}`);
-          });
-      } else {
-        applyFill(`GPS: ${lat}, ${lng}`);
-      }
-    },
-    () => {
-      showDemoAlertPopup("Location permission denied or unavailable");
-    },
-    { enableHighAccuracy: true, timeout: 10000 }
-  );
-}
-
-function attachAddressToolsToContainer(hostParent, anchorEl, inputId, allowEdit = true) {
-  if (!hostParent || !anchorEl) return;
-  const wrapId = `${inputId}AddressToolsWrap`;
-  let wrap = document.getElementById(wrapId);
-  if (!wrap) {
-    wrap = document.createElement("div");
-    wrap.id = wrapId;
-    wrap.style.cssText =
-      "display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;width:100%;";
-
-    const gpsBtn = document.createElement("button");
-    gpsBtn.type = "button";
-    gpsBtn.id = `${inputId}LiveLocationBtn`;
-    gpsBtn.textContent = "Live Location";
-    gpsBtn.style.cssText =
-      `padding:5px 10px;border-radius:8px;border:1px solid #FDBA74;background:${DEFAULT_STRIP_BG_COLOR};color:${DEFAULT_STRIP_TEXT_COLOR};font-size:0.76rem;font-weight:700;cursor:pointer;`;
-    gpsBtn.onclick = () => requestLiveLocationForInput(inputId);
-
-    const hintSpan = document.createElement("span");
-    hintSpan.id = `${inputId}AddressModeHint`;
-    hintSpan.style.cssText = "font-size:0.73rem;color:#64748b;font-weight:600;";
-
-    wrap.appendChild(gpsBtn);
-    wrap.appendChild(hintSpan);
-    anchorEl.parentElement.insertBefore(wrap, anchorEl.nextSibling);
-  }
-
-  const addrCfg = normalizeAddressConfig(getWorkingStoreData().addressConfig);
-  const inputEl = document.getElementById(inputId);
-  const hintSpan = document.getElementById(`${inputId}AddressModeHint`);
-  const gpsBtn = document.getElementById(`${inputId}LiveLocationBtn`);
-
-  if (inputEl) {
-    const canEdit = Boolean(allowEdit && addrCfg.allowUserEdit);
-    inputEl.readOnly = !canEdit;
-    inputEl.style.background = canEdit ? "#FFFFFF" : "#F8FAFC";
-  }
-  if (gpsBtn) {
-    gpsBtn.style.display = addrCfg.allowUserEdit ? "inline-flex" : "none";
-  }
-  if (hintSpan) {
-    if (addrCfg.mode === "external_api") {
-      hintSpan.textContent = addrCfg.apiKey
-        ? `Auto Address (${addrCfg.providerName || "API"})`
-        : "Auto Address (No API Key - Manual/GPS)";
-    } else {
-      hintSpan.textContent = addrCfg.allowUserEdit ? "Manual / GPS (Editable)" : "GPS Locked";
-    }
-  }
-}
-
-function ensureUserAddressInputInForm() {
-  const regModal = document.getElementById("userProfileModal");
-  if (!regModal) return;
-
-  let addrInput = document.getElementById("userAddress");
-  if (!addrInput) {
-    const phoneEl = document.getElementById("userPhone");
-    const genderEl = document.getElementById("userGender");
-    const anchorEl = (phoneEl && phoneEl.closest(".field-group, .form-group, .input-box, .row, div:not(.modal-card)"))
-      || phoneEl
-      || (genderEl && genderEl.closest(".field-group, .form-group, .input-box, .row, div:not(.modal-card)"))
-      || genderEl;
-
-    addrInput = document.createElement("input");
-    addrInput.type = "text";
-    addrInput.id = "userAddress";
-    addrInput.placeholder = "Address";
-    addrInput.style.cssText =
-      "width:100%;padding:9px 11px;border-radius:10px;border:1px solid #CBD5E1;background:#FFFFFF;color:#111827;font-size:0.88rem;box-sizing:border-box;margin-top:8px;";
-
-    if (anchorEl && anchorEl.parentElement) {
-      anchorEl.parentElement.insertBefore(addrInput, anchorEl.nextSibling);
-    } else {
-      const card = regModal.querySelector(".modal-card") || regModal;
-      card.appendChild(addrInput);
-    }
-  }
-
-  const up = (typeof storeData !== "undefined" && storeData && storeData.userProfile) ? storeData.userProfile : {};
-  const isLoggedInAccount = Boolean(up.isLoggedIn && up.otpVerified && up.phone);
-  const canEditFields = !isLoggedInAccount || isProfileEditUnlocked;
-  attachAddressToolsToContainer(regModal, addrInput, "userAddress", canEditFields);
-}
-
 function ensureOrderPopupEnhancements(item) {
   const orderModal = document.getElementById("orderModal");
   if (!orderModal) return;
 
   const data = getWorkingStoreData();
   const delCfg = normalizeDeliveryConfig(data.deliveryConfig);
-  const up = data.userProfile || {};
-  const isLoggedIn = Boolean(up.isLoggedIn && up.otpVerified);
 
   const qtyInput = document.getElementById("orderQty");
   const customerInput = document.getElementById("orderCustomer");
@@ -490,10 +341,6 @@ function ensureOrderPopupEnhancements(item) {
       "margin-top:10px;padding:10px 12px;border:1px solid #E2E8F0;border-radius:12px;background:#F8FAFC;display:flex;flex-direction:column;gap:8px;color:#111827;font-size:0.84rem;";
 
     panel.innerHTML = `
-      <div>
-        <div style="font-weight:700;margin-bottom:4px;">Delivery Address</div>
-        <input id="orderAddressInput" type="text" placeholder="Enter Delivery Address" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid #CBD5E1;background:#FFFFFF;color:#111827;font-size:0.85rem;box-sizing:border-box;" />
-      </div>
       <div id="orderDeliveryEtaRow" style="display:flex;justify-content:space-between;gap:8px;font-weight:600;color:#334155;"></div>
       <div id="orderDeliveryChargeRow" style="display:flex;justify-content:space-between;gap:8px;font-weight:600;color:#334155;"></div>
       <div>
@@ -509,13 +356,6 @@ function ensureOrderPopupEnhancements(item) {
       const card = orderModal.querySelector(".modal-card") || orderModal;
       card.appendChild(panel);
     }
-  }
-
-  const orderAddrInput = document.getElementById("orderAddressInput");
-  if (orderAddrInput) {
-    const savedAddr = isLoggedIn ? (up.address || "") : "";
-    orderAddrInput.value = savedAddr;
-    attachAddressToolsToContainer(panel, orderAddrInput, "orderAddressInput", true);
   }
 
   const paySelect = document.getElementById("orderPaymentMethodSelect");
@@ -579,7 +419,7 @@ function applyAuthServicesRestrictions() {
     if (!authCfg.registrationEnabled && !isLoggedInAccount) {
       const regTitle = regModal.querySelector("#registrationPopupTitle, .modal-title, h2, h3");
       if (regTitle) regTitle.textContent = "Login";
-      ["userFirstName", "userSurname", "userAge", "userGender", "userAddress", "userPhone", "passwordPopupBox", "sendOtpBtn", "otpStripPopup"].forEach((id) => {
+      ["userFirstName", "userSurname", "userAge", "userGender", "userPhone", "passwordPopupBox", "sendOtpBtn", "otpStripPopup"].forEach((id) => {
         const el = document.getElementById(id);
         if (!el) return;
         const wrap = el.closest(".field-group, .form-group, .input-box, div:not(.modal-card)") || el;
@@ -622,7 +462,6 @@ function applyAuthServicesRestrictions() {
 
 function cleanPopupLabelsAndTitles() {
   placeAvatarCircleAtTop();
-  ensureUserAddressInputInForm();
 
   const up = (typeof storeData !== "undefined" && storeData && storeData.userProfile) ? storeData.userProfile : {};
   const isLoggedInAccount = Boolean(up.isLoggedIn && up.otpVerified && up.phone);
@@ -2442,7 +2281,6 @@ function buildInitialData() {
     titleColor: STORE_NAME_COLORS[0],
     titleStyle: createDefaultTextStyle({ fontSize: 30, fontWeight: 700, color: STORE_NAME_COLORS[0] }),
     boxSizes: normalizeBoxSizes(DEFAULT_BOX_SIZES),
-    addressConfig: normalizeAddressConfig(DEFAULT_ADDRESS_CONFIG),
     deliveryConfig: normalizeDeliveryConfig(DEFAULT_DELIVERY_CONFIG),
     authServices: normalizeAuthServicesConfig(DEFAULT_AUTH_SERVICES_CONFIG),
     themeColor: DEFAULT_THEME_COLOR,
@@ -2468,7 +2306,6 @@ function buildInitialData() {
       surname: "",
       age: "",
       gender: "",
-      address: "",
       phone: "",
       password: "",
       otpVerified: false,
@@ -2487,9 +2324,6 @@ function normalizeStoreData(raw) {
       ? { ...base.userProfile, ...data.userProfile }
       : { ...base.userProfile };
 
-  if (typeof data.userProfile.address !== "string") {
-    data.userProfile.address = "";
-  }
   if (!Array.isArray(data.userProfile.linkedProviders)) {
     data.userProfile.linkedProviders = data.userProfile.provider ? [data.userProfile.provider] : [];
   }
@@ -2498,7 +2332,6 @@ function normalizeStoreData(raw) {
   }
   data.userProfile.age = normalizeValidAgeValue(data.userProfile.age || "");
 
-  data.addressConfig = normalizeAddressConfig(data.addressConfig);
   data.deliveryConfig = normalizeDeliveryConfig(data.deliveryConfig);
   data.authServices = normalizeAuthServicesConfig(data.authServices);
 
@@ -3123,7 +2956,6 @@ function confirmOrder() {
   const subtotal = Number((unitPrice * qty).toFixed(2));
   const deliveryCharge = calculateDeliveryCharge(subtotal, delCfg);
   const amount = Number((subtotal + deliveryCharge).toFixed(2));
-  const deliveryAddress = (document.getElementById("orderAddressInput")?.value || (loggedInUser ? up.address : "") || "").trim();
   const paymentMethod = document.getElementById("orderPaymentMethodSelect")?.value || (delCfg.paymentCOD ? "Cash on Delivery (COD)" : "Online / UPI");
 
   const cleanItemName = activeOrderItem.name !== undefined && activeOrderItem.name !== null && String(activeOrderItem.name).length > 0
@@ -3133,7 +2965,6 @@ function confirmOrder() {
   storeData.orders.push({
     customer,
     customerPhone: loggedInUser ? (up.phone || "") : "",
-    customerAddress: deliveryAddress,
     otpVerified: loggedInUser,
     customerPhoto: loggedInUser ? (up.photo || "") : "",
     itemId: activeOrderItem.id,
@@ -3149,10 +2980,6 @@ function confirmOrder() {
     deliveryDays: delCfg.deliveryDays,
     deliveryTime: delCfg.deliveryTime
   });
-
-  if (loggedInUser && deliveryAddress) {
-    storeData.userProfile.address = deliveryAddress;
-  }
 
   saveData();
   closeOrderModal();
@@ -3487,7 +3314,6 @@ function renderBuyersTab() {
     const metaParts = [`${cleanItem} x ${o.qty}`];
     if (phoneLine) metaParts.push(phoneLine);
     if (o.paymentMethod) metaParts.push(o.paymentMethod);
-    if (o.customerAddress) metaParts.push(o.customerAddress);
 
     const row = document.createElement("div");
     row.className = "list-row-card";
@@ -3743,7 +3569,6 @@ function syncLinkedAccountLabels() {
 }
 
 function syncRegistrationViewMode() {
-  ensureUserAddressInputInForm();
   const up = storeData.userProfile || {};
   const isLoggedInAccount = Boolean(up.isLoggedIn && up.otpVerified && up.phone);
   const isVerifiedNumber = Boolean(up.otpVerified && up.phone);
@@ -3754,7 +3579,6 @@ function syncRegistrationViewMode() {
   const surEl = document.getElementById("userSurname");
   const ageEl = document.getElementById("userAge");
   const genEl = document.getElementById("userGender");
-  const addrEl = document.getElementById("userAddress");
   const phoneEl = document.getElementById("userPhone");
   const avatarTrigger = document.getElementById("avatarCircleTrigger");
 
@@ -3762,7 +3586,6 @@ function syncRegistrationViewMode() {
   if (surEl) surEl.disabled = !canEditFields;
   if (ageEl) ageEl.disabled = !canEditFields;
   if (genEl) genEl.disabled = !canEditFields;
-  if (addrEl) addrEl.disabled = !canEditFields;
   if (phoneEl) phoneEl.disabled = isLoggedInAccount ? true : !canEditFields;
   if (avatarTrigger) {
     avatarTrigger.style.pointerEvents = canEditFields ? "auto" : "none";
@@ -3814,7 +3637,6 @@ function enableProfileEditMode() {
 
 function populateRegistrationFieldsFromProfile(profileObj) {
   populateAgeDropdownList();
-  ensureUserAddressInputInForm();
   const up = profileObj || {};
   const activeSession = Boolean(up.isLoggedIn && up.otpVerified && up.phone);
 
@@ -3825,7 +3647,6 @@ function populateRegistrationFieldsFromProfile(profileObj) {
   const surEl = document.getElementById("userSurname");
   const ageEl = document.getElementById("userAge");
   const genEl = document.getElementById("userGender");
-  const addrEl = document.getElementById("userAddress");
   const phoneEl = document.getElementById("userPhone");
   const passEl = document.getElementById("userPassword");
 
@@ -3833,7 +3654,6 @@ function populateRegistrationFieldsFromProfile(profileObj) {
   if (surEl) surEl.value = activeSession ? (up.surname || "") : "";
   if (ageEl) ageEl.value = activeSession ? normalizeValidAgeValue(up.age || "") : "";
   if (genEl) genEl.value = activeSession ? (up.gender || "") : "";
-  if (addrEl) addrEl.value = activeSession ? (up.address || "") : "";
   if (phoneEl) phoneEl.value = activeSession ? extractIndianTenDigits(up.phone || "") : "";
   if (passEl) {
     passEl.value = activeSession ? normalizePasswordValue(up.password || "") : "";
@@ -3859,7 +3679,6 @@ function populateRegistrationFieldsFromProfile(profileObj) {
 
 function openRegistrationPopup() {
   populateAgeDropdownList();
-  ensureUserAddressInputInForm();
   const modal = document.getElementById("userProfileModal");
   if (!modal) return;
   const wasActive = modal.classList.contains("active");
@@ -3970,7 +3789,6 @@ function logoutUserAccount() {
     surname: "",
     age: "",
     gender: "",
-    address: "",
     phone: "",
     password: "",
     otpVerified: false,
@@ -4315,7 +4133,6 @@ function verifyForgotPasswordOtp() {
     surname: acc.surname || "",
     age: normalizeValidAgeValue(acc.age || ""),
     gender: acc.gender || "",
-    address: acc.address || "",
     phone: forgotTargetPhone,
     password: finalPass,
     otpVerified: true,
@@ -4401,7 +4218,6 @@ function submitUserLogin() {
     surname: acc.surname || "",
     age: normalizeValidAgeValue(acc.age || ""),
     gender: acc.gender || "",
-    address: acc.address || "",
     phone: formatIndianPhoneWithPrefix(acc.phone || phoneVal),
     password: normalizePasswordValue(acc.password || passVal),
     otpVerified: true,
@@ -5044,7 +4860,6 @@ function socialRegister(provider) {
 }
 
 function saveUserProfile() {
-  ensureUserAddressInputInForm();
   const authCfg = normalizeAuthServicesConfig(getWorkingStoreData().authServices);
   const prevProfile = storeData.userProfile || {};
   const enteredPhone = document.getElementById("userPhone").value.trim();
@@ -5064,9 +4879,6 @@ function saveUserProfile() {
     return;
   }
 
-  const addrEl = document.getElementById("userAddress");
-  const addrVal = addrEl ? addrEl.value.trim() : (prevProfile.address || "");
-
   const passEl = document.getElementById("userPassword");
   if (passEl) enforceEightCharPasswordCap(passEl);
   const enteredPassword = passEl ? normalizePasswordValue(passEl.value) : normalizePasswordValue(prevProfile.password || "");
@@ -5082,7 +4894,6 @@ function saveUserProfile() {
     surname: document.getElementById("userSurname").value.trim(),
     age: validAge,
     gender: document.getElementById("userGender").value,
-    address: addrVal,
     phone: phoneToSave,
     password: enteredPassword || normalizePasswordValue(prevProfile.password || ""),
     otpVerified: true,
