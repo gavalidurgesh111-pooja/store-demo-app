@@ -16,17 +16,6 @@ const DEFAULT_THEME_COLOR = "#FF631C";
 const DEFAULT_STRIP_BG_COLOR = "#FFEDE5";
 const DEFAULT_STRIP_TEXT_COLOR = "#9A3412";
 
-const DEFAULT_DELIVERY_CONFIG = {
-  chargeType: "fixed", // "free" | "fixed" | "free_above"
-  fixedCharge: 40,
-  freeAboveAmount: 499,
-  deliveryDays: "2-3 Days",
-  deliveryTime: "Before 8 PM",
-  paymentCOD: true,
-  paymentOnline: true,
-  upiId: ""
-};
-
 const DEFAULT_AUTH_SERVICES_CONFIG = {
   registrationEnabled: true,
   loginEnabled: true,
@@ -146,29 +135,6 @@ function formatAvatarForStoreBox(src) {
   return str;
 }
 
-function normalizeDeliveryConfig(raw) {
-  const src = raw && typeof raw === "object" ? raw : {};
-  const chargeType = ["free", "fixed", "free_above"].includes(src.chargeType) ? src.chargeType : "fixed";
-  const fixedCharge = Math.max(0, Number(src.fixedCharge ?? DEFAULT_DELIVERY_CONFIG.fixedCharge) || 0);
-  const freeAboveAmount = Math.max(0, Number(src.freeAboveAmount ?? DEFAULT_DELIVERY_CONFIG.freeAboveAmount) || 0);
-  const deliveryDays = String(src.deliveryDays ?? DEFAULT_DELIVERY_CONFIG.deliveryDays).trim() || "2-3 Days";
-  const deliveryTime = String(src.deliveryTime ?? DEFAULT_DELIVERY_CONFIG.deliveryTime).trim() || "Anytime";
-  const paymentCOD = src.paymentCOD !== undefined ? Boolean(src.paymentCOD) : true;
-  const paymentOnline = src.paymentOnline !== undefined ? Boolean(src.paymentOnline) : true;
-  const upiId = typeof src.upiId === "string" ? src.upiId.trim() : "";
-
-  return {
-    chargeType,
-    fixedCharge,
-    freeAboveAmount,
-    deliveryDays,
-    deliveryTime,
-    paymentCOD: !paymentCOD && !paymentOnline ? true : paymentCOD,
-    paymentOnline,
-    upiId
-  };
-}
-
 function normalizeAuthServicesConfig(raw) {
   const src = raw && typeof raw === "object" ? raw : {};
   return {
@@ -180,18 +146,6 @@ function normalizeAuthServicesConfig(raw) {
     facebookLoginEnabled: src.facebookLoginEnabled !== undefined ? Boolean(src.facebookLoginEnabled) : true,
     photoUploadEnabled: src.photoUploadEnabled !== undefined ? Boolean(src.photoUploadEnabled) : true
   };
-}
-
-function calculateDeliveryCharge(subtotal, cfg) {
-  const d = normalizeDeliveryConfig(cfg);
-  const sub = Math.max(0, Number(subtotal) || 0);
-  if (sub === 0) return 0;
-  if (d.chargeType === "free") return 0;
-  if (d.chargeType === "fixed") return d.fixedCharge;
-  if (d.chargeType === "free_above") {
-    return sub >= d.freeAboveAmount ? 0 : d.fixedCharge;
-  }
-  return 0;
 }
 
 const DEFAULT_SECTION_TITLES = Array.from({ length: 15 }, () => "Name");
@@ -317,95 +271,6 @@ function placeAvatarCircleAtTop() {
   avatarTrigger.style.setProperty("align-self", "center", "important");
   avatarTrigger.style.setProperty("margin-top", "2px", "important");
   avatarTrigger.style.setProperty("margin-bottom", "10px", "important");
-}
-
-function ensureOrderPopupEnhancements(item) {
-  const orderModal = document.getElementById("orderModal");
-  if (!orderModal) return;
-
-  const data = getWorkingStoreData();
-  const delCfg = normalizeDeliveryConfig(data.deliveryConfig);
-
-  const qtyInput = document.getElementById("orderQty");
-  const customerInput = document.getElementById("orderCustomer");
-  const anchorEl = (qtyInput && qtyInput.closest(".field-group, .form-group, .input-box, .row, div:not(.modal-card)"))
-    || qtyInput
-    || (customerInput && customerInput.closest(".field-group, .form-group, .input-box, .row, div:not(.modal-card)"))
-    || customerInput;
-
-  let panel = document.getElementById("orderCheckoutDetailsPanel");
-  if (!panel) {
-    panel = document.createElement("div");
-    panel.id = "orderCheckoutDetailsPanel";
-    panel.style.cssText =
-      "margin-top:10px;padding:10px 12px;border:1px solid #E2E8F0;border-radius:12px;background:#F8FAFC;display:flex;flex-direction:column;gap:8px;color:#111827;font-size:0.84rem;";
-
-    panel.innerHTML = `
-      <div id="orderDeliveryEtaRow" style="display:flex;justify-content:space-between;gap:8px;font-weight:600;color:#334155;"></div>
-      <div id="orderDeliveryChargeRow" style="display:flex;justify-content:space-between;gap:8px;font-weight:600;color:#334155;"></div>
-      <div>
-        <div style="font-weight:700;margin-bottom:4px;">Payment Method</div>
-        <select id="orderPaymentMethodSelect" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid #CBD5E1;background:#FFFFFF;color:#111827;font-size:0.85rem;box-sizing:border-box;"></select>
-      </div>
-      <div id="orderTotalSummaryRow" style="display:flex;justify-content:space-between;align-items:center;padding-top:6px;border-top:1px dashed #CBD5E1;font-size:0.92rem;font-weight:800;color:#111827;"></div>
-    `;
-
-    if (anchorEl && anchorEl.parentElement) {
-      anchorEl.parentElement.insertBefore(panel, anchorEl.nextSibling);
-    } else {
-      const card = orderModal.querySelector(".modal-card") || orderModal;
-      card.appendChild(panel);
-    }
-  }
-
-  const paySelect = document.getElementById("orderPaymentMethodSelect");
-  if (paySelect) {
-    paySelect.innerHTML = "";
-    if (delCfg.paymentCOD) {
-      const optCod = document.createElement("option");
-      optCod.value = "Cash on Delivery (COD)";
-      optCod.textContent = "Cash on Delivery (COD)";
-      paySelect.appendChild(optCod);
-    }
-    if (delCfg.paymentOnline) {
-      const optOnline = document.createElement("option");
-      optOnline.value = delCfg.upiId ? `Online / UPI (${delCfg.upiId})` : "Online / UPI";
-      optOnline.textContent = delCfg.upiId ? `Online / UPI (${delCfg.upiId})` : "Online / UPI";
-      paySelect.appendChild(optOnline);
-    }
-  }
-
-  const recalculateOrderSummary = () => {
-    const activeIt = item || activeOrderItem;
-    const unitPrice = activeIt ? getNumericItemPrice(activeIt) : 0;
-    const qtyVal = Math.max(1, parseInt(document.getElementById("orderQty")?.value || "1", 10) || 1);
-    const subtotal = Number((unitPrice * qtyVal).toFixed(2));
-    const charge = calculateDeliveryCharge(subtotal, delCfg);
-    const grandTotal = Number((subtotal + charge).toFixed(2));
-
-    const etaRow = document.getElementById("orderDeliveryEtaRow");
-    if (etaRow) {
-      etaRow.innerHTML = `<span>Delivery In: ${delCfg.deliveryDays}</span><span>Time: ${delCfg.deliveryTime}</span>`;
-    }
-
-    const chargeRow = document.getElementById("orderDeliveryChargeRow");
-    if (chargeRow) {
-      const chargeLabel = charge === 0 ? "Free" : `₹${charge}`;
-      const ruleNote = delCfg.chargeType === "free_above" ? ` (Free above ₹${delCfg.freeAboveAmount})` : "";
-      chargeRow.innerHTML = `<span>Delivery Charge${ruleNote}</span><span>${chargeLabel}</span>`;
-    }
-
-    const totalRow = document.getElementById("orderTotalSummaryRow");
-    if (totalRow) {
-      totalRow.innerHTML = `<span>Total Payable</span><span>₹${grandTotal}</span>`;
-    }
-  };
-
-  if (qtyInput) {
-    qtyInput.oninput = recalculateOrderSummary;
-    qtyInput.onchange = recalculateOrderSummary;
-  }
-  recalculateOrderSummary();
 }
 
 function applyAuthServicesRestrictions() {
@@ -2281,7 +2146,6 @@ function buildInitialData() {
     titleColor: STORE_NAME_COLORS[0],
     titleStyle: createDefaultTextStyle({ fontSize: 30, fontWeight: 700, color: STORE_NAME_COLORS[0] }),
     boxSizes: normalizeBoxSizes(DEFAULT_BOX_SIZES),
-    deliveryConfig: normalizeDeliveryConfig(DEFAULT_DELIVERY_CONFIG),
     authServices: normalizeAuthServicesConfig(DEFAULT_AUTH_SERVICES_CONFIG),
     themeColor: DEFAULT_THEME_COLOR,
     coverImg: "",
@@ -2332,7 +2196,6 @@ function normalizeStoreData(raw) {
   }
   data.userProfile.age = normalizeValidAgeValue(data.userProfile.age || "");
 
-  data.deliveryConfig = normalizeDeliveryConfig(data.deliveryConfig);
   data.authServices = normalizeAuthServicesConfig(data.authServices);
 
   if (!Array.isArray(data.ownerFolders) || data.ownerFolders.length < 14) {
@@ -2933,7 +2796,6 @@ function openOrderModal(sectionIdx, itemId) {
   const fullName = up.isLoggedIn ? [up.firstName, up.surname].filter(Boolean).join(" ") : "";
   document.getElementById("orderCustomer").value = fullName;
   document.getElementById("orderQty").value = "1";
-  ensureOrderPopupEnhancements(item);
   document.getElementById("orderModal").classList.add("active");
   pushPopupBackState();
 }
@@ -2946,17 +2808,13 @@ function closeOrderModal() {
 
 function confirmOrder() {
   if (!activeOrderItem) return;
-  const delCfg = normalizeDeliveryConfig(getWorkingStoreData().deliveryConfig);
   const up = storeData.userProfile || {};
   const loggedInUser = Boolean(up.isLoggedIn && up.otpVerified);
   const defaultName = loggedInUser ? ([up.firstName, up.surname].filter(Boolean).join(" ") || "Customer") : "Customer";
   const customer = document.getElementById("orderCustomer").value.trim() || defaultName;
   const qty = Math.max(1, parseInt(document.getElementById("orderQty").value, 10) || 1);
   const unitPrice = getNumericItemPrice(activeOrderItem);
-  const subtotal = Number((unitPrice * qty).toFixed(2));
-  const deliveryCharge = calculateDeliveryCharge(subtotal, delCfg);
-  const amount = Number((subtotal + deliveryCharge).toFixed(2));
-  const paymentMethod = document.getElementById("orderPaymentMethodSelect")?.value || (delCfg.paymentCOD ? "Cash on Delivery (COD)" : "Online / UPI");
+  const amount = Number((unitPrice * qty).toFixed(2));
 
   const cleanItemName = activeOrderItem.name !== undefined && activeOrderItem.name !== null && String(activeOrderItem.name).length > 0
     ? String(activeOrderItem.name)
@@ -2973,17 +2831,12 @@ function confirmOrder() {
     itemPriceText: formatItemPriceDisplay(activeOrderItem),
     itemImg: activeOrderItem.img || "",
     qty,
-    subtotal,
-    deliveryCharge,
-    amount,
-    paymentMethod,
-    deliveryDays: delCfg.deliveryDays,
-    deliveryTime: delCfg.deliveryTime
+    amount
   });
 
   saveData();
   closeOrderModal();
-  alert(`Order Placed: ${cleanItemName} | Total: ₹${amount} | ${paymentMethod}`);
+  alert(`Order Placed: ${cleanItemName} | Total: ₹${amount}`);
 }
 
 function openPinModal() {
@@ -3313,7 +3166,6 @@ function renderBuyersTab() {
     const cleanItem = String(o.itemName || "").trim() || "Item";
     const metaParts = [`${cleanItem} x ${o.qty}`];
     if (phoneLine) metaParts.push(phoneLine);
-    if (o.paymentMethod) metaParts.push(o.paymentMethod);
 
     const row = document.createElement("div");
     row.className = "list-row-card";
